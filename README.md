@@ -6,9 +6,9 @@
 
 把 CSV、字段定义和表间关系放在一个标准数据包中：读取描述文件，转换字段类型，检查约束、主键和外键，再导出其他工具能够读取的数据包。
 
-0.11.0 增加秒级和小数秒时区偏移、历史闰秒、无时区的扩展年份，以及内置表格 profile 校验。发布版的规范覆盖情况与后续符合性目标见[兼容性记录](docs/COMPATIBILITY.md)。[Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.11.0)
+0.11.1 将最低编译器要求更新为 `moonc 1.0.0-rc1`，同步构建检查、CI 与验证记录。发布版的规范覆盖情况与后续符合性目标见[兼容性记录](docs/COMPATIBILITY.md)。[Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.11.1)
 
-[持续集成](https://github.com/Kleinrat/MoonFriction/actions) · [测试记录](docs/TESTING-2026-11-13.md) · [版本更新](CHANGELOG.md)
+[持续集成](https://github.com/Kleinrat/MoonFriction/actions) · [测试记录](docs/TESTING-2026-11-29.md) · [版本更新](CHANGELOG.md)
 
 ## 能做什么
 
@@ -35,7 +35,7 @@
 
 ## 运行
 
-需要 MoonBit、Node.js 22+。当前验证：`moonc 0.10.20`。CI 检查编译器不低于赛事要求的 0.10.16；并不表示所有旧工具链均已测试。
+需要 MoonBit（`moonc >= 1.0.0-rc1`）和 Node.js 22+。构建脚本和 CI 都会检查最低编译器版本。本地已用 `moonc 1.0.0-rc1` 通过构建、110 项 MoonBit 测试及跨工具验证。
 
 ```sh
 moon update
@@ -158,7 +158,7 @@ node scripts/infer.mjs examples/shop/products.csv
 
 ```sh
 moon update
-moon add Kleinrat/frictionless@0.11.0
+moon add Kleinrat/frictionless@0.11.1
 ```
 
 在调用包的 `moon.pkg` 中加入：

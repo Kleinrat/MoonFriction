@@ -21,6 +21,7 @@ jobs:
       - name: Verify compiler and formatting
         run: |
           moon version --all
+          sh scripts/test_compiler.sh
           sh scripts/check_moonc.sh
           moon fmt --check
       - name: Check, build and test

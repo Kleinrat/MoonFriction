@@ -1,5 +1,5 @@
 name: MoonFriction checks
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -32,6 +32,8 @@ jobs:
           moon run src/main --target js
           node scripts/test_host.mjs
           node scripts/test_csv_parity.mjs
+          node scripts/test_external.mjs
+          python scripts/benchmark_external.py --sizes 20000 --memory-mib 1 > external-benchmark.json
           node scripts/test_stream_csv.mjs
           node scripts/test_schema_diff.mjs
           node scripts/test_beginner.mjs
@@ -48,9 +50,16 @@ jobs:
           python -m pip install -r scripts/requirements-reference.txt
           python scripts/conformance.py --check
           python scripts/test_asset_consumer.py --reference
+      - name: Full external validation and pinned MBTA data
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          python scripts/benchmark_external.py --repeat 3 > external-full.json
+          curl -fL --retry 2 https://cdn.mbtace.com/archive/20250131.zip -o "$RUNNER_TEMP/mbta.zip"
+          python scripts/test_external_transit.py "$RUNNER_TEMP/mbta.zip" > external-transit.json
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-report
           path: |
             docs/CONFORMANCE.md
             foreign-key-benchmark.json
+            external-*.json

@@ -29,6 +29,8 @@ pub fn input_from_json(String, String) -> Result[JsonInputTable, String]
 
 pub fn kind_label(FieldType) -> String
 
+pub fn merge_external_runs(Int32, (Int32) -> String, (String) -> Unit) -> Unit
+
 pub fn normalize_temporal(String, String) -> Result[String, String]
 
 pub fn normalize_temporal_format(String, String, String) -> Result[String, String]
@@ -139,6 +141,43 @@ pub(all) struct ExactDecimal {
   exponent : @bigint.BigInt
 }
 
+pub struct ExternalKeyCursor {
+  // private fields
+}
+pub fn ExternalKeyCursor::feed(Self, String, (Int32, ExternalLocation, ExternalLocation?) -> Unit) -> Unit
+pub fn ExternalKeyCursor::new() -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ExternalLocation {
+  row : Int32
+  file : Int32
+  start_line : Int32
+  end_line : Int32
+}
+
+pub struct ExternalPlan {
+  resources : Array[Resource]
+  rules : Array[ExternalRule]
+  // private fields
+}
+pub fn ExternalPlan::feed(Self, Int32, Array[String], Array[String], ExternalLocation, (String) -> Unit, (Int32, Diagnostic) -> Unit) -> Unit
+pub fn ExternalPlan::new(Descriptor) -> Result[Self, Array[Diagnostic]]
+
+#derive(@json.ToJson)
+pub(all) struct ExternalRule {
+  code : String
+  resource : String
+  target : String
+  field : String
+}
+
+pub struct ExternalRun {
+  // private fields
+}
+pub fn ExternalRun::add(Self, String) -> Unit
+pub fn ExternalRun::flush(Self, (String) -> Unit) -> Unit
+pub fn ExternalRun::new() -> Self
+
 #derive(@debug.Debug)
 pub(all) struct Field {
   name : String
@@ -239,6 +278,8 @@ pub(all) struct PackageReport {
   errors : Array[Diagnostic]
 }
 pub fn PackageReport::valid(Self) -> Bool
+
+type Projection
 
 #derive(@debug.Debug)
 pub(all) struct Resource {

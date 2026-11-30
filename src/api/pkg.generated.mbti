@@ -1,10 +1,20 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "Kleinrat/frictionless/src/api"
 
+import {
+  "Kleinrat/frictionless/src/core",
+}
+
 // Values
+pub fn add_disk_line(@core.ExternalRun, String) -> Unit
+
 pub fn check_mixed_descriptor_json(String) -> String
 
+pub fn disk_plan_info(DiskPlan) -> String
+
 pub fn finish_csv_stream(CsvSession) -> String
+
+pub fn flush_disk_run(@core.ExternalRun, (String) -> Unit) -> Unit
 
 pub fn infer_json(String) -> String
 
@@ -12,11 +22,23 @@ pub fn inspect_data_package_json(String) -> String
 
 pub fn inspect_json(String) -> String
 
+pub fn merge_disk_runs(Int32, (Int32) -> String, (String) -> Unit) -> Unit
+
+pub fn new_disk_cursor() -> @core.ExternalKeyCursor
+
+pub fn new_disk_run() -> @core.ExternalRun
+
 pub fn open_csv_stream(String, String, String, String, Int32) -> CsvSession
 
 pub fn open_csv_stream_dialect(String, String, String, Int32) -> CsvSession
 
+pub fn open_disk_csv(DiskPlan, Int32, Int32, Int32, String, Int32, (String) -> Unit, (Int32, String, Int32, Int32) -> Unit) -> CsvSession
+
+pub fn open_disk_plan(String) -> DiskPlan
+
 pub fn push_csv_chunk(CsvSession, String) -> Bool
+
+pub fn scan_disk_line(@core.ExternalKeyCursor, String, (Int32, String, String) -> Unit) -> Unit
 
 pub fn schema_diff_json(String, String) -> String
 
@@ -34,6 +56,10 @@ pub fn validate_profiled_tables_json(String, String, String, String) -> String
 
 // Types and methods
 pub struct CsvSession {
+  // private fields
+}
+
+pub struct DiskPlan {
   // private fields
 }
 

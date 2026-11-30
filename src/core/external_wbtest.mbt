@@ -1,0 +1,64 @@
+///|
+test "spill records sort by tuple before differently sized role and location suffixes" {
+  let run = ExternalRun::new()
+  for
+    s in [
+      "b\t0", "a\t1\t0000000002,1,3,3\t0", "a\t0", "c\t1\t0000000001,1,2,2\t0",
+    ] {
+    run.add(s)
+  }
+  let cursor = ExternalKeyCursor::new()
+  let rows = []
+  run.flush(line => cursor.feed(line, (_, loc, _) => rows.push(loc.row)))
+  assert_eq(rows, [1])
+  let empty = []
+  run.flush(s => empty.push(s))
+  assert_true(empty.is_empty())
+}
+
+///|
+test "sorted merge skips empty runs and duplicate groups retain the earliest source span" {
+  let lines = [
+    ["a\t2\t0000000001,1,2,4\t0", "c\t0"],
+    [],
+    ["a\t2\t0000000010,2,11,11\t0", "c\t1\t0000000003,0,4,4\t1"],
+  ]
+  let positions = [0, 0, 0]
+  let cursor = ExternalKeyCursor::new()
+  let pairs = []
+  merge_external_runs(
+    3,
+    i => {
+      let offset = positions[i]
+      if offset == lines[i].length() {
+        return ""
+      }
+      positions[i] += 1
+      lines[i][offset]
+    },
+    line => {
+      cursor.feed(line, (_, here, prior) => {
+        pairs.push((here.row, prior.unwrap().end_line))
+      })
+    },
+  )
+  assert_eq(pairs, [(10, 4)])
+}
+
+///|
+test "disk key components preserve exact decimal equivalence, signed zero and logical variants" {
+  assert_eq(
+    spill_component(NumberValue(-0.0)),
+    spill_component(NumberValue(0.0)),
+  )
+  assert_eq(
+    spill_component(ExactNumberValue(decimal_value("12345678901234567890.10"))),
+    spill_component(ExactNumberValue(decimal_value("123456789012345678901e-1"))),
+  )
+  assert_true(
+    spill_component(TextValue("1")) != spill_component(IntegerValue(1L)),
+  )
+  assert_true(
+    spill_component(TemporalValue("x")) != spill_component(StructuredValue("x")),
+  )
+}

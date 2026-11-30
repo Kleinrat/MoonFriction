@@ -11,14 +11,20 @@ const isRemote = value => /^https?:\/\//i.test(value);
 const safeRelative = value => !/[\\:\x00]/.test(value) &&
   value.split('/').every(part => part && part !== '.' && part !== '..');
 
-async function readPackageFile(base, relative) {
+async function containedFile(base, relative) {
   const file = await realpath(path.resolve(base, relative));
   const rel = path.relative(base, file);
   if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
     throw Error('Resource escapes package directory: ' + relative);
   }
   const info = await stat(file);
-  if (!info.isFile() || info.size > packageFileLimit) {
+  if (!info.isFile()) throw Error('Expected a regular file: ' + relative);
+  return {file, size: info.size};
+}
+
+async function readPackageFile(base, relative) {
+  const {file, size} = await containedFile(base, relative);
+  if (size > packageFileLimit) {
     throw Error('Resource must be a regular file of at most 16 MiB: ' + relative);
   }
   return readFile(file);
@@ -107,7 +113,7 @@ async function readRelativePackageFile(base, relative) {
   return readRemoteResource(new URL(encoded, base).href);
 }
 
-export async function loadBundle(descriptorPath, {allowRemote = false, profileSchemas} = {}) {
+async function prepareBundle(descriptorPath, {allowRemote = false, profileSchemas} = {}) {
   const {base, descriptorText, report: manifest, profileDocuments} =
     await loadDataPackage(descriptorPath, false, {allowRemote, profileSchemas});
   if (!manifest.ok) return {report: manifest};
@@ -162,6 +168,13 @@ export async function loadBundle(descriptorPath, {allowRemote = false, profileSc
     : null;
   const preflight = JSON.parse(profiled ? profiled('') : check_mixed_descriptor_json(text));
   if (!preflight.ok) return {report: preflight};
+  return {base, descriptor, manifest, text, files, read, profiled};
+}
+
+export async function loadBundle(descriptorPath, {allowRemote = false, profileSchemas} = {}) {
+  const prepared = await prepareBundle(descriptorPath, {allowRemote, profileSchemas});
+  if (prepared.report) return prepared;
+  const {manifest, text, files, read, profiled} = prepared;
   const inputs = [];
   for (const resource of manifest.resources) {
     if (resource.location === 'remote' && !allowRemote) {
@@ -367,6 +380,19 @@ if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLT
       console.error(JSON.stringify({ok:false,error:error.message}));
       process.exitCode = 2;
     }
+  } else if (command === 'validate-external' && file) {
+    try {
+      const {externalOptions, validateExternal} = await import('./external.mjs');
+      const options = externalOptions(args);
+      const prepared = await prepareBundle(file);
+      const report = prepared.report ? {...prepared.report,complete:false} :
+        await validateExternal(prepared, options, containedFile);
+      console.log(JSON.stringify(report));
+      process.exitCode = report.ok ? 0 : 1;
+    } catch (error) {
+      console.error(JSON.stringify({ok:false, complete:false, error:error.message}));
+      process.exitCode = 2;
+    }
   } else if (['inspect-package', 'export-package'].includes(command) && file) {
     try {
       const exporting = command === 'export-package';
@@ -383,7 +409,7 @@ if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLT
       process.exitCode = 2;
     }
   } else if(!['inspect','validate','export','validate-json','validate-stream'].includes(command)||!file||((command==='export'||command==='validate-json'||command==='validate-stream')&&!destination)){
-    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
+    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
   }else{
     try{
       let bundle;

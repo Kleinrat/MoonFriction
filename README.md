@@ -6,7 +6,7 @@
 
 把 CSV、字段定义和表间关系放在一个标准数据包中：读取描述文件，转换字段类型，检查约束、主键和外键，再导出其他工具能够读取的数据包。
 
-0.14.0 为复合外键提供可复用的 MoonBit 索引。在 8,000 条商品和 16,000 条订单、发货引用的本机测试中，完整 CLI 校验耗时中位数从 463.19 ms 降到 108.55 ms。[实现与可复现基准](docs/FOREIGN-KEY-INDEX.md)。[符合性实测报告](docs/CONFORMANCE.md)列出数据交换用例、参考工具结果及已知差异。最低编译器版本为 `moonc 1.0.0-rc1`。发布版的规范覆盖情况与后续符合性目标见[兼容性记录](docs/COMPATIBILITY.md)。[Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.14.0)
+0.15.0 提供大型本地 CSV 数据包的外存校验。排序缓冲达到预算时会写入临时文件，仍可追溯复合外键错误的原始行号。[外存校验与百万行实测](docs/EXTERNAL-VALIDATION.md) · [小数据内存索引](docs/FOREIGN-KEY-INDEX.md) · [符合性实测报告](docs/CONFORMANCE.md) · [规范覆盖范围](docs/COMPATIBILITY.md) · [Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.15.0)
 
 [持续集成](https://github.com/Kleinrat/MoonFriction/actions) · [测试记录](docs/TESTING-2026-11-29.md) · [版本更新](CHANGELOG.md)
 
@@ -35,13 +35,14 @@
 
 ## 运行
 
-需要 MoonBit（`moonc >= 1.0.0-rc1`）和 Node.js 22+。构建脚本和 CI 都会检查最低编译器版本。本地已用 `moonc 1.0.0-rc1` 通过构建、110 项 MoonBit 测试及跨工具验证。
+需要 MoonBit（`moonc >= 1.0.0-rc1`）和 Node.js 22+。构建脚本和 CI 都会检查最低编译器版本。本地已用 `moonc 1.0.0-rc1` 通过构建、123 项 MoonBit 测试及跨工具验证。
 
 ```sh
 moon update
 sh scripts/build.sh
 node scripts/cli.mjs inspect examples/shop/datapackage.json
 node scripts/cli.mjs validate examples/shop/datapackage.json
+node scripts/cli.mjs validate-external examples/iana-tzdb/relations.json --memory-mib 4
 node scripts/cli.mjs export examples/shop/datapackage.json /tmp/shop-export
 ```
 
@@ -174,7 +175,7 @@ node scripts/infer.mjs examples/shop/products.csv
 
 ```sh
 moon update
-moon add Kleinrat/frictionless@0.14.0
+moon add Kleinrat/frictionless@0.15.0
 ```
 
 在调用包的 `moon.pkg` 中加入：
@@ -250,7 +251,7 @@ CI 运行 MoonBit 单元测试、中文诊断映射检查、教程命令和独�
 
 从文本及 JSON 数字字面量读取的整数和小数可保留精度。超出普通整数或浮点表示时，逻辑值使用 `BigIntegerValue` 或 `ExactNumberValue`。导出保留原始数据。
 
-本地 CLI 在内存中加载资源，每个源文件限制16 MiB；不作为多用户不可信上传服务使用。
+批量入口在内存中加载资源，每个源文件限制 16 MiB；大型本地 CSV 可使用 `validate-external`；不作为多用户不可信上传服务使用。
 
 ## 结构与许可
 

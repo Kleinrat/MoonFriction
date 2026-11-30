@@ -10,6 +10,9 @@ priv enum CsvPosition {
 ///|
 /// Opaque JS-host session. Only a partial record and RowValidator state survive a chunk.
 pub struct CsvSession {
+  priv record_limit : Int32
+  priv mut record_size : Int32
+  priv visit : ((Array[String], Int32, Int32, Int32) -> Unit)?
   priv validator : @core.RowValidator?
   priv header : Array[String]
   priv name : String
@@ -51,6 +54,35 @@ pub fn open_csv_stream_dialect(
   dialect_json : String,
   limit : Int32,
 ) -> CsvSession {
+  let session = new_csv_session(name, dialect_json)
+  if !session.fatal.is_empty() {
+    return session
+  }
+  let settings = session.settings
+  match @core.parse_table_schema(schema_text) {
+    Err(errors) => {
+      session.fatal = errors
+      session
+    }
+    Ok(schema) => {
+      let schema = {
+        ..schema,
+        missing_values: settings.missing_values(schema.missing_values),
+      }
+      let header = schema.fields.map(f => f.name)
+      match @core.RowValidator::new(name, schema, header, max_errors=limit) {
+        Ok(v) => { ..session, header, validator: Some(v), }
+        Err(errors) => {
+          session.fatal = errors
+          session
+        }
+      }
+    }
+  }
+}
+
+///|
+fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
   let value = @json.parse(dialect_json) catch { _ => Json::null() }
   let config = if value is Object(_) {
     @core.parse_tabular_csv_settings(value)
@@ -62,6 +94,9 @@ pub fn open_csv_stream_dialect(
     Err(_) => @core.parse_tabular_csv_settings(Json::null()).unwrap()
   }
   let session : CsvSession = {
+    visit: None,
+    record_limit: 0,
+    record_size: 0,
     validator: None,
     header: [],
     name,
@@ -87,28 +122,8 @@ pub fn open_csv_stream_dialect(
       field: "dialect",
       message,
     })
-    return session
   }
-  match @core.parse_table_schema(schema_text) {
-    Err(errors) => {
-      session.fatal = errors
-      session
-    }
-    Ok(schema) => {
-      let schema = {
-        ..schema,
-        missing_values: settings.missing_values(schema.missing_values),
-      }
-      let header = schema.fields.map(f => f.name)
-      match @core.RowValidator::new(name, schema, header, max_errors=limit) {
-        Ok(v) => { ..session, header, validator: Some(v), }
-        Err(errors) => {
-          session.fatal = errors
-          session
-        }
-      }
-    }
-  }
+  session
 }
 
 ///|
@@ -148,12 +163,18 @@ fn CsvSession::end_record(self : CsvSession) -> Unit {
     }
     self.saw_header = true
   } else {
-    self.validator.unwrap().feed(self.record)
     self.rows += 1
-    if self.validator.unwrap().current_row_sampled() {
-      self.samples[self.rows] = (self.first_line, self.line)
+    match self.visit {
+      Some(visit) => visit(self.record, self.rows, self.first_line, self.line)
+      None => {
+        self.validator.unwrap().feed(self.record)
+        if self.validator.unwrap().current_row_sampled() {
+          self.samples[self.rows] = (self.first_line, self.line)
+        }
+      }
     }
   }
+  self.record_size = 0
   self.record = []
 }
 
@@ -175,9 +196,17 @@ pub fn push_csv_chunk(session : CsvSession, text : String) -> Bool {
         session.line += 1
         session.first_line = session.line
         session.in_comment = false
+        session.record_size = 0
         session.after_cr = c == '\r'
       }
       continue
+    }
+    if session.record_limit > 0 {
+      session.record_size += 1
+      if session.record_size > session.record_limit {
+        session.error("CSV record exceeds the configured external sort buffer")
+        return false
+      }
     }
     if session.position == Start {
       if session.record.is_empty() && session.settings.comment == Some(c) {
@@ -268,6 +297,11 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
           }),
         ),
       } : Json).stringify()
+  }
+  if session.visit is Some(_) {
+    return (
+      { "ok": true, "complete": true, "rows": session.rows, "errors": [] } :
+      Json).stringify()
   }
   let summary = session.validator.unwrap().finish()
   (

@@ -1,0 +1,120 @@
+{
+  "contract": "node scripts/cli.mjs validate-external PACKAGE --memory-mib N --max-errors N",
+  "versions": {
+    "python": "3.9.6",
+    "node": "v24.22.3",
+    "sqlite": "3.54.0",
+    "platform": "macOS-27.0.1-arm64-arm-64bit"
+  },
+  "memory_mib": 4,
+  "repeat": 3,
+  "results": [
+    {
+      "reference_rows": 100000,
+      "source_rows": 200000,
+      "expected_errors": 600,
+      "files": {
+        "products.csv": 2100011,
+        "orders.csv": 2098711,
+        "shipments.csv": 2098711
+      },
+      "max_errors": 100000,
+      "elapsed_ms": [
+        1178.3150410000003,
+        1184.229792,
+        1170.549833
+      ],
+      "elapsed_ms_median": 1178.3150410000003,
+      "peak_rss_mib": [
+        244.671875,
+        238.171875,
+        238.765625
+      ],
+      "peak_rss_mib_median": 238.765625,
+      "peak_temp_bytes_reported": [
+        32432560,
+        32432560,
+        32432560
+      ],
+      "peak_temp_bytes_reported_median": 32432560,
+      "exit_code": 1,
+      "error_count": 600,
+      "complete": true,
+      "diagnostics_match_sqlite": true
+    },
+    {
+      "reference_rows": 500000,
+      "source_rows": 1000000,
+      "expected_errors": 3000,
+      "files": {
+        "products.csv": 10500011,
+        "orders.csv": 10493511,
+        "shipments.csv": 10493511
+      },
+      "max_errors": 100000,
+      "elapsed_ms": [
+        6486.90475,
+        6782.838417000001,
+        7197.354541000002
+      ],
+      "elapsed_ms_median": 6782.838417000001,
+      "peak_rss_mib": [
+        311.125,
+        303.515625,
+        332.1875
+      ],
+      "peak_rss_mib_median": 311.125,
+      "peak_temp_bytes_reported": [
+        169918720,
+        169918720,
+        169918720
+      ],
+      "peak_temp_bytes_reported_median": 169918720,
+      "exit_code": 1,
+      "error_count": 3000,
+      "complete": true,
+      "diagnostics_match_sqlite": true
+    },
+    {
+      "reference_rows": 1000000,
+      "source_rows": 2000000,
+      "expected_errors": 6000,
+      "files": {
+        "products.csv": 21000011,
+        "orders.csv": 20987011,
+        "shipments.csv": 20987011
+      },
+      "max_errors": 100000,
+      "elapsed_ms": [
+        12833.425874999999,
+        13028.366958999995,
+        14443.333000000002
+      ],
+      "elapsed_ms_median": 13028.366958999995,
+      "peak_rss_mib": [
+        327.96875,
+        328.0,
+        316.078125
+      ],
+      "peak_rss_mib_median": 327.96875,
+      "peak_temp_bytes_reported": [
+        403460065,
+        403460065,
+        403460065
+      ],
+      "peak_temp_bytes_reported_median": 403460065,
+      "exit_code": 1,
+      "error_count": 6000,
+      "complete": true,
+      "diagnostics_match_sqlite": true
+    }
+  ],
+  "batch_baseline": {
+    "reference_rows": 100000,
+    "elapsed_ms": 600.9875840000001,
+    "peak_rss_mib": 437.1875,
+    "errors": 600,
+    "tag": "v0.14.0"
+  },
+  "moonc": "1.0.0-rc1"
+}

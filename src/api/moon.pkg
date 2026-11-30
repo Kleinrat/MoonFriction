@@ -7,6 +7,15 @@ options(
   link: {
     "js": {
       "exports": [
+        "open_disk_plan",
+        "disk_plan_info",
+        "open_disk_csv",
+        "new_disk_run",
+        "add_disk_line",
+        "flush_disk_run",
+        "merge_disk_runs",
+        "new_disk_cursor",
+        "scan_disk_line",
         "open_csv_stream",
         "open_csv_stream_dialect",
         "push_csv_chunk",

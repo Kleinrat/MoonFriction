@@ -1,0 +1,29 @@
+{
+  "resources": [
+    {
+      "name": "stops",
+      "rows": 10228
+    },
+    {
+      "name": "trips",
+      "rows": 66527
+    },
+    {
+      "name": "stop_times",
+      "rows": 1668260
+    }
+  ],
+  "injected": {
+    "code": "foreign-key",
+    "resource": "stop_times",
+    "field": "stop_id",
+    "row": 1668261,
+    "source": {
+      "path": "stop_times.txt",
+      "startLine": 1668262,
+      "endLine": 1668262
+    },
+    "message": "No matching referenced row"
+  },
+  "archive_sha256": "ae8cde850b457c869f70cee271186e8efb41be4579891b3dda1e2f543b2cfdf3"
+}

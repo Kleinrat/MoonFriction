@@ -6,9 +6,11 @@
 
 把 CSV、字段定义和表间关系放在一个标准数据包中：读取描述文件，转换字段类型，检查约束、主键和外键，再导出其他工具能够读取的数据包。
 
-0.17.0 可以在读取数据前列出表间依赖、识别循环引用，并估算外键校验的工作量。普通包校验会自动合并可共用的索引和来源表遍历。[多表规划示例与 SQL 对照](docs/RELATIONSHIP-PLAN.md) · [持久化索引示例与十轮验证](docs/INDEX-SNAPSHOTS.md) · [外存校验与百万行实测](docs/EXTERNAL-VALIDATION.md) · [小数据内存索引](docs/FOREIGN-KEY-INDEX.md) · [符合性实测报告](docs/CONFORMANCE.md) · [规范覆盖范围](docs/COMPATIBILITY.md) · [Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.17.0)
+多表规划器可以在读取数据前列出表间依赖、识别循环引用，并估算外键校验的工作量。普通包校验会自动合并可共用的索引和来源表遍历。[多表规划示例与 SQL 对照](docs/RELATIONSHIP-PLAN.md) · [持久化索引示例与十轮验证](docs/INDEX-SNAPSHOTS.md) · [外存校验与百万行实测](docs/EXTERNAL-VALIDATION.md) · [小数据内存索引](docs/FOREIGN-KEY-INDEX.md) · [符合性实测报告](docs/CONFORMANCE.md) · [规范覆盖范围](docs/COMPATIBILITY.md) · [Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.18.0)
 
 [持续集成](https://github.com/Kleinrat/MoonFriction/actions) · [测试记录](docs/TESTING-2026-11-29.md) · [版本更新](CHANGELOG.md)
+
+**Windows x64 用户**可以[下载便携版 ZIP](https://github.com/Kleinrat/MoonFriction/releases/download/v0.18.0/MoonFriction-0.18.0-windows-x64.zip)，解压后运行随包示例。包内含运行时，无需安装开发工具。[PowerShell 使用说明](docs/zh/windows.md)
 
 ## 能做什么
 
@@ -176,7 +178,7 @@ node scripts/infer.mjs examples/shop/products.csv
 
 ```sh
 moon update
-moon add Kleinrat/frictionless@0.17.0
+moon add Kleinrat/frictionless@0.18.0
 ```
 
 在调用包的 `moon.pkg` 中加入：

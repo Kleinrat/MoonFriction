@@ -1,0 +1,64 @@
+"""Build the offline Windows x64 CLI with the exact Node runtime used to test it."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+from urllib.request import urlopen
+from zipfile import ZIP_DEFLATED, ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+API = "_build/js/release/build/src/api/api.js"
+HOST = ("cli.mjs", "external.mjs", "spill.mjs", "index-snapshot.mjs", "snapshot-store.mjs")
+
+
+def build(out):
+    platform, arch, node_version, executable = json.loads(subprocess.check_output(
+        ["node", "-p", "JSON.stringify([process.platform,process.arch,process.version,process.execPath])"],
+        encoding="utf-8",
+    ))
+    if (platform, arch) != ("win32", "x64") or not re.fullmatch(r"v24\.\d+\.\d+", node_version):
+        raise SystemExit("Package on Windows x64 with Node.js 24.x")
+    node = Path(executable)
+    node_license = node.with_name("LICENSE")
+    if node_license.is_file():
+        notices = node_license.read_bytes()
+    else:
+        with urlopen(f"https://raw.githubusercontent.com/nodejs/node/{node_version}/LICENSE", timeout=30) as response:
+            notices = response.read()
+    if b"OpenSSL" not in notices or b"Node.js" not in notices:
+        raise ValueError("Expected the Node.js distribution license with third-party notices")
+
+    version = re.search(r'^version = "([^"]+)"', (ROOT / "moon.mod").read_text(), re.M)[1]
+    core = Path(os.environ["MOON_HOME"]) / "lib/core"
+    files = {name: ROOT / name for name in ("LICENSE", "NOTICE.md", "package.json", API)}
+    files.update({f"scripts/{name}": ROOT / "scripts" / name for name in HOST})
+    for directory in ("examples/shop", "examples/broken-foreign-key", "third_party"):
+        for path in sorted((ROOT / directory).rglob("*")):
+            if path.is_file():
+                files[path.relative_to(ROOT).as_posix()] = path
+    files.update({
+        "README.md": ROOT / "docs/zh/windows.md",
+        "runtime/node.exe": node,
+        "third_party/moonbit-core-LICENSE": core / "LICENSE",
+        "third_party/moonbit-core-NOTICE": core / "NOTICE",
+        "third_party/moonschema-LICENSE": ROOT / ".mooncakes/moonbitstack/moonschema/LICENSE",
+    })
+    launcher = ('@echo off\r\nsetlocal DisableDelayedExpansion\r\n'
+                '"%~dp0runtime\\node.exe" "%~dp0scripts\\cli.mjs" %*\r\nexit /b %ERRORLEVEL%\r\n')
+    out.mkdir(parents=True, exist_ok=True)
+    archive = out / f"MoonFriction-{version}-windows-x64.zip"
+    with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
+        for name, path in files.items():
+            bundle.write(path, "MoonFriction/" + name)
+        bundle.writestr("MoonFriction/moonfriction.cmd", launcher)
+        bundle.writestr("MoonFriction/runtime/LICENSE", notices)
+        bundle.writestr("MoonFriction/runtime/VERSION", node_version + "\n")
+    print(archive)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output_directory", type=Path)
+    build(parser.parse_args().output_directory)

@@ -1,0 +1,55 @@
+# 在 Windows 上使用 MoonFriction
+
+从 [0.18.0 发布页](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.18.0) 下载 `MoonFriction-0.18.0-windows-x64.zip`。右键选择「全部解压」，进入含有 `moonfriction.cmd` 的 `MoonFriction` 文件夹，在资源管理器地址栏输入 `powershell` 并回车。便携包包含 Node.js 24 的 x64 运行时、编译后的 MoonBit 核心和两个样例，首次运行即可离线使用。
+
+## 验证第一张订单
+
+```powershell
+.\moonfriction.cmd validate .\examples\shop\datapackage.json
+$LASTEXITCODE
+```
+
+看到 `"ok": true` 和退出码 `0`，表示两张表的类型、字段约束和订单引用均通过。再试一份有错误的订单。
+
+```powershell
+.\moonfriction.cmd validate .\examples\broken-foreign-key\datapackage.json
+$LASTEXITCODE
+```
+
+这次退出码为 `1`。在输出中找 `foreign-key`，可以看到 `orders` 的第 1 条记录引用了商品表中不存在的商品。文件不存在或参数错误时退出码为 `2`。
+
+## 检查自己的数据
+
+将下面的示例路径替换为自己的文件。命令行路径可以含中文和空格，请用引号括住。描述文件内的资源路径使用相对路径和正斜杠，例如 `data/orders.csv`。CSV 和 JSON 文本请保存为 UTF-8。
+
+```powershell
+.\moonfriction.cmd validate "D:\项目资料\订单 数据\datapackage.json"
+```
+
+## 查看表间关系、导出或复用索引
+
+```powershell
+$package = '.\examples\shop\datapackage.json'
+.\moonfriction.cmd plan $package --analyze
+.\moonfriction.cmd export $package '.\导出样例'
+.\moonfriction.cmd validate '.\导出样例\datapackage.json'
+.\moonfriction.cmd index build $package '.\商品.sqlite' products id
+.\moonfriction.cmd index validate $package '.\商品.sqlite'
+```
+
+首次导出使用一个新目录。索引文件请放在支持硬链接的本地 NTFS 卷；首次创建使用新文件名。更新数据后用 `index update` 刷新索引。若要校验下载完整性，可在解压前执行 `Get-FileHash .\MoonFriction-0.18.0-windows-x64.zip -Algorithm SHA256`，与同一发布页的校验值核对。
+
+## 从源码构建
+
+开发者可以安装 [MoonBit Windows 工具链](https://docs.moonbitlang.com/en/latest/tutorial/tour.html) 和 Node.js 24 x64，再在仓库根目录运行以下命令。便携包用户可以跳过这一步。
+
+```powershell
+moon version --all
+moon update
+moon check --target js
+moon build --target js --release
+moon test --target js
+node scripts/cli.mjs validate examples/shop/datapackage.json
+```
+
+CI 使用 Windows Server 2025 x64 原生构建，并在干净的临时目录内解压验证实际发放的 ZIP。发行物面向 x64 命令行；Windows 桌面版与 ARM64 原生运行时的测试范围见发布说明。

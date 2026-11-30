@@ -1,0 +1,70 @@
+param([Parameter(Mandatory)][string]$Archive)
+
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$work = Join-Path ([IO.Path]::GetTempPath()) ("MoonFriction 中文 " + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $work | Out-Null
+$stderrPath = Join-Path $work 'stderr.txt'
+
+function Run-Cli([int]$Expected, [string[]]$Arguments) {
+    $lines = & $launcher @Arguments 2> $stderrPath
+    $code = $LASTEXITCODE
+    $errorText = Get-Content -LiteralPath $stderrPath -Raw
+    if ($code -ne $Expected) { throw "Exit $code for $Arguments. $lines $errorText" }
+    if ($Expected -eq 2) { return $errorText }
+    return (($lines -join [Environment]::NewLine) | ConvertFrom-Json)
+}
+
+function Require($Condition, [string]$Message) {
+    if (-not $Condition) { throw $Message }
+}
+
+$originalPath = $env:Path
+try {
+    Expand-Archive -LiteralPath $Archive -DestinationPath $work
+    $app = Join-Path $work 'MoonFriction'
+    $launcher = Join-Path $app 'moonfriction.cmd'
+    # Only system tools remain on PATH. The CLI must use its bundled runtime.
+    $env:Path = "$env:SystemRoot\System32"
+    $env:NODE_NO_WARNINGS = '1'
+    Copy-Item (Join-Path $app 'examples\shop') (Join-Path $work '订单 数据') -Recurse
+    Push-Location $work
+    try {
+        $manifest = '.\订单 数据\datapackage.json'
+        $csv = Join-Path $work '订单 数据\products.csv'
+        $unicode = [Text.UTF8Encoding]::new($true)
+        [IO.File]::WriteAllText($csv, ("id,title","1,笔记本","2,钢笔","" -join [Environment]::NewLine), $unicode)
+        $valid = Run-Cli 0 @('validate', $manifest)
+        Require ($valid.ok -and $valid.resources[0].rows -eq 2) 'UTF-8 BOM/CRLF sample failed'
+        $plan = Run-Cli 0 @('plan', $manifest, '--analyze')
+        Require ($plan.relationships.plan.relationshipCount -eq 1) 'Missing relationship'
+        $bad = Run-Cli 1 @('validate', '.\MoonFriction\examples\broken-foreign-key\datapackage.json')
+        Require ($bad.errors[0].code -eq 'foreign-key' -and $bad.errors[0].source.startLine -eq 2) 'Missing row diagnostic'
+        $missing = Run-Cli 2 @('validate', '.\missing.json')
+        Require ($missing -match 'ENOENT') 'Missing file error not reported'
+        $null = Run-Cli 0 @('export', $manifest, '.\导出 数据')
+        $copy = Run-Cli 0 @('validate', '.\导出 数据\datapackage.json')
+        Require $copy.ok 'Export failed to round-trip'
+        $temp = New-Item -ItemType Directory '临时 数据'
+        $disk = Run-Cli 0 @('validate-external', $manifest, '--memory-mib', '1', '--temp-dir', $temp.FullName)
+        Require ($disk.complete -and @(Get-ChildItem $temp.FullName -Force).Count -eq 0) 'External validation left temporary files'
+        $index = '.\商品 索引.sqlite'
+        $built = Run-Cli 0 @('index', 'build', $manifest, $index, 'products', 'id')
+        Require ($built.revision -eq 1) 'Snapshot was not published'
+        $original = (Get-FileHash -LiteralPath $index).Hash
+        $null = Run-Cli 2 @('index', 'build', $manifest, $index, 'products', 'id')
+        Require ((Get-FileHash -LiteralPath $index).Hash -eq $original) 'Existing snapshot was overwritten'
+        [IO.File]::AppendAllText($csv, "3,纸张" + [Environment]::NewLine)
+        $stale = Run-Cli 2 @('index', 'validate', $manifest, $index)
+        Require ($stale -match 'stale') 'Stale snapshot unexpectedly accepted'
+        $updated = Run-Cli 0 @('index', 'update', $manifest, $index)
+        Require ($updated.revision -eq 2 -and $updated.stats.parsedRows -eq 1) 'Incremental update failed'
+        $checked = Run-Cli 0 @('index', 'validate', $manifest, $index, '--verify-keys')
+        Require $checked.ok 'Snapshot verification failed'
+    } finally { Pop-Location }
+} finally {
+    $env:Path = $originalPath
+    Remove-Item -LiteralPath $work -Recurse -Force
+}
+Write-Output 'Windows portable CLI passed: offline launch, paths, BOM/CRLF, diagnostics, export, external validation and indexed updates.'

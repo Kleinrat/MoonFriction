@@ -234,8 +234,11 @@ export async function indexCommand(action, args, prepare, contained) {
     } finally { store.db.close(); } // Closing rolls back any unfinished transaction.
     if (building) {
       await link(file,indexFile); // Atomic publication with exclusive destination.
-      const parent = await open(dir,'r');
-      try { await parent.sync(); } finally { await parent.close(); }
+      // POSIX can also flush the directory entry. Node cannot open NTFS directories this way.
+      if (process.platform !== 'win32') {
+        const parent = await open(dir,'r');
+        try { await parent.sync(); } finally { await parent.close(); }
+      }
     }
     return result;
   } finally { if (stage) await rm(stage,{recursive:true,force:true}); }

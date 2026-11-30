@@ -67,3 +67,54 @@ jobs:
             foreign-key-benchmark.json
             relationship-plan.json
             external-*.json
+  windows:
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          architecture: x64
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install official MoonBit toolchain
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'install-moonbit.ps1'
+          $env:MOON_HOME = Join-Path $HOME '.moon'
+          Invoke-WebRequest 'https://cli.moonbitlang.com/install/powershell.ps1' -OutFile $installer
+          Unblock-File -LiteralPath $installer
+          & $installer
+          "MOON_HOME=$env:MOON_HOME" >> $env:GITHUB_ENV
+          (Join-Path $env:MOON_HOME 'bin') >> $env:GITHUB_PATH
+      - name: Build and test the MoonBit core
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          moon version --all
+          moon update
+          moon check --target js
+          moon build --target js --release
+          moon test --target js
+      - name: Verify relationships and transactional recovery
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python scripts/test_relationship_plan.py
+          python scripts/test_index_rounds.py
+          python scripts/test_index_recovery.py
+      - name: Package and exercise the offline CLI
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $dest = Join-Path $env:RUNNER_TEMP 'moonfriction-dist'
+          python scripts/package_windows.py $dest
+          $archive = Get-ChildItem -LiteralPath $dest -Filter '*.zip'
+          ./scripts/test_windows_package.ps1 -Archive $archive.FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-cli
+          path: ${{ runner.temp }}/moonfriction-dist/*.zip
+          if-no-files-found: error

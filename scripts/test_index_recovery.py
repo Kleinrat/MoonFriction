@@ -1,4 +1,5 @@
 """Exercise the production CLI across crashes, concurrent writers and corrupted snapshots."""
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -51,7 +52,7 @@ DatabaseSync.prototype.exec = function(sql) {
     with products.open("a") as f:
         f.write("3,third\n" * 4000)
     run("validate", package, snapshot, code=2)
-    suspended = subprocess.Popen(["node", "--import", str(preload), *CLI[1:], "update",
+    suspended = subprocess.Popen(["node", "--import", preload.as_uri(), *CLI[1:], "update",
                                   str(package), str(snapshot)],
                                  env={**os.environ, "MOONFRICTION_TEST_MARKER": str(marker)})
     try:
@@ -62,7 +63,10 @@ DatabaseSync.prototype.exec = function(sql) {
     finally:
         suspended.kill()
         suspended.wait()
-    assert suspended.returncode == -signal.SIGKILL
+    if os.name == "nt":
+        assert suspended.returncode != 0  # TerminateProcess has no POSIX signal status.
+    else:
+        assert suspended.returncode == -signal.SIGKILL
     assert run("verify", snapshot)["revision"] == 1
     run("validate", package, snapshot, code=2)
 
@@ -103,7 +107,7 @@ DatabaseSync.prototype.exec = function(sql) {
     for sql in ("UPDATE keys SET n=n+1", "UPDATE shards SET rows=rows+1"):
         damaged = work / ("damaged-" + sql.split()[1] + ".sqlite")
         shutil.copyfile(snapshot, damaged)
-        with sqlite3.connect(damaged) as conn:
+        with closing(sqlite3.connect(damaged)) as conn, conn:
             conn.execute(sql)
         assert "checksum" in run("verify", damaged, code=2)["error"].lower()
         assert "checksum" in run("validate", package, damaged, "--verify-keys", code=2)["error"].lower()

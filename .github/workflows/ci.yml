@@ -32,6 +32,8 @@ jobs:
           moon run src/main --target js
           node scripts/test_host.mjs
           node scripts/test_csv_parity.mjs
+          python scripts/test_index_rounds.py
+          python scripts/test_index_recovery.py
           node scripts/test_external.mjs
           python scripts/benchmark_external.py --sizes 20000 --memory-mib 1 > external-benchmark.json
           node scripts/test_stream_csv.mjs

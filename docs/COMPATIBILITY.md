@@ -16,6 +16,8 @@
 | 缺失值及键 | 在类型转换前匹配物理字符串缺失标记，默认 `[""]`。支持单字段与复合主键、自引用与包内外键。单表遇到跨表外键返回 `foreign-key-scope`。外键字段需要相同声明类型，缺失外键按当前策略跳过。 |
 | CSV 与 JSON 入口 | 批量校验共享逻辑类型与约束。JSON 表以对象行或数组行输入。逐行接口可限制诊断样本，主键和唯一索引随 distinct 值增加。跨表外键可使用批量入口，或对已验证的目标表创建 ForeignKeyIndex 供多个来源批次使用。[索引边界与复验](FOREIGN-KEY-INDEX.md) |
 
+本地 CSV 可将一组有序引用列保存为持久化索引，按目标分片更新，并对多批来源数据重复执行相同外键检查。[快照格式、校验范围与限制](INDEX-SNAPSHOTS.md)
+
 直接构造 `Field` 的消费者可以使用 `field(name, kind)` 并通过结构体更新设置约束。解析后的整数界限位于 `exact_minimum`、`exact_maximum`，小数界限位于 `decimal_minimum`、`decimal_maximum`，日期时间界限位于 `temporal_minimum`、`temporal_maximum`。原有的 `minimum` 和 `maximum` 仍可用于调用方提供的 Double 界限。
 
 JSON 的原始整数可精确解析。若调用方提供经过浮点解析且没有原始字面量的 JSON 整数，超出安全整数区间时会报错。科学记数法整数的展开限制为一百万个尾零。NaN 在枚举和唯一性中按统一标记比较，在有序范围约束中报告不可比较。

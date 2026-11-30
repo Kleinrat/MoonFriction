@@ -165,6 +165,45 @@ fn spill_component(cell : Cell) -> String {
 }
 
 ///|
+fn cast_projection_row(
+  r : Resource,
+  values : Array[String],
+  missing : Array[String],
+  row : Int32,
+  diagnose : (Diagnostic) -> Unit,
+) -> Array[Cell]? {
+  if values.length() != r.fields.length() {
+    diagnose(
+      issue("row-width", r.name, row, "", "Row width differs from schema"),
+    )
+    return None
+  }
+  let cells = []
+  let errors = []
+  for col, f in r.fields {
+    match cast_field_text(values[col], f, missing) {
+      Err(message) => {
+        errors.push(issue("type", r.name, row, f.name, message))
+        cells.push(Missing)
+      }
+      Ok(cell) => {
+        check_logical_cell(r.name, f, cell, row, false, errors)
+        cells.push(cell)
+      }
+    }
+  }
+  for e in errors {
+    diagnose(e)
+  }
+  Some(cells)
+}
+
+///|
+fn projection_key(cells : Array[Cell], columns : Array[Int32]) -> String {
+  @json.to_json(columns.map(i => spill_component(cells[i]))).stringify()
+}
+
+///|
 /// The row is one-based across shards; line numbers are one-based within file.
 #derive(ToJson, Eq, Debug)
 pub(all) struct ExternalLocation {
@@ -229,29 +268,9 @@ pub fn ExternalPlan::feed(
     return
   }
   let r = self.resources[table]
-  if values.length() != r.fields.length() {
-    diagnose(
-      -1,
-      issue("row-width", r.name, row, "", "Row width differs from schema"),
-    )
+  guard cast_projection_row(r, values, missing, row, e => diagnose(-1, e))
+    is Some(cells) else {
     return
-  }
-  let cells = []
-  let errors = []
-  for col, f in r.fields {
-    match cast_field_text(values[col], f, missing) {
-      Err(message) => {
-        errors.push(issue("type", r.name, row, f.name, message))
-        cells.push(Missing)
-      }
-      Ok(cell) => {
-        check_logical_cell(r.name, f, cell, row, false, errors)
-        cells.push(cell)
-      }
-    }
-  }
-  for e in errors {
-    diagnose(-1, e)
   }
   let position = location.encode()
   for p in self.projections[table] {
@@ -270,7 +289,7 @@ pub fn ExternalPlan::feed(
       }
       continue
     }
-    let key = @json.to_json(p.columns.map(i => spill_component(cells[i]))).stringify()
+    let key = projection_key(cells, p.columns)
     let prefix = p.group + ":" + key + "\t" + p.role
     emit(
       if p.role == "0" {

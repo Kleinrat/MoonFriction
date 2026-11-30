@@ -337,6 +337,15 @@ pub(all) struct SchemaInference {
   hints : Array[InferenceHint]
 }
 
+pub struct SnapshotPlan {
+  resources : Array[Resource]
+  target : Int32
+  sources : Array[Int32]
+  // private fields
+}
+pub fn SnapshotPlan::new(Descriptor, String, Array[String]) -> Result[Self, Array[Diagnostic]]
+pub fn SnapshotPlan::project(Self, Int32, Bool, Array[String], Array[String], Int32, (String, String) -> Unit, (Diagnostic) -> Unit) -> Unit
+
 #derive(@debug.Debug)
 pub(all) struct Table {
   name : String

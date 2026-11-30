@@ -6,7 +6,7 @@
 
 把 CSV、字段定义和表间关系放在一个标准数据包中：读取描述文件，转换字段类型，检查约束、主键和外键，再导出其他工具能够读取的数据包。
 
-0.15.0 提供大型本地 CSV 数据包的外存校验。排序缓冲达到预算时会写入临时文件，仍可追溯复合外键错误的原始行号。[外存校验与百万行实测](docs/EXTERNAL-VALIDATION.md) · [小数据内存索引](docs/FOREIGN-KEY-INDEX.md) · [符合性实测报告](docs/CONFORMANCE.md) · [规范覆盖范围](docs/COMPATIBILITY.md) · [Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.15.0)
+0.16.0 可以把商品目录的外键索引保存到磁盘，供多批订单复用。目录有追加、截断或分片变动时，只更新受影响的键。[持久化索引示例与十轮验证](docs/INDEX-SNAPSHOTS.md) · [外存校验与百万行实测](docs/EXTERNAL-VALIDATION.md) · [小数据内存索引](docs/FOREIGN-KEY-INDEX.md) · [符合性实测报告](docs/CONFORMANCE.md) · [规范覆盖范围](docs/COMPATIBILITY.md) · [Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.16.0)
 
 [持续集成](https://github.com/Kleinrat/MoonFriction/actions) · [测试记录](docs/TESTING-2026-11-29.md) · [版本更新](CHANGELOG.md)
 
@@ -35,7 +35,7 @@
 
 ## 运行
 
-需要 MoonBit（`moonc >= 1.0.0-rc1`）和 Node.js 22+。构建脚本和 CI 都会检查最低编译器版本。本地已用 `moonc 1.0.0-rc1` 通过构建、123 项 MoonBit 测试及跨工具验证。
+需要 MoonBit（`moonc >= 1.0.0-rc1`）和 Node.js 22+。持久化索引命令需要 Node.js 22.13 或更高版本。构建脚本和 CI 都会检查最低编译器版本。本地已用 `moonc 1.0.0-rc1` 通过构建、124 项 MoonBit 测试及跨工具验证。
 
 ```sh
 moon update
@@ -175,7 +175,7 @@ node scripts/infer.mjs examples/shop/products.csv
 
 ```sh
 moon update
-moon add Kleinrat/frictionless@0.15.0
+moon add Kleinrat/frictionless@0.16.0
 ```
 
 在调用包的 `moon.pkg` 中加入：

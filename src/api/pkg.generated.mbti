@@ -36,11 +36,17 @@ pub fn open_disk_csv(DiskPlan, Int32, Int32, Int32, String, Int32, (String) -> U
 
 pub fn open_disk_plan(String) -> DiskPlan
 
+pub fn open_snapshot_csv(SnapshotHandle, Int32, Bool, Int32, String, (String, String, Int32, Int32, Int32) -> Unit, (String, Int32, Int32) -> Unit) -> CsvSession
+
+pub fn open_snapshot_plan(String, String, String) -> SnapshotHandle
+
 pub fn push_csv_chunk(CsvSession, String) -> Bool
 
 pub fn scan_disk_line(@core.ExternalKeyCursor, String, (Int32, String, String) -> Unit) -> Unit
 
 pub fn schema_diff_json(String, String) -> String
+
+pub fn snapshot_plan_info(SnapshotHandle) -> String
 
 pub fn validate_data_package_profiles_json(String, String) -> String
 
@@ -60,6 +66,10 @@ pub struct CsvSession {
 }
 
 pub struct DiskPlan {
+  // private fields
+}
+
+pub struct SnapshotHandle {
   // private fields
 }
 

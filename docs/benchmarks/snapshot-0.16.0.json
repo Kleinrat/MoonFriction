@@ -1,0 +1,76 @@
+{
+  "platform": "macOS-27.0.1-arm64-arm-64bit",
+  "node": "v24.22.3",
+  "initial_rows": 100000,
+  "initial_build_ms": 332.89,
+  "append_rows_per_round": 100,
+  "probe_rows_per_round": 1002,
+  "final_index_bytes": 6582272,
+  "median_ms": {
+    "update_ms": 53.08,
+    "rebuild_ms": 327.49,
+    "validate_ms": 57.915
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "update_ms": 53.36,
+      "rebuild_ms": 319.55,
+      "validate_ms": 55.62
+    },
+    {
+      "round": 2,
+      "update_ms": 50.37,
+      "rebuild_ms": 318.34,
+      "validate_ms": 57.7
+    },
+    {
+      "round": 3,
+      "update_ms": 52.62,
+      "rebuild_ms": 322.76,
+      "validate_ms": 58.01
+    },
+    {
+      "round": 4,
+      "update_ms": 51.74,
+      "rebuild_ms": 322.55,
+      "validate_ms": 56.78
+    },
+    {
+      "round": 5,
+      "update_ms": 52.07,
+      "rebuild_ms": 346.21,
+      "validate_ms": 63.07
+    },
+    {
+      "round": 6,
+      "update_ms": 54.07,
+      "rebuild_ms": 332.22,
+      "validate_ms": 60.14
+    },
+    {
+      "round": 7,
+      "update_ms": 58.08,
+      "rebuild_ms": 339.81,
+      "validate_ms": 60.14
+    },
+    {
+      "round": 8,
+      "update_ms": 52.8,
+      "rebuild_ms": 350.04,
+      "validate_ms": 59.48
+    },
+    {
+      "round": 9,
+      "update_ms": 54.88,
+      "rebuild_ms": 333.52,
+      "validate_ms": 57.82
+    },
+    {
+      "round": 10,
+      "update_ms": 54.41,
+      "rebuild_ms": 317.74,
+      "validate_ms": 56.59
+    }
+  ]
+}

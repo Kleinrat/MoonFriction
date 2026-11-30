@@ -39,6 +39,8 @@ jobs:
           node scripts/check_diagnostics.mjs
           node scripts/test_tutorial.mjs
           python scripts/test_embedding.py
+          python scripts/test_foreign_key_mutation.py
+          python scripts/benchmark_foreign_keys.py --sizes 1000 4000 8000 --repeat 3 > foreign-key-benchmark.json
       - name: Reference interoperability
         run: |
           sudo apt-get update
@@ -49,4 +51,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-report
-          path: docs/CONFORMANCE.md
+          path: |
+            docs/CONFORMANCE.md
+            foreign-key-benchmark.json

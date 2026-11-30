@@ -1,0 +1,16 @@
+{
+  "name":"iana-tzdb-country-relations",
+  "sources":[{"title":"IANA tzdata2025b","path":"https://data.iana.org/time-zones/releases/tzdata2025b.tar.gz"}],
+  "resources":[
+    {"name":"countries","path":"countries.csv","schema":{"fields":[{"name":"country"},{"name":"name"}],"primaryKey":"country"}},
+    {"name":"zones","path":"zones.csv","schema":"schema.json"},
+    {"name":"memberships","path":"memberships.csv","schema":{
+      "fields":[{"name":"zone"},{"name":"country"}],
+      "primaryKey":["zone","country"],
+      "foreignKeys":[
+        {"fields":"zone","reference":{"resource":"zones","fields":"zone"}},
+        {"fields":"country","reference":{"resource":"countries","fields":"country"}}
+      ]
+    }}
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "platform": "macOS-27.0.1-arm64-arm-64bit",
+  "node": "v24.22.3",
+  "sqlite": "3.54.0",
+  "results": [
+    {
+      "reference_rows": 1000,
+      "source_rows": 2000,
+      "errors": 44,
+      "milliseconds": {
+        "current": [
+          60.84,
+          61.14,
+          61.0,
+          59.52,
+          61.1
+        ],
+        "baseline": [
+          67.53,
+          65.89,
+          67.08,
+          66.5,
+          68.65
+        ]
+      },
+      "median_ms": {
+        "current": 61.0,
+        "baseline": 67.08
+      }
+    },
+    {
+      "reference_rows": 4000,
+      "source_rows": 8000,
+      "errors": 172,
+      "milliseconds": {
+        "current": [
+          85.47,
+          85.43,
+          83.55,
+          82.29,
+          82.46
+        ],
+        "baseline": [
+          176.67,
+          176.18,
+          171.89,
+          174.3,
+          174.36
+        ]
+      },
+      "median_ms": {
+        "current": 83.55,
+        "baseline": 174.36
+      }
+    },
+    {
+      "reference_rows": 8000,
+      "source_rows": 16000,
+      "errors": 344,
+      "milliseconds": {
+        "current": [
+          105.29,
+          107.15,
+          108.57,
+          109.59,
+          108.55
+        ],
+        "baseline": [
+          486.61,
+          463.05,
+          456.42,
+          463.19,
+          482.49
+        ]
+      },
+      "median_ms": {
+        "current": 108.55,
+        "baseline": 463.19
+      }
+    }
+  ]
+}

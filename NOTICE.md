@@ -8,7 +8,7 @@
 
 - The historical UTC leap-second dates are derived from the public-domain [IANA tzdb leapseconds file](https://data.iana.org/time-zones/tzdb/leapseconds).
 
-- The example CSV in examples/iana-tzdb is derived from the public-domain zone1970.tab in IANA tzdata2025b. It preserves the data records and changes the column order, header and delimited-file encoding. See the example README for upstream attribution, license, hashes and reproduction.
+- The example CSV files in examples/iana-tzdb are derived from the public-domain zone1970.tab and iso3166.tab in IANA tzdata2025b. The zone projection preserves the records. The relationship example expands each comma-separated country list into individual links. See the example README for upstream attribution, license, hashes and reproduction.
 
 - XML Schema regular expressions use data derived from Unicode Character Database 16.0.0. See [Unicode license](third_party/unicode/LICENSE) and [regeneration instructions](third_party/unicode/README.md).
 

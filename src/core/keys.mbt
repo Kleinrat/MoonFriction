@@ -84,15 +84,68 @@ pub fn validate_primary_key(
 }
 
 ///|
-/// Foreign keys are checked after successful table validation. A key containing Missing is not matched.
-pub fn validate_foreign_key(
+/// A snapshot of a validated reference table, keyed by ordered, typed cells.
+/// Build again after changing reference rows. Source tables can be checked in batches.
+pub struct ForeignKeyIndex {
+  priv kinds : Array[FieldType]
+  priv keys : @hashset.HashSet[Array[Cell]]
+}
+
+///|
+fn foreign_key_tuple(
+  row : Array[Cell],
+  positions : Array[Int32],
+) -> Array[Cell] {
+  positions.map(p => {
+    match row[p] {
+      NumberValue(n) if n == 0.0 => NumberValue(0.0)
+      cell => cell
+    }
+  })
+}
+
+///|
+fn index_reference(
+  table : Table,
+  positions : Array[Int32],
+  kinds : Array[FieldType],
+) -> Result[ForeignKeyIndex, Diagnostic] {
+  let keys : @hashset.HashSet[Array[Cell]] = @hashset.HashSet([])
+  for row in table.rows {
+    if row.length() != table.fields.length() {
+      return Err(
+        issue("invalid-table", table.name, 0, "", "Malformed reference table"),
+      )
+    }
+    let key = foreign_key_tuple(row, positions)
+    if !key.contains(Missing) {
+      keys.add(key)
+    }
+  }
+  Ok({ kinds, keys, })
+}
+
+///|
+pub fn ForeignKeyIndex::new(
+  reference : Table,
+  fields : Array[String],
+) -> Result[ForeignKeyIndex, Diagnostic] {
+  match field_positions(reference, fields) {
+    Err(message) =>
+      Err(issue("foreign-key-schema", reference.name, 0, "", message))
+    Ok(to) =>
+      index_reference(reference, to, to.map(p => reference.fields[p].kind))
+  }
+}
+
+///|
+fn source_positions(
   table : Table,
   fields : Array[String],
-  reference : Table,
-  reference_fields : Array[String],
-) -> Array[Diagnostic] {
-  if fields.length() != reference_fields.length() {
-    return [
+  width : Int32,
+) -> Result[Array[Int32], Diagnostic] {
+  if fields.length() != width {
+    return Err(
       issue(
         "foreign-key-schema",
         table.name,
@@ -100,22 +153,23 @@ pub fn validate_foreign_key(
         "",
         "Foreign key arities differ",
       ),
-    ]
+    )
   }
-  let from = match field_positions(table, fields) {
-    Ok(p) => p
-    Err(message) =>
-      return [issue("foreign-key-schema", table.name, 0, "", message)]
+  match field_positions(table, fields) {
+    Err(message) => Err(issue("foreign-key-schema", table.name, 0, "", message))
+    Ok(positions) => Ok(positions)
   }
-  let to = match field_positions(reference, reference_fields) {
-    Ok(p) => p
-    Err(message) =>
-      return [issue("foreign-key-schema", table.name, 0, "", message)]
-  }
-  let errors : Array[Diagnostic] = []
-  for j in 0..<from.length() {
-    if table.fields[from[j]].kind != reference.fields[to[j]].kind {
-      return [
+}
+
+///|
+fn incompatible_fields(
+  table : Table,
+  positions : Array[Int32],
+  kinds : Array[FieldType],
+) -> Diagnostic? {
+  for i, pos in positions {
+    if table.fields[pos].kind != kinds[i] {
+      return Some(
         issue(
           "unsupported",
           table.name,
@@ -123,15 +177,20 @@ pub fn validate_foreign_key(
           "",
           "Cross-type foreign keys are outside the supported subset",
         ),
-      ]
+      )
     }
   }
-  if reference.rows.any(row => row.length() != reference.fields.length()) {
-    return [
-      issue("invalid-table", reference.name, 0, "", "Malformed reference table"),
-    ]
-  }
-  let keys = reference.rows.map(row => to.map(p => row[p]))
+  None
+}
+
+///|
+fn ForeignKeyIndex::check_rows(
+  self : ForeignKeyIndex,
+  table : Table,
+  from : Array[Int32],
+  fields : Array[String],
+) -> Array[Diagnostic] {
+  let errors = []
   for i, row in table.rows {
     if row.length() != table.fields.length() {
       errors.push(
@@ -139,8 +198,8 @@ pub fn validate_foreign_key(
       )
       continue
     }
-    let key = from.map(p => row[p])
-    if !key.contains(Missing) && !keys.contains(key) {
+    let key = foreign_key_tuple(row, from)
+    if !key.contains(Missing) && !self.keys.contains(key) {
       errors.push(
         issue(
           "foreign-key",
@@ -153,4 +212,64 @@ pub fn validate_foreign_key(
     }
   }
   errors
+}
+
+///|
+pub fn ForeignKeyIndex::validate(
+  self : ForeignKeyIndex,
+  table : Table,
+  fields : Array[String],
+) -> Array[Diagnostic] {
+  match source_positions(table, fields, self.kinds.length()) {
+    Err(error) => [error]
+    Ok(from) if incompatible_fields(table, from, self.kinds) is Some(error) =>
+      [error]
+    Ok(from) => self.check_rows(table, from, fields)
+  }
+}
+
+///|
+pub fn validate_foreign_key(
+  table : Table,
+  fields : Array[String],
+  reference : Table,
+  reference_fields : Array[String],
+) -> Array[Diagnostic] {
+  check_foreign_key(table, fields, reference, reference_fields, None)
+}
+
+///|
+fn check_foreign_key(
+  table : Table,
+  fields : Array[String],
+  reference : Table,
+  reference_fields : Array[String],
+  cache : Map[(String, Array[String]), ForeignKeyIndex]?,
+) -> Array[Diagnostic] {
+  let id = (reference.name, reference_fields)
+  if cache is Some(indexes) && indexes.get(id) is Some(index) {
+    return index.validate(table, fields)
+  }
+  let from = match source_positions(table, fields, reference_fields.length()) {
+    Ok(p) => p
+    Err(error) => return [error]
+  }
+  let to = match field_positions(reference, reference_fields) {
+    Ok(p) => p
+    Err(message) =>
+      return [issue("foreign-key-schema", table.name, 0, "", message)]
+  }
+  let kinds = to.map(p => reference.fields[p].kind)
+  if incompatible_fields(table, from, kinds) is Some(error) {
+    return [error]
+  }
+  match index_reference(reference, to, kinds) {
+    Err(error) => [error]
+    Ok(index) => {
+      if cache is Some(indexes) {
+        indexes[id] = index
+      }
+      index.check_rows(table, from, fields)
+    }
+  }
 }

@@ -137,6 +137,7 @@ fn[T] validate_inputs(
       tables.push(report.table)
     }
   }
+  let reference_indexes = Map([])
   // Validate each relationship only when its source and target table are usable.
   for resource in descriptor.resources {
     let sources = tables.filter(t => t.name == resource.name)
@@ -149,11 +150,12 @@ fn[T] validate_inputs(
         continue
       }
       for
-        e in validate_foreign_key(
+        e in check_foreign_key(
           sources[0],
           key.fields,
           targets[0],
           key.reference_fields,
+          Some(reference_indexes),
         ) {
         errors.push(e)
       }

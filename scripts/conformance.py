@@ -17,6 +17,7 @@ ET.register_namespace("xs", XSD)
 
 # Each evidence marker is emitted only after its independent assertions pass.
 SUITES = [
+    ("Table Schema · foreignKeys", "IANA 423 条时区与国家关系，以及追加的无效代码", "IANA country relationships:", "Frictionless"),
     ("Table Schema · types / constraints", "发货记录及非法日期、数量和外键", "Table Schema v1: typed CSV", "Frictionless"),
     ("Table Schema · primaryKey", "复合主键调换字段顺序、合法及重复元组", "composite-key order:", "Frictionless"),
     ("Table Schema · foreignKeys", "JSON 外键指向第二片 CSV，再注入重复键", "Mixed Table Schema:", "Frictionless"),

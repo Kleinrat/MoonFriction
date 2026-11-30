@@ -33,3 +33,20 @@ cmp "$work/zones.csv" examples/iana-tzdb/zones.csv
 |---|---|
 | tzdata2025b.tar.gz | `11810413345fc7805017e27ea9fa4885fd74cd61b2911711ad038f5d28d71474` |
 | zones.csv | `245e82d730c1fff286117da6e34241ca70704b57113385d2f282a9c4a631195a` |
+
+## 检查时区与国家的归属关系
+
+relations.json 声明三张表。countries.csv 的 249 个国家或地区来自同一归档的 iso3166.tab；memberships.csv 将 zone1970.tab 的逗号分隔列表展开为 423 条关系。每条关系分别引用一个已知时区和一个已知国家代码，时区与国家的组合为主键。例如 Europe/Zurich 在此数据集关联 CH、DE 和 LI。[国家表来源及公有领域声明](https://github.com/eggert/tz/blob/2025b/iso3166.tab)
+
+```sh
+node scripts/cli.mjs validate examples/iana-tzdb/relations.json
+```
+
+预期三张表分别返回 249、312、423 行。以下命令用前文下载的同一归档复核两个新增文件：
+
+```sh
+for table in countries memberships; do
+  python3 examples/iana-tzdb/prepare.py "$work/tzdata2025b.tar.gz" --table "$table" > "$work/$table.csv"
+  cmp "$work/$table.csv" "examples/iana-tzdb/$table.csv"
+done
+```

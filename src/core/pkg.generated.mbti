@@ -194,6 +194,12 @@ pub(all) struct ForeignKey {
   reference_fields : Array[String]
 }
 
+pub struct ForeignKeyIndex {
+  // private fields
+}
+pub fn ForeignKeyIndex::new(Table, Array[String]) -> Result[Self, Diagnostic]
+pub fn ForeignKeyIndex::validate(Self, Table, Array[String]) -> Array[Diagnostic]
+
 #derive(@debug.Debug, @json.ToJson)
 pub(all) struct InferenceHint {
   field : String

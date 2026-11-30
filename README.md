@@ -6,7 +6,7 @@
 
 把 CSV、字段定义和表间关系放在一个标准数据包中：读取描述文件，转换字段类型，检查约束、主键和外键，再导出其他工具能够读取的数据包。
 
-0.13.0 支持流式读取 CSV 方言、带时区的年份与年月，以及可定位到原文件的 CSV 诊断。[符合性实测报告](docs/CONFORMANCE.md)列出数据交换用例、参考工具结果及已知差异。最低编译器版本为 `moonc 1.0.0-rc1`。发布版的规范覆盖情况与后续符合性目标见[兼容性记录](docs/COMPATIBILITY.md)。[Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.13.0)
+0.14.0 为复合外键提供可复用的 MoonBit 索引。在 8,000 条商品和 16,000 条订单、发货引用的本机测试中，完整 CLI 校验耗时中位数从 463.19 ms 降到 108.55 ms。[实现与可复现基准](docs/FOREIGN-KEY-INDEX.md)。[符合性实测报告](docs/CONFORMANCE.md)列出数据交换用例、参考工具结果及已知差异。最低编译器版本为 `moonc 1.0.0-rc1`。发布版的规范覆盖情况与后续符合性目标见[兼容性记录](docs/COMPATIBILITY.md)。[Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.14.0)
 
 [持续集成](https://github.com/Kleinrat/MoonFriction/actions) · [测试记录](docs/TESTING-2026-11-29.md) · [版本更新](CHANGELOG.md)
 
@@ -174,7 +174,7 @@ node scripts/infer.mjs examples/shop/products.csv
 
 ```sh
 moon update
-moon add Kleinrat/frictionless@0.13.0
+moon add Kleinrat/frictionless@0.14.0
 ```
 
 在调用包的 `moon.pkg` 中加入：

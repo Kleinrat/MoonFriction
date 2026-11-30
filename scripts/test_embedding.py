@@ -11,6 +11,7 @@ with tempfile.TemporaryDirectory(prefix='moonfriction-embedding-') as temporary:
         ('consumer', ROOT / 'src/main/main.mbt'),
         ('standalone', ROOT / 'examples/standalone-consumer/main.mbt'),
         ('rows', ROOT / 'examples/row-consumer/main.mbt'),
+        ('index', ROOT / 'examples/index-consumer/main.mbt'),
         ('json', ROOT / 'examples/json-consumer/main.mbt'),
     ]:
         consumer = work / directory
@@ -30,6 +31,8 @@ with tempfile.TemporaryDirectory(prefix='moonfriction-embedding-') as temporary:
         elif consumer.name == 'standalone':
             assert 'Standalone valid: false' in result.stdout, result.stdout
             assert 'First code: primary-key-duplicate' in result.stdout, result.stdout
+        elif consumer.name == 'index':
+            assert result.stdout.splitlines() == ['orders 2 sku foreign-key', 'shipments 2 sku foreign-key']
         elif consumer.name == 'rows':
             assert 'Rows: 100001, errors: 1' in result.stdout, result.stdout
             assert 'events 100001 id minimum' in result.stdout, result.stdout

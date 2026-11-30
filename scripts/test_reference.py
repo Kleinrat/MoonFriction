@@ -394,6 +394,33 @@ with tempfile.TemporaryDirectory(prefix='moonfriction-reference-') as temporary:
     assert hashlib.sha256(data.read_bytes()).hexdigest() == '245e82d730c1fff286117da6e34241ca70704b57113385d2f282a9c4a631195a'
     with data.open(encoding='utf-8', newline='') as file:
         rows = list(csv.DictReader(file))
+    relations = work / 'iana-relations'
+    shutil.copytree(tz, relations)
+    manifest = relations / 'relations.json'
+    links = relations / 'memberships.csv'
+    for name, digest in [
+        ('countries.csv', 'ae744dd5cea94f04f4a1e95466d4b4bc5d0ab2d09006f3692956c781cb7ee51c'),
+        ('memberships.csv', 'ccda2bae59ba721de8de1cbb2f8b148b7b68c4568ead4c3b97c38f91bb028738'),
+    ]:
+        assert hashlib.sha256((relations / name).read_bytes()).hexdigest() == digest
+    with links.open(encoding='utf-8', newline='') as stream:
+        memberships = list(csv.reader(stream))[1:]
+    assert memberships == [[r['zone'], code] for r in rows for code in r['country_codes'].split(',')]
+    assert frictionless.Package(str(manifest)).validate().valid
+    result = subprocess.run(cli + ['validate', str(manifest)], check=True, capture_output=True)
+    assert [t['rows'] for t in json.loads(result.stdout)['resources']] == [249, 312, 423]
+    with links.open('a', encoding='utf-8', newline='') as stream:
+        csv.writer(stream).writerow(['Europe/Zurich', 'ZZ'])
+    ref = frictionless.Package(str(manifest)).validate()
+    assert not ref.valid
+    ref_errors = next(task['errors'] for task in ref.to_dict()['tasks'] if task['name'] == 'memberships')
+    assert [(e['type'], e['rowNumber']) for e in ref_errors] == [('foreign-key', 425)]
+    bad = subprocess.run(cli + ['validate', str(manifest)], capture_output=True)
+    error, = json.loads(bad.stdout)['errors']
+    assert bad.returncode == 1
+    assert (error['code'], error['field'], error['source']['startLine']) == ('foreign-key','country',425)
+    print('IANA country relationships: both validators accept 423 links and identify the injected orphan')
+
     affected = [i for i, row in enumerate(rows, 1) if len(row['country_codes']) > 2]
     assert len(rows) == 312 and len(affected) == 34
     cli = ['node', str(ROOT / 'scripts/cli.mjs')]

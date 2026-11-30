@@ -223,6 +223,7 @@ pub fn validate_mixed_package(
   inputs : Array[TabularResourceInput],
   on_source? : (String, Int32, String, Int32, Int32) -> Unit,
   on_duplicate? : (String, Int32, Int32) -> Unit,
+  on_relationships? : (ValidationPlan, RelationshipWork) -> Unit,
 ) -> PackageReport {
   let metadata = Map([])
   if prop(descriptor.original, "resources") is Array(resources) {
@@ -306,5 +307,6 @@ pub fn validate_mixed_package(
       }
     },
     on_duplicate?,
+    on_relationships?,
   )
 }

@@ -231,6 +231,7 @@ fn parse_tabular_descriptor_value(
       ),
     )
   }
+  let by_name : Map[String, Resource] = Map([])
   for item in items {
     let name = json_text(prop(item, "name")).unwrap_or("")
     reject_nulls(
@@ -243,7 +244,7 @@ fn parse_tabular_descriptor_value(
       "",
       errors,
     )
-    if !valid_resource_name(name) || resources.any(r => r.name == name) {
+    if !valid_resource_name(name) || by_name.contains(name) {
       errors.push(
         issue(
           "descriptor", name, 0, "", "Resource names must be lowercase portable identifiers and unique",
@@ -309,14 +310,16 @@ fn parse_tabular_descriptor_value(
     }
     let schema_value = prop(item, "schema")
     let schema = parse_schema_value(schema_value, name, true, errors)
-    resources.push({
+    let resource : Resource = {
       name,
       path,
       fields: schema.fields,
       missing_values: schema.missing_values,
       primary_key: schema.primary_key,
       foreign_keys: schema.foreign_keys,
-    })
+    }
+    resources.push(resource)
+    by_name[name] = resource
   }
   for r in resources {
     let table : Table = { name: r.name, fields: r.fields, rows: [], }
@@ -326,13 +329,7 @@ fn parse_tabular_descriptor_value(
       }
     }
     for key in r.foreign_keys {
-      let mut target : Resource? = None
-      for candidate in resources {
-        if candidate.name == key.resource {
-          target = Some(candidate)
-        }
-      }
-      match target {
+      match by_name.get(key.resource) {
         None =>
           errors.push(
             issue(
@@ -344,13 +341,13 @@ fn parse_tabular_descriptor_value(
             ),
           )
         Some(t) =>
-          for
-            e in validate_foreign_key(
+          if bind_foreign_key(
               table,
               key.fields,
               { name: t.name, fields: t.fields, rows: [], },
               key.reference_fields,
-            ) {
+            )
+            is Err(e) {
             errors.push(e)
           }
       }

@@ -4,7 +4,7 @@ import {createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_csv_stream_dialect,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
+import {relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_csv_stream_dialect,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
 const packageFileLimit = 16 * 1024 * 1024;
 const decode = (bytes, encoding = 'utf-8') => new TextDecoder(encoding, {fatal: true}).decode(bytes);
 const isRemote = value => /^https?:\/\//i.test(value);
@@ -168,13 +168,14 @@ async function prepareBundle(descriptorPath, {allowRemote = false, profileSchema
     : null;
   const preflight = JSON.parse(profiled ? profiled('') : check_mixed_descriptor_json(text));
   if (!preflight.ok) return {report: preflight};
-  return {base, descriptor, manifest, text, files, read, profiled};
+  const relationships = (inputs, counts = '') => relationship_plan_json(text, profileDocuments || '{}', resolved || '{}', inputs, counts);
+  return {base, descriptor, manifest, text, files, read, profiled, relationships};
 }
 
-export async function loadBundle(descriptorPath, {allowRemote = false, profileSchemas} = {}) {
+export async function loadBundle(descriptorPath, {allowRemote = false, profileSchemas, analyze = false} = {}) {
   const prepared = await prepareBundle(descriptorPath, {allowRemote, profileSchemas});
   if (prepared.report) return prepared;
-  const {manifest, text, files, read, profiled} = prepared;
+  const {manifest, text, files, read, profiled, relationships} = prepared;
   const inputs = [];
   for (const resource of manifest.resources) {
     if (resource.location === 'remote' && !allowRemote) {
@@ -192,11 +193,11 @@ export async function loadBundle(descriptorPath, {allowRemote = false, profileSc
     if (resource.location !== 'inline') verifyResource(resource, parts);
     inputs.push({name: resource.name, parts: parts.map(bytes => decode(bytes, resource.encoding))});
   }
+  const data = JSON.stringify(inputs);
+  const check = analyze ? relationships : profiled;
   return {
     descriptor: JSON.parse(text), descriptorText: text, files: [...files.values()],
-    report: JSON.parse(profiled
-      ? profiled(JSON.stringify(inputs))
-      : validate_mixed_json(text, JSON.stringify(inputs))),
+    report: JSON.parse(check ? check(data) : validate_mixed_json(text,data)),
   };
 }
 export async function exportBundle(bundle,destination){
@@ -350,13 +351,19 @@ export async function validateStream(schemaPath, csvPath, args = [], highWaterMa
   }
   return report;
 }
-function packageOptions(options) {
+function packageOptions(options, planning = false) {
+  let analyze = false, countsFile;
   let allowRemote = false;
   let profileSchemas;
   for (let index = 0; index < options.length; index++) {
     const option = options[index];
     if (option === '--allow-remote' && !allowRemote) {
       allowRemote = true;
+    } else if (planning && option === '--analyze' && !analyze && !countsFile) {
+      analyze = true;
+    } else if (planning && option === '--counts' && !countsFile && !analyze &&
+               options[index + 1] && !options[index + 1].startsWith('--')) {
+      countsFile = options[++index];
     } else if (option === '--profile-schemas' && !profileSchemas &&
                options[index + 1] && !options[index + 1].startsWith('--')) {
       profileSchemas = options[++index];
@@ -364,7 +371,7 @@ function packageOptions(options) {
       throw Error('Invalid command arguments');
     }
   }
-  return {allowRemote, profileSchemas};
+  return {allowRemote, profileSchemas, analyze, countsFile};
 }
 
 if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLToPath(import.meta.url)){
@@ -376,6 +383,27 @@ if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLT
       const result = schema_diff_json(oldText, newText);
       console.log(result);
       process.exitCode = JSON.parse(result).ok ? 0 : 1;
+    } catch (error) {
+      console.error(JSON.stringify({ok:false,error:error.message}));
+      process.exitCode = 2;
+    }
+  } else if (command === 'plan' && file) {
+    try {
+      const options = packageOptions(args,true);
+      let report;
+      if (options.analyze) {
+        report = (await loadBundle(file,options)).report;
+      } else {
+        const prepared = await prepareBundle(file,options);
+        if (prepared.report) report = prepared.report;
+        else {
+          const counts = options.countsFile ? decode(await readFile(options.countsFile)).trim() : '';
+          if (options.countsFile && !counts) throw Error('Expected a JSON object of integer row counts');
+          report = JSON.parse(prepared.relationships('',counts));
+        }
+      }
+      console.log(JSON.stringify(report,null,2));
+      process.exitCode = report.ok ? 0 : 1;
     } catch (error) {
       console.error(JSON.stringify({ok:false,error:error.message}));
       process.exitCode = 2;
@@ -419,7 +447,7 @@ if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLT
       process.exitCode = 2;
     }
   } else if(!['inspect','validate','export','validate-json','validate-stream'].includes(command)||!file||((command==='export'||command==='validate-json'||command==='validate-stream')&&!destination)){
-    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
+    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
   }else{
     try{
       let bundle;

@@ -95,29 +95,13 @@ pub fn ExternalPlan::new(
         )
         continue
       }
-      let from = match
-        source_positions(tables[i], fk.fields, fk.reference_fields.length()) {
-        Ok(p) => p
+      let (from, to, _) = match
+        bind_foreign_key(tables[i], fk.fields, tables[j], fk.reference_fields) {
+        Ok(binding) => binding
         Err(e) => {
           errors.push(e)
           continue
         }
-      }
-      let to = match field_positions(tables[j], fk.reference_fields) {
-        Ok(p) => p
-        Err(msg) => {
-          errors.push(issue("foreign-key-schema", resource.name, 0, "", msg))
-          continue
-        }
-      }
-      if incompatible_fields(
-          tables[i],
-          from,
-          to.map(p => tables[j].fields[p].kind),
-        )
-        is Some(e) {
-        errors.push(e)
-        continue
       }
       let identity = (fk.resource, fk.reference_fields)
       let group = match targets.get(identity) {

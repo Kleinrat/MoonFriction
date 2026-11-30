@@ -59,7 +59,7 @@ pub fn validate_json_package(Descriptor, Array[JsonInputTable]) -> PackageReport
 
 pub fn validate_json_table(String, Array[Field], JsonInputTable, missing_values? : Array[String]) -> TableReport
 
-pub fn validate_mixed_package(Descriptor, Array[TabularResourceInput], on_source? : (String, Int32, String, Int32, Int32) -> Unit, on_duplicate? : (String, Int32, Int32) -> Unit) -> PackageReport
+pub fn validate_mixed_package(Descriptor, Array[TabularResourceInput], on_source? : (String, Int32, String, Int32, Int32) -> Unit, on_duplicate? : (String, Int32, Int32) -> Unit, on_relationships? : (ValidationPlan, RelationshipWork) -> Unit) -> PackageReport
 
 pub fn validate_package(Descriptor, Array[InputTable]) -> PackageReport
 
@@ -281,6 +281,21 @@ pub fn PackageReport::valid(Self) -> Bool
 
 type Projection
 
+pub(all) struct RelationshipReport {
+  errors : Array[Diagnostic]
+  work : RelationshipWork
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RelationshipWork {
+  indexes_built : Int32
+  index_rows : Int64
+  source_rows : Int64
+  probe_rows : Int64
+  checked_rules : Int32
+  skipped_rules : Int32
+}
+
 #derive(@debug.Debug)
 pub(all) struct Resource {
   name : String
@@ -386,6 +401,14 @@ pub(all) struct TabularResourceInput {
   name : String
   parts : Array[String]
 }
+
+pub struct ValidationPlan {
+  // private fields
+}
+pub fn ValidationPlan::estimate(Self, Map[String, Int32]) -> Result[RelationshipWork, String]
+pub fn ValidationPlan::explain(Self) -> @json.Json
+pub fn ValidationPlan::new(Descriptor) -> Result[Self, Array[Diagnostic]]
+pub fn ValidationPlan::validate(Self, Array[Table]) -> RelationshipReport
 
 // Type aliases
 

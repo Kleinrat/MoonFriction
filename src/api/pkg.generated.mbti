@@ -42,6 +42,8 @@ pub fn open_snapshot_plan(String, String, String) -> SnapshotHandle
 
 pub fn push_csv_chunk(CsvSession, String) -> Bool
 
+pub fn relationship_plan_json(String, String, String, String, String) -> String
+
 pub fn scan_disk_line(@core.ExternalKeyCursor, String, (Int32, String, String) -> Unit) -> Unit
 
 pub fn schema_diff_json(String, String) -> String

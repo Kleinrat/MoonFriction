@@ -1,0 +1,48 @@
+{
+  "resources": 50,
+  "relationships": 142,
+  "components": 18,
+  "cyclic_components": 17,
+  "errors": 7104,
+  "sqlite": "3.54.0",
+  "baseline_ordered_key_model": {
+    "indexes": 142,
+    "index_rows": 142279,
+    "source_rows": 142279
+  },
+  "actual": {
+    "indexes_built": 94,
+    "index_rows": 94186,
+    "source_rows": 94186,
+    "probe_rows": 142279,
+    "checked_rules": 142,
+    "skipped_rules": 0
+  },
+  "baseline_diagnostics_compared": true,
+  "clusters": 16,
+  "base_rows": 1000,
+  "end_to_end": {
+    "system": "macOS-27.0.1-arm64-arm-64bit",
+    "node": "v24.22.3",
+    "samples_ms": {
+      "0.16.0": [
+        369.91,
+        365.93,
+        366.6,
+        431.27,
+        372.52
+      ],
+      "0.17.0": [
+        354.64,
+        366.63,
+        354.5,
+        387.76,
+        361.57
+      ]
+    },
+    "median_ms": {
+      "0.16.0": 369.91,
+      "0.17.0": 361.57
+    }
+  }
+}

@@ -11,6 +11,7 @@ with tempfile.TemporaryDirectory(prefix='moonfriction-embedding-') as temporary:
         ('consumer', ROOT / 'src/main/main.mbt'),
         ('standalone', ROOT / 'examples/standalone-consumer/main.mbt'),
         ('rows', ROOT / 'examples/row-consumer/main.mbt'),
+        ('relationships', ROOT / 'examples/relationship-consumer/main.mbt'),
         ('snapshot', ROOT / 'examples/snapshot-consumer/main.mbt'),
         ('external', ROOT / 'examples/external-consumer/main.mbt'),
         ('index', ROOT / 'examples/index-consumer/main.mbt'),
@@ -33,6 +34,8 @@ with tempfile.TemporaryDirectory(prefix='moonfriction-embedding-') as temporary:
         elif consumer.name == 'standalone':
             assert 'Standalone valid: false' in result.stdout, result.stdout
             assert 'First code: primary-key-duplicate' in result.stdout, result.stdout
+        elif consumer.name == 'relationships':
+            assert result.stdout.splitlines() == ['first batch: 0 errors, 2 planned indexes', 'teams row 1: lead foreign-key']
         elif consumer.name == 'snapshot':
             assert result.stdout.splitlines() == ['orders row 2: missing sku']
         elif consumer.name == 'external':

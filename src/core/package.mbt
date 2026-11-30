@@ -58,15 +58,27 @@ fn[T] validate_inputs(
   name_of : (T) -> String,
   check_table : (Resource, T) -> TableReport,
   on_duplicate? : (String, Int32, Int32) -> Unit,
+  on_relationships? : (ValidationPlan, RelationshipWork) -> Unit,
 ) -> PackageReport {
   let tables : Array[Table] = []
   let errors : Array[Diagnostic] = []
   if descriptor.resources.is_empty() {
     errors.push(issue("descriptor", "", 0, "", "resources cannot be empty"))
   }
+  let resource_counts : Map[String, Int32] = Map([])
+  for r in descriptor.resources {
+    resource_counts[r.name] = resource_counts.get(r.name).unwrap_or(0) + 1
+  }
+  let input_counts : Map[String, Int32] = Map([])
+  let inputs_by_name : Map[String, T] = Map([])
+  for input in inputs {
+    let name = name_of(input)
+    input_counts[name] = input_counts.get(name).unwrap_or(0) + 1
+    inputs_by_name[name] = input
+  }
   for resource in descriptor.resources {
     if !valid_resource_name(resource.name) ||
-      descriptor.resources.filter(r => r.name == resource.name).length() != 1 {
+      resource_counts[resource.name] != 1 {
       errors.push(
         issue(
           "descriptor",
@@ -78,7 +90,7 @@ fn[T] validate_inputs(
       )
     }
     for key in resource.foreign_keys {
-      if !descriptor.resources.any(r => r.name == key.resource) {
+      if !resource_counts.contains(key.resource) {
         errors.push(
           issue(
             "foreign-key-schema",
@@ -92,8 +104,8 @@ fn[T] validate_inputs(
     }
   }
   for input in inputs {
-    if !descriptor.resources.any(r => r.name == name_of(input)) ||
-      inputs.filter(x => name_of(x) == name_of(input)).length() != 1 {
+    if !resource_counts.contains(name_of(input)) ||
+      input_counts[name_of(input)] != 1 {
       errors.push(
         issue(
           "resource-input",
@@ -106,8 +118,7 @@ fn[T] validate_inputs(
     }
   }
   for resource in descriptor.resources {
-    let matches = inputs.filter(t => name_of(t) == resource.name)
-    if matches.length() != 1 {
+    if input_counts.get(resource.name) != Some(1) {
       errors.push(
         issue(
           "resource-input",
@@ -119,7 +130,7 @@ fn[T] validate_inputs(
       )
       continue
     }
-    let report = check_table(resource, matches[0])
+    let report = check_table(resource, inputs_by_name[resource.name])
     for e in report.errors {
       errors.push(e)
     }
@@ -137,6 +148,22 @@ fn[T] validate_inputs(
       tables.push(report.table)
     }
   }
+  if ValidationPlan::new(descriptor) is Ok(plan) {
+    let available = Map([])
+    for table in tables {
+      available[table.name] = table
+    }
+    let result = plan.execute(available)
+    for e in result.errors {
+      errors.push(e)
+    }
+    if on_relationships is Some(emit) {
+      emit(plan, result.work)
+    }
+    return { tables, errors, }
+  }
+  // Direct library callers can construct an invalid Descriptor. Retain the
+  // existing per-edge diagnostics and still check its other usable relationships.
   let reference_indexes = Map([])
   // Validate each relationship only when its source and target table are usable.
   for resource in descriptor.resources {

@@ -76,20 +76,24 @@ pub fn validate_json(text : String) -> String {
 fn package_result(
   report : @core.PackageReport,
   render? : (@core.Diagnostic) -> Json,
+  relationships? : Json,
 ) -> String {
-  (
-    {
-      "ok": report.valid(),
-      "errors": match render {
-        Some(f) => Json::array(report.errors.map(f))
-        None => @json.to_json(report.errors)
-      },
-      "resources": @json.to_json(
-        report.tables.map(t => {
-          ({ "name": t.name, "rows": t.rows.length() } : Json)
-        }),
-      ),
-    } : Json).stringify()
+  let value : Json = {
+    "ok": report.valid(),
+    "errors": match render {
+      Some(f) => Json::array(report.errors.map(f))
+      None => @json.to_json(report.errors)
+    },
+    "resources": @json.to_json(
+      report.tables.map(t => {
+        ({ "name": t.name, "rows": t.rows.length() } : Json)
+      }),
+    ),
+  }
+  if relationships is Some(details) && value is Object(fields) {
+    fields["relationships"] = details
+  }
+  value.stringify()
 }
 
 ///|
@@ -328,6 +332,7 @@ pub fn validate_mixed_json(descriptor : String, inputs : String) -> String {
 fn validate_mixed_result(
   descriptor : Result[@core.Descriptor, Array[@core.Diagnostic]],
   inputs : String,
+  analyze~ : Bool = false,
 ) -> String {
   let parsed = match descriptor {
     Ok(value) => value
@@ -342,6 +347,14 @@ fn validate_mixed_result(
   }
   let spans : Map[(String, Int32), (String, Int32, Int32)] = Map([])
   let previous : Map[(String, Int32), Int32] = Map([])
+  let mut details : Json? = None
+  let observer = if analyze {
+    Some(fn(plan : @core.ValidationPlan, work : @core.RelationshipWork) {
+      details = Some({ "plan": plan.explain(), "actual": @json.to_json(work) })
+    })
+  } else {
+    None
+  }
   let report = @core.validate_mixed_package(
     parsed,
     sources,
@@ -349,11 +362,12 @@ fn validate_mixed_result(
       spans[(name, row)] = (file, first, last)
     },
     on_duplicate=(name, row, first) => previous[(name, row)] = first,
+    on_relationships?=observer,
   )
   fn location(span : (String, Int32, Int32)) -> Json {
     { "path": span.0, "startLine": span.1, "endLine": span.2 }
   }
-  package_result(report, render=e => {
+  package_result(report, relationships?=details, render=e => {
     let result = @json.to_json(e)
     if result is Object(fields) {
       if (e.row > 0 || e.code == "csv" || e.code == "header") &&
@@ -377,19 +391,7 @@ pub fn validate_profiled_tables_json(
   references : String,
   inputs : String,
 ) -> String {
-  guard (@json.parse(documents, preserve_number_repr=true) catch {
-      _ => Json::null()
-    })
-    is Object(profile_schemas) &&
-    (@json.parse(references, preserve_number_repr=true) catch {
-      _ => Json::null()
-    })
-    is Object(resolved_documents) else {
-    return "{\"ok\":false,\"errors\":[{\"code\":\"input\",\"message\":\"Expected maps of profile and resource documents\"}]}"
-  }
-  let parsed = @core.parse_profiled_mixed_descriptor(
-    descriptor, profile_schemas, resolved_documents,
-  )
+  let parsed = resolved_descriptor(descriptor, documents, references)
   if inputs == "" {
     match parsed {
       Ok(_) => "{\"ok\":true}"
@@ -398,5 +400,77 @@ pub fn validate_profiled_tables_json(
     }
   } else {
     validate_mixed_result(parsed, inputs)
+  }
+}
+
+///|
+fn resolved_descriptor(
+  descriptor : String,
+  documents : String,
+  references : String,
+) -> Result[@core.Descriptor, Array[@core.Diagnostic]] {
+  guard (@json.parse(documents, preserve_number_repr=true) catch {
+      _ => Json::null()
+    })
+    is Object(profile_schemas) &&
+    (@json.parse(references, preserve_number_repr=true) catch {
+      _ => Json::null()
+    })
+    is Object(resolved_documents) else {
+    return Err([
+      {
+        code: "input",
+        resource: "",
+        row: 0,
+        field: "",
+        message: "Expected maps of profile and resource documents",
+      },
+    ])
+  }
+  @core.parse_profiled_mixed_descriptor(
+    descriptor, profile_schemas, resolved_documents,
+  )
+}
+
+///|
+pub fn relationship_plan_json(
+  descriptor : String,
+  documents : String,
+  references : String,
+  inputs : String,
+  counts_json : String,
+) -> String {
+  let parsed = resolved_descriptor(descriptor, documents, references)
+  if inputs != "" {
+    return validate_mixed_result(parsed, inputs, analyze=true)
+  }
+  let result = match parsed {
+    Err(errors) => Err(errors)
+    Ok(d) => @core.ValidationPlan::new(d)
+  }
+  match result {
+    Err(errors) =>
+      ({ "ok": false, "errors": @json.to_json(errors) } : Json).stringify()
+    Ok(plan) => {
+      let result : Json = { "ok": true, "plan": plan.explain() }
+      if counts_json != "" && result is Object(fields) {
+        let counts : Map[String, Int32] = @json.from_json(
+          @json.parse(counts_json),
+        ) catch {
+          _ =>
+            return (
+              {
+                "ok": false,
+                "error": "Expected a JSON object of integer row counts",
+              } : Json).stringify()
+        }
+        match plan.estimate(counts) {
+          Err(message) =>
+            return ({ "ok": false, "error": message } : Json).stringify()
+          Ok(estimate) => fields["estimate"] = @json.to_json(estimate)
+        }
+      }
+      result.stringify()
+    }
   }
 }

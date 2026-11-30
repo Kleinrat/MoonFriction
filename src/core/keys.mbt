@@ -191,27 +191,43 @@ fn ForeignKeyIndex::check_rows(
   fields : Array[String],
 ) -> Array[Diagnostic] {
   let errors = []
+  let label = fields.join(", ")
   for i, row in table.rows {
-    if row.length() != table.fields.length() {
-      errors.push(
-        issue("invalid-table", table.name, i + 1, "", "Malformed source table"),
-      )
-      continue
-    }
-    let key = foreign_key_tuple(row, from)
-    if !key.contains(Missing) && !self.keys.contains(key) {
-      errors.push(
-        issue(
-          "foreign-key",
-          table.name,
-          i + 1,
-          fields.join(", "),
-          "No matching referenced row",
-        ),
-      )
+    if self.check_row(table, row, i + 1, from, label) is Some(e) {
+      errors.push(e)
     }
   }
   errors
+}
+
+///|
+fn ForeignKeyIndex::check_row(
+  self : ForeignKeyIndex,
+  table : Table,
+  row : Array[Cell],
+  number : Int32,
+  columns : Array[Int32],
+  label : String,
+) -> Diagnostic? {
+  if row.length() != table.fields.length() {
+    return Some(
+      issue("invalid-table", table.name, number, "", "Malformed source table"),
+    )
+  }
+  let key = foreign_key_tuple(row, columns)
+  if !key.contains(Missing) && !self.keys.contains(key) {
+    Some(
+      issue(
+        "foreign-key",
+        table.name,
+        number,
+        label,
+        "No matching referenced row",
+      ),
+    )
+  } else {
+    None
+  }
 }
 
 ///|
@@ -250,18 +266,10 @@ fn check_foreign_key(
   if cache is Some(indexes) && indexes.get(id) is Some(index) {
     return index.validate(table, fields)
   }
-  let from = match source_positions(table, fields, reference_fields.length()) {
-    Ok(p) => p
+  let (from, to, kinds) = match
+    bind_foreign_key(table, fields, reference, reference_fields) {
+    Ok(binding) => binding
     Err(error) => return [error]
-  }
-  let to = match field_positions(reference, reference_fields) {
-    Ok(p) => p
-    Err(message) =>
-      return [issue("foreign-key-schema", table.name, 0, "", message)]
-  }
-  let kinds = to.map(p => reference.fields[p].kind)
-  if incompatible_fields(table, from, kinds) is Some(error) {
-    return [error]
   }
   match index_reference(reference, to, kinds) {
     Err(error) => [error]
@@ -272,4 +280,28 @@ fn check_foreign_key(
       index.check_rows(table, from, fields)
     }
   }
+}
+
+///|
+/// Bind both sides in declaration order, without allocating a row-data index.
+fn bind_foreign_key(
+  table : Table,
+  fields : Array[String],
+  reference : Table,
+  reference_fields : Array[String],
+) -> Result[(Array[Int32], Array[Int32], Array[FieldType]), Diagnostic] {
+  let from = match source_positions(table, fields, reference_fields.length()) {
+    Ok(p) => p
+    Err(error) => return Err(error)
+  }
+  let to = match field_positions(reference, reference_fields) {
+    Ok(p) => p
+    Err(message) =>
+      return Err(issue("foreign-key-schema", table.name, 0, "", message))
+  }
+  let kinds = to.map(p => reference.fields[p].kind)
+  if incompatible_fields(table, from, kinds) is Some(error) {
+    return Err(error)
+  }
+  Ok((from, to, kinds))
 }

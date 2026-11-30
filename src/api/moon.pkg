@@ -23,6 +23,7 @@ options(
         "open_csv_stream_dialect",
         "push_csv_chunk",
         "finish_csv_stream",
+        "relationship_plan_json",
         "schema_diff_json",
         "inspect_json",
         "inspect_data_package_json",

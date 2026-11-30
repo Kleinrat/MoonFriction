@@ -32,6 +32,7 @@ jobs:
           moon run src/main --target js
           node scripts/test_host.mjs
           node scripts/test_csv_parity.mjs
+          python scripts/test_relationship_plan.py > relationship-plan.json
           python scripts/test_index_rounds.py
           python scripts/test_index_recovery.py
           node scripts/test_external.mjs
@@ -64,4 +65,5 @@ jobs:
           path: |
             docs/CONFORMANCE.md
             foreign-key-benchmark.json
+            relationship-plan.json
             external-*.json

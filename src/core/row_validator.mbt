@@ -218,7 +218,7 @@ fn RowValidator::consume(
           "primary-key-duplicate",
           self.name,
           self.rows,
-          "",
+          self.positions.map(i => self.header[i]).join(", "),
           "Duplicate primary key",
         ),
       )
@@ -235,4 +235,12 @@ pub fn RowValidator::finish(self : RowValidator) -> RowSummary {
     self.key_errors
   }
   { rows: self.rows, error_count: sample.count, errors: sample.errors.copy(), }
+}
+
+///|
+/// True when a retained diagnostic refers to the most recently fed row.
+/// Hosts can retain metadata for sampled rows without indexing the whole stream.
+pub fn RowValidator::current_row_sampled(self : RowValidator) -> Bool {
+  (self.field_errors.errors.last() is Some(e) && e.row == self.rows) ||
+  (self.key_errors.errors.last() is Some(e) && e.row == self.rows)
 }

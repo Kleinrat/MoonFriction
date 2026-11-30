@@ -30,6 +30,7 @@ fn field_positions(
 pub fn validate_primary_key(
   table : Table,
   fields : Array[String],
+  on_duplicate? : (String, Int32, Int32) -> Unit,
 ) -> Array[Diagnostic] {
   let positions = match field_positions(table, fields) {
     Ok(p) => p
@@ -37,7 +38,7 @@ pub fn validate_primary_key(
       return [issue("primary-key-schema", table.name, 0, "", message)]
   }
   let errors : Array[Diagnostic] = []
-  let seen : Array[Array[Cell]] = []
+  let seen : Map[Array[Cell], Int32] = Map([])
   for i, row in table.rows {
     if row.length() != table.fields.length() {
       errors.push(
@@ -62,18 +63,22 @@ pub fn validate_primary_key(
           "Primary key contains a missing value",
         ),
       )
-    } else if seen.contains(key) {
+    } else if seen.get(key) is Some(first) {
+      if on_duplicate is Some(emit) {
+        emit(table.name, i + 1, first)
+      }
       errors.push(
         issue(
           "primary-key-duplicate",
           table.name,
           i + 1,
-          "",
+          fields.join(", "),
           "Duplicate primary key",
         ),
       )
+    } else {
+      seen[key] = i + 1
     }
-    seen.push(key)
   }
   errors
 }

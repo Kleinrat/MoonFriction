@@ -13,12 +13,16 @@ pub struct CsvSession {
   priv validator : @core.RowValidator?
   priv header : Array[String]
   priv name : String
-  priv delimiter : Char
-  priv quote : Char
+  priv settings : @core.TabularCsvSettings
+  priv mut in_comment : Bool
   priv mut position : CsvPosition
   priv mut field : StringBuilder
   priv mut record : Array[String]
   priv mut saw_header : Bool
+  priv mut first_line : Int32
+  priv mut line : Int32
+  priv mut quoted_cr : Bool
+  priv samples : Map[Int32, (Int32, Int32)]
   priv mut after_cr : Bool
   priv mut rows : Int32
   priv mut fatal : Array[@core.Diagnostic]
@@ -32,31 +36,56 @@ pub fn open_csv_stream(
   quote : String,
   limit : Int32,
 ) -> CsvSession {
-  let session = {
+  let dialect : Json = {
+    "delimiter": delimiter,
+    "quoteChar": quote,
+    "caseSensitiveHeader": true,
+  }
+  open_csv_stream_dialect(schema_text, name, dialect.stringify(), limit)
+}
+
+///|
+pub fn open_csv_stream_dialect(
+  schema_text : String,
+  name : String,
+  dialect_json : String,
+  limit : Int32,
+) -> CsvSession {
+  let value = @json.parse(dialect_json) catch { _ => Json::null() }
+  let config = if value is Object(_) {
+    @core.parse_tabular_csv_settings(value)
+  } else {
+    Err("Expected a CSV dialect object")
+  }
+  let settings = match config {
+    Ok(v) => v
+    Err(_) => @core.parse_tabular_csv_settings(Json::null()).unwrap()
+  }
+  let session : CsvSession = {
     validator: None,
     header: [],
     name,
-    delimiter: delimiter.iter().next().unwrap_or(','),
-    quote: quote.iter().next().unwrap_or('"'),
+    settings,
+    in_comment: false,
     position: Start,
     field: StringBuilder(),
     record: [],
-    saw_header: false,
+    saw_header: !settings.header,
+    line: 1,
+    first_line: 1,
+    quoted_cr: false,
+    samples: Map([]),
     after_cr: false,
     rows: 0,
     fatal: [],
   }
-  let dialect : @core.CsvDialect = {
-    delimiter: session.delimiter,
-    quote_char: session.quote,
-  }
-  if delimiter.length() != 1 || quote.length() != 1 || !dialect.supported() {
+  if config is Err(message) {
     session.fatal.push({
       code: "unsupported",
       resource: name,
       row: 0,
       field: "dialect",
-      message: "Unsupported delimiter or quote character",
+      message,
     })
     return session
   }
@@ -66,6 +95,10 @@ pub fn open_csv_stream(
       session
     }
     Ok(schema) => {
+      let schema = {
+        ..schema,
+        missing_values: settings.missing_values(schema.missing_values),
+      }
       let header = schema.fields.map(f => f.name)
       match @core.RowValidator::new(name, schema, header, max_errors=limit) {
         Ok(v) => { ..session, header, validator: Some(v), }
@@ -104,7 +137,7 @@ fn CsvSession::end_field(self : CsvSession) -> Unit {
 fn CsvSession::end_record(self : CsvSession) -> Unit {
   self.end_field()
   if !self.saw_header {
-    if self.record != self.header {
+    if !self.settings.matches_header(self.record, self.header) {
       self.fatal.push({
         code: "header",
         resource: self.name,
@@ -117,6 +150,9 @@ fn CsvSession::end_record(self : CsvSession) -> Unit {
   } else {
     self.validator.unwrap().feed(self.record)
     self.rows += 1
+    if self.validator.unwrap().current_row_sampled() {
+      self.samples[self.rows] = (self.first_line, self.line)
+    }
   }
   self.record = []
 }
@@ -134,26 +170,53 @@ pub fn push_csv_chunk(session : CsvSession, text : String) -> Bool {
         continue
       }
     }
+    if session.in_comment {
+      if c == '\r' || c == '\n' {
+        session.line += 1
+        session.first_line = session.line
+        session.in_comment = false
+        session.after_cr = c == '\r'
+      }
+      continue
+    }
+    if session.position == Start {
+      if session.record.is_empty() && session.settings.comment == Some(c) {
+        session.in_comment = true
+        continue
+      }
+      if !session.record.is_empty() && session.settings.skip_space && c == ' ' {
+        continue
+      }
+    }
     if session.position == Quoted {
-      if c == session.quote {
+      if c == '\r' || (c == '\n' && !session.quoted_cr) {
+        session.line += 1
+      }
+      session.quoted_cr = c == '\r'
+      if c == session.settings.dialect.quote_char {
         session.position = AfterQuote
       } else {
         session.field.write_char(c)
       }
-    } else if c == session.quote && session.position == AfterQuote {
+    } else if c == session.settings.dialect.quote_char &&
+      session.position == AfterQuote {
       session.field.write_char(c)
       session.position = Quoted
-    } else if c == session.delimiter {
+    } else if c == session.settings.dialect.delimiter {
       session.end_field()
     } else if c == '\n' || c == '\r' {
       session.end_record()
       if !session.fatal.is_empty() {
         return false
       }
+      session.line += 1
+      session.first_line = session.line
       session.after_cr = c == '\r'
-    } else if c == session.quote && session.position == Start {
+    } else if c == session.settings.dialect.quote_char &&
+      session.position == Start {
       session.position = Quoted
-    } else if c == session.quote || session.position == AfterQuote {
+    } else if c == session.settings.dialect.quote_char ||
+      session.position == AfterQuote {
       session.error("Unexpected quote or character after closing quote")
       return false
     } else {
@@ -175,13 +238,35 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
       session.end_record()
     }
   }
+  fn located(e : @core.Diagnostic, span : (Int32, Int32)?) -> Json {
+    let result = @json.to_json(e)
+    if result is Object(fields) && span is Some((first, last)) {
+      fields["source"] = {
+        "path": session.name,
+        "startLine": first,
+        "endLine": last,
+      }
+    }
+    result
+  }
   if !session.fatal.is_empty() {
     return (
       {
         "ok": false,
         "complete": false,
         "rows": session.rows,
-        "errors": @json.to_json(session.fatal),
+        "errors": Json::array(
+          session.fatal.map(e => {
+            located(
+              e,
+              if e.code == "csv" || e.code == "header" {
+                Some((session.first_line, session.line))
+              } else {
+                None
+              },
+            )
+          }),
+        ),
       } : Json).stringify()
   }
   let summary = session.validator.unwrap().finish()
@@ -191,6 +276,8 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
       "complete": true,
       "rows": summary.rows,
       "error_count": Json::number(summary.error_count.to_double()),
-      "errors": @json.to_json(summary.errors),
+      "errors": Json::array(
+        summary.errors.map(e => located(e, session.samples.get(e.row))),
+      ),
     } : Json).stringify()
 }

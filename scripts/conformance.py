@@ -1,0 +1,141 @@
+"""Regenerate the versioned interoperability report. Run after scripts/build.sh."""
+import argparse
+import csv
+from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from xml.etree import ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+TARGET = ROOT / "docs" / "CONFORMANCE.md"
+XSD = "http://www.w3.org/2001/XMLSchema"
+ET.register_namespace("xs", XSD)
+
+# Each evidence marker is emitted only after its independent assertions pass.
+SUITES = [
+    ("Table Schema · types / constraints", "发货记录及非法日期、数量和外键", "Table Schema v1: typed CSV", "Frictionless"),
+    ("Table Schema · primaryKey", "复合主键调换字段顺序、合法及重复元组", "composite-key order:", "Frictionless"),
+    ("Table Schema · foreignKeys", "JSON 外键指向第二片 CSV，再注入重复键", "Mixed Table Schema:", "Frictionless"),
+    ("Table Schema · enum", "paid 与 void", "enum-allowed-and-disallowed-reference PASS", "Frictionless"),
+    ("Table Schema · maxLength", "IANA tzdb 的 312 行和 34 个超长值", "IANA tzdb 2025b:", "Frictionless"),
+    ("Table Schema · datetime", "时区偏移含秒、小数秒及非法输入", "Second and fractional %z", "Python strptime / Frictionless"),
+    ("Table Schema · pattern", "XML 字符类、Unicode 字母等五组正反例", "XML Schema regular expressions:", "xmllint"),
+    ("Data Package · resources", "本地分片、内嵌数据、远程位置导出读回", "Data Package v1: multipart", "Frictionless"),
+    ("Data Package · profile", "内置表格 profile、缺 schema 和非法行", "Built-in tabular package profiles", "Frictionless"),
+    ("Data Package · custom profiles", "包和资源的扩展字段及导出", "Data Package profiles:", "jsonschema"),
+    ("CSV Dialect / Data Package · sources", "测站多行备注和来源邮箱正反例", "Annotated CSV export,", "Frictionless / jsonschema"),
+]
+
+
+def schema_probe(directory, kind, builtin, constraint, value):
+    """Run the same lexical value and inclusive facet through both implementations."""
+    field = {"name": "value", "type": kind}
+    schema = ET.Element(f"{{{XSD}}}schema")
+    element = ET.SubElement(schema, f"{{{XSD}}}element", name="value")
+    restriction = ET.SubElement(ET.SubElement(element, f"{{{XSD}}}simpleType"),
+                                f"{{{XSD}}}restriction", base="xs:" + builtin)
+    if constraint:
+        rule, limit = constraint
+        field["constraints"] = {rule: limit}
+        facet = {"minimum": "minInclusive", "maximum": "maxInclusive", "pattern": "pattern"}[rule]
+        ET.SubElement(restriction, f"{{{XSD}}}{facet}", value=limit)
+    ET.ElementTree(schema).write(directory / "value.xsd", encoding="utf-8")
+    element = ET.Element("value")
+    element.text = value
+    ET.ElementTree(element).write(directory / "value.xml", encoding="utf-8")
+    (directory / "schema.json").write_text(json.dumps({"fields": [field]}), encoding="utf-8")
+    with (directory / "data.csv").open("w", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerows([["value"], [value]])
+    reference = subprocess.run(["xmllint", "--noout", "--schema", "value.xsd", "value.xml"],
+                               cwd=directory, capture_output=True, text=True)
+    if reference.returncode not in (0, 3):
+        raise RuntimeError(reference.stderr)
+    local = subprocess.run(["node", str(ROOT / "scripts/cli.mjs"), "validate-stream", "schema.json", "data.csv"],
+                           cwd=directory, capture_output=True, text=True)
+    result = json.loads(local.stdout)
+    if not result.get("complete") or local.returncode != int(not result["ok"]):
+        raise RuntimeError(str(result))
+    return result["ok"], reference.returncode == 0
+
+
+def period_start(kind, raw):
+    # Independent UTC start interval for the four-digit witnesses in this report.
+    width = 4 if kind == "year" else 7
+    day = raw[:width] + ("-01-01" if kind == "year" else "-01")
+    zone = raw[width:]
+    if zone:
+        instant = datetime.fromisoformat(day + "T00:00:00" + zone.replace("Z", "+00:00"))
+        return (instant, instant)
+    center = datetime.fromisoformat(day).replace(tzinfo=timezone.utc)
+    return center - timedelta(hours=14), center + timedelta(hours=14)
+
+
+def generate():
+    version = re.search(r'^version = "([^"]+)"', (ROOT / "moon.mod").read_text(), re.M)[1]
+    suite = subprocess.run([sys.executable, "scripts/test_reference.py"], cwd=ROOT, text=True,
+                           stdout=subprocess.PIPE, check=True)
+    lines = [f"# MoonFriction {version} 符合性实测报告", "",
+             "下表列出实际运行的用例。结果只适用于列出的输入。完整范围及待验证条款见[兼容性记录](COMPATIBILITY.md)。", "",
+             "| 条款 | 复验数据 | 对照工具 | 结果 |", "|---|---|---|---|"]
+    for clause, data, marker, reference in SUITES:
+        if not any(line.startswith(marker) for line in suite.stdout.splitlines()):
+            raise RuntimeError("Missing executed reference case: " + marker)
+        lines.append(f"| {clause} | {data} | {reference} | 通过 |")
+    lines.extend(["", "## 单值和边界对照", "",
+                  "| 类型 | 原始值 | 限制 | MoonFriction | xmllint |", "|---|---|---|---|---|"])
+    with tempfile.TemporaryDirectory() as tmp:
+        cases = []
+        for kind, builtin, period, later in [("year", "gYear", "2024", "2025"),
+                                             ("yearmonth", "gYearMonth", "2024-06", "2024-07")]:
+            for suffix, valid in [("Z", True), ("+14:00", True), ("-14:00", True), ("+14:01", False)]:
+                cases.append((kind, builtin, None, period + suffix, valid, valid))
+            for rule, value, valid in [
+                ("minimum", period + "-00:00", True), ("minimum", period + "+02:00", False),
+                ("maximum", period + "-02:00", False), ("minimum", period, False),
+                ("minimum", later, True),
+            ]:
+                bound = period + "Z"
+                start, end = period_start(kind, value)
+                limit, _ = period_start(kind, bound)
+                comparable = start > limit if start != end else start >= limit
+                if rule == "maximum":
+                    comparable = end < limit if start != end else end <= limit
+                if comparable != valid:
+                    raise RuntimeError("Unexpected UTC boundary witness: " + value)
+                # libxml2 2.9 compares these reduced-precision offset facets differently.
+                reference = True if value in (period + "+02:00", period + "-02:00") else valid
+                cases.append((kind, builtin, (rule, bound), value, valid, reference))
+        cases.extend([("string", "string", ("pattern", "^ABC$"), "ABC", True, False),
+                      ("string", "string", ("pattern", "^ABC$"), "^ABC$", False, True)])
+        for kind, builtin, rule, value, local, reference in cases:
+            actual = schema_probe(Path(tmp), kind, builtin, rule, value)
+            if actual != (local, reference):
+                raise RuntimeError(f"{kind} {rule} {value}: expected {(local, reference)}, got {actual}")
+            label = " ".join(rule) if rule else "类型"
+            verdict = ["接受" if ok else "拒绝" for ok in actual]
+            lines.append(f"| {kind} | \x60{value}\x60 | \x60{label}\x60 | {verdict[0]} | {verdict[1]} |")
+    lines.extend(["", "带时区年月按周期起点比较。对同一周期的 +02:00 下限及 -02:00 上限，MoonFriction 与 Python UTC 起点计算一致，xmllint 的原生年月 facet 返回不同结果。最后两行显示外层正则锚点的差异。任一用例结果发生变化都需要复核。",
+                  "", "从仓库根目录构建后运行 \x60python scripts/conformance.py\x60 可重新生成；"
+                  "\x60--check\x60 校验仓库中的报告。运行需要 xmllint 和参考测试的 Python 依赖。"
+                  " [用例生成器](../scripts/conformance.py) · [交换测试](../scripts/test_reference.py)",
+                  "", "[Table Schema v1](https://specs.frictionlessdata.io/table-schema/) · "
+                  "[Data Package v1](https://specs.frictionlessdata.io/data-package/) · "
+                  "[XML Schema 1.0](https://www.w3.org/TR/xmlschema-2/)", ""])
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    report = generate()
+    if args.check:
+        if not TARGET.exists() or TARGET.read_text(encoding="utf-8") != report:
+            sys.exit("Regenerate docs/CONFORMANCE.md with python scripts/conformance.py")
+    else:
+        TARGET.write_text(report, encoding="utf-8")
+    print(f"Verified {TARGET.name}")

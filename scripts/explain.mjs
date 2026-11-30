@@ -2,6 +2,9 @@
 // Human-readable view; validation remains in MoonBit and JSON CLI stays stable.
 import {checkJsonFiles,loadBundle} from './cli.mjs';
 import {describeDiagnostic} from './diagnostics.mjs';
+function place(s) {
+ return s.path + ' 第 ' + s.startLine + (s.endLine === s.startLine ? '' : '–' + s.endLine) + ' 行';
+}
 const args = process.argv.slice(2);
 const json = args[0] === '--json';
 if (json) args.shift();
@@ -11,6 +14,8 @@ else try {
  const report = json ? await checkJsonFiles(file, tables) : (await loadBundle(file)).report;
  console.log(report.ok?(json?'检查通过：JSON 数据符合数据包规则。':'检查通过：可以继续使用或导出数据包。'):'检查未通过：请核对以下问题。');
  for(const e of report.errors??[]){
+  if(e.source) console.log('文件位置：' + place(e.source));
+  if(e.firstOccurrence) console.log('首次出现：' + place(e.firstOccurrence));
   const {title,fix}=describeDiagnostic(e.code);
   console.log(`${e.resource||'描述文件'} · ${e.row>0?'数据记录 '+e.row:'结构检查'} · ${e.field||'整表'}\n[${e.code}] ${title}\n原因：${e.message}\n建议：${fix}\n`);
  }

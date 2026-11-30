@@ -7,7 +7,7 @@ pub(all) struct TabularResourceInput {
 }
 
 ///|
-priv struct TabularCsvSettings {
+pub struct TabularCsvSettings {
   dialect : CsvDialect
   header : Bool
   null_sequence : String?
@@ -17,7 +17,7 @@ priv struct TabularCsvSettings {
 }
 
 ///|
-fn parse_tabular_csv_settings(
+pub fn parse_tabular_csv_settings(
   value : Json,
 ) -> Result[TabularCsvSettings, String] {
   let fields = match value {
@@ -61,6 +61,30 @@ fn parse_tabular_csv_settings(
 }
 
 ///|
+pub fn TabularCsvSettings::matches_header(
+  self : TabularCsvSettings,
+  header : Array[String],
+  names : Array[String],
+) -> Bool {
+  if self.case_sensitive {
+    header == names
+  } else {
+    header.map(s => s.to_lower()) == names.map(s => s.to_lower())
+  }
+}
+
+///|
+pub fn TabularCsvSettings::missing_values(
+  self : TabularCsvSettings,
+  values : Array[String],
+) -> Array[String] {
+  match self.null_sequence {
+    Some(marker) => values + [marker]
+    None => values
+  }
+}
+
+///|
 fn tabular_format(item : Json) -> String {
   match prop(item, "format") {
     String(name) => name.to_lower()
@@ -84,31 +108,59 @@ fn csv_table_from_parts(
   parts : Array[String],
   names : Array[String],
   settings : TabularCsvSettings,
-) -> Result[InputTable, String] {
+  locate? : (Int32, Int32, Int32, Int32) -> Unit,
+) -> Result[InputTable, Diagnostic] {
   let rows = []
-  fn matches(header : Array[String]) -> Bool {
-    if settings.case_sensitive {
-      header == names
-    } else {
-      header.map(s => s.to_lower()) == names.map(s => s.to_lower())
-    }
-  }
   let dialect = settings.dialect
   if parts.is_empty() {
-    return Err("At least one CSV part is required")
+    return Err(issue("csv", name, 0, "", "At least one CSV part is required"))
   }
   for index, text in parts {
+    if locate is Some(emit) {
+      emit(0, index, 1, 1)
+    }
+    let mut local_row = if settings.header { 0 } else { 1 }
+    let offset = rows.length()
+    let mut logical = 0
+    fn on_span(first : Int32, last : Int32) -> Unit {
+      logical = if local_row == 0 { 0 } else { offset + local_row }
+      if locate is Some(emit) {
+        emit(logical, index, first, last)
+      }
+      local_row += 1
+    }
     let part = match
-      csv_input(name, text, dialect, settings.comment, settings.skip_space) {
+      csv_input(
+        name,
+        text,
+        dialect,
+        settings.comment,
+        settings.skip_space,
+        on_span~,
+      ) {
       Ok(table) => table
       Err(message) =>
-        return Err("CSV part " + (index + 1).to_string() + ": " + message)
+        return Err(
+          issue(
+            "csv",
+            name,
+            logical,
+            "",
+            "CSV part " + (index + 1).to_string() + ": " + message,
+          ),
+        )
     }
-    if settings.header && !matches(part.header) {
+    if settings.header && !settings.matches_header(part.header, names) {
       return Err(
-        "CSV part " +
-        (index + 1).to_string() +
-        ": header must match schema fields in order",
+        issue(
+          "header",
+          name,
+          0,
+          "",
+          "CSV part " +
+          (index + 1).to_string() +
+          ": header must match schema fields in order",
+        ),
       )
     }
     if !settings.header && !part.header.is_empty() {
@@ -169,6 +221,8 @@ fn json_table_from_parts(
 pub fn validate_mixed_package(
   descriptor : Descriptor,
   inputs : Array[TabularResourceInput],
+  on_source? : (String, Int32, String, Int32, Int32) -> Unit,
+  on_duplicate? : (String, Int32, Int32) -> Unit,
 ) -> PackageReport {
   let metadata = Map([])
   if prop(descriptor.original, "resources") is Array(resources) {
@@ -178,74 +232,79 @@ pub fn validate_mixed_package(
       }
     }
   }
-  validate_inputs(descriptor, inputs, input => input.name, (resource, input) => {
-    let item = metadata.get(resource.name).unwrap_or(Json::null())
-    let table : Table = {
-      name: resource.name,
-      fields: resource.fields,
-      rows: [],
-    }
-    fn failure(code : String, message : String) -> TableReport {
-      {
-        table,
-        errors: [{ code, resource: resource.name, row: 0, field: "", message, }],
+  validate_inputs(
+    descriptor,
+    inputs,
+    input => input.name,
+    (resource, input) => {
+      let item = metadata.get(resource.name).unwrap_or(Json::null())
+      let table : Table = {
+        name: resource.name,
+        fields: resource.fields,
+        rows: [],
       }
-    }
-    let inline = prop(item, "data")
-    let names = resource.fields.map(field => field.name)
-    if tabular_format(item) == "json" {
-      let result = if inline is Null {
-        json_table_from_parts(input.name, input.parts)
-      } else if inline is String(text) {
-        let value = @json.parse(text, preserve_number_repr=true) catch {
-          _ => return failure("input", "Invalid inline JSON row data")
+      fn failure(code : String, message : String) -> TableReport {
+        {
+          table,
+          errors: [
+            { code, resource: resource.name, row: 0, field: "", message, },
+          ],
         }
-        inline_json_table(input.name, value, names)
+      }
+      let inline = prop(item, "data")
+      let names = resource.fields.map(field => field.name)
+      if tabular_format(item) == "json" {
+        let result = if inline is Null {
+          json_table_from_parts(input.name, input.parts)
+        } else if inline is String(text) {
+          let value = @json.parse(text, preserve_number_repr=true) catch {
+            _ => return failure("input", "Invalid inline JSON row data")
+          }
+          inline_json_table(input.name, value, names)
+        } else {
+          inline_json_table(input.name, inline, names)
+        }
+        match result {
+          Ok(t) =>
+            validate_json_table(
+              resource.name,
+              resource.fields,
+              t,
+              missing_values=resource.missing_values,
+            )
+          Err(message) => failure("input", message)
+        }
       } else {
-        inline_json_table(input.name, inline, names)
+        let parts = match inline {
+          String(text) => [text]
+          Null => input.parts
+          _ => return failure("csv", "Inline CSV must be a string")
+        }
+        let settings = match parse_tabular_csv_settings(prop(item, "dialect")) {
+          Ok(settings) => settings
+          Err(message) => return failure("csv", message)
+        }
+        let paths = strings(prop(item, "path")).unwrap_or([])
+        let locate = on_source.map(emit => {
+          fn(row : Int32, part : Int32, start : Int32, end : Int32) {
+            let file = paths.get(part).unwrap_or(resource.name)
+            emit(resource.name, row, file, start, end)
+          }
+        })
+        match
+          csv_table_from_parts(resource.name, parts, names, settings, locate?) {
+          Ok(t) =>
+            validate_table(
+              resource.name,
+              resource.fields,
+              t.header,
+              t.rows,
+              missing_values=settings.missing_values(resource.missing_values),
+            )
+          Err(error) => { table, errors: [error], }
+        }
       }
-      match result {
-        Ok(t) =>
-          validate_json_table(
-            resource.name,
-            resource.fields,
-            t,
-            missing_values=resource.missing_values,
-          )
-        Err(message) => failure("input", message)
-      }
-    } else {
-      let parts = match inline {
-        String(text) => [text]
-        Null => input.parts
-        _ => return failure("csv", "Inline CSV must be a string")
-      }
-      let settings = match parse_tabular_csv_settings(prop(item, "dialect")) {
-        Ok(settings) => settings
-        Err(message) => return failure("csv", message)
-      }
-      match csv_table_from_parts(resource.name, parts, names, settings) {
-        Ok(t) =>
-          validate_table(
-            resource.name,
-            resource.fields,
-            t.header,
-            t.rows,
-            missing_values=match settings.null_sequence {
-              Some(marker) => resource.missing_values + [marker]
-              None => resource.missing_values
-            },
-          )
-        Err(message) =>
-          failure(
-            if message.contains(": header must match schema") {
-              "header"
-            } else {
-              "csv"
-            },
-            message,
-          )
-      }
-    }
-  })
+    },
+    on_duplicate?,
+  )
 }

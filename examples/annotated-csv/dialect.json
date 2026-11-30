@@ -1,0 +1,6 @@
+{
+  "delimiter": "|",
+  "doubleQuote": true,
+  "commentChar": "#",
+  "skipInitialSpace": true
+}

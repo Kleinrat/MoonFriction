@@ -131,7 +131,7 @@ fn check_field_definitions(
     }
     if f.temporal_minimum is Some(lo) &&
       f.temporal_maximum is Some(hi) &&
-      compare_temporal(kind_label(f.kind), lo, hi) > 0 {
+      temporal_order(kind_label(f.kind), lo, hi) == Some(1) {
       errors.push(issue("schema", name, 0, f.name, "minimum exceeds maximum"))
     }
     for temporal_bound in [f.temporal_minimum, f.temporal_maximum] {
@@ -284,14 +284,28 @@ fn check_logical_cell(
     }
     if cell is TemporalValue(value) {
       let kind = kind_label(f.kind)
-      if f.temporal_minimum is Some(lo) && compare_temporal(kind, value, lo) < 0 {
+      if f.temporal_minimum is Some(lo) &&
+        temporal_order(kind, value, lo).unwrap_or(-1) < 0 {
         errors.push(
-          issue("minimum", name, number, f.name, "Value is below minimum"),
+          issue(
+            "minimum",
+            name,
+            number,
+            f.name,
+            "Cannot establish value >= temporal minimum",
+          ),
         )
       }
-      if f.temporal_maximum is Some(hi) && compare_temporal(kind, value, hi) > 0 {
+      if f.temporal_maximum is Some(hi) &&
+        temporal_order(kind, value, hi).unwrap_or(1) > 0 {
         errors.push(
-          issue("maximum", name, number, f.name, "Value is above maximum"),
+          issue(
+            "maximum",
+            name,
+            number,
+            f.name,
+            "Cannot establish value <= temporal maximum",
+          ),
         )
       }
     }

@@ -31,6 +31,7 @@ jobs:
           moon test --target js
           moon run src/main --target js
           node scripts/test_host.mjs
+          node scripts/test_csv_parity.mjs
           node scripts/test_stream_csv.mjs
           node scripts/test_schema_diff.mjs
           node scripts/test_beginner.mjs
@@ -43,5 +44,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libxml2-utils
           python -m pip install -r scripts/requirements-reference.txt
-          python scripts/test_reference.py
+          python scripts/conformance.py --check
           python scripts/test_asset_consumer.py --reference
+      - uses: actions/upload-artifact@v4
+        with:
+          name: conformance-report
+          path: docs/CONFORMANCE.md

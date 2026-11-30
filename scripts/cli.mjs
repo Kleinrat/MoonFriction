@@ -4,7 +4,7 @@ import {createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_csv_stream,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
+import {schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_csv_stream_dialect,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
 const packageFileLimit = 16 * 1024 * 1024;
 const decode = (bytes, encoding = 'utf-8') => new TextDecoder(encoding, {fatal: true}).decode(bytes);
 const isRemote = value => /^https?:\/\//i.test(value);
@@ -309,7 +309,7 @@ export async function validateStream(schemaPath, csvPath, args = [], highWaterMa
   const options = new Map();
   for (let i = 0; i < args.length; i += 2) {
     const flag = args[i];
-    if (!['--max-errors', '--delimiter', '--quote'].includes(flag) ||
+    if (!['--max-errors', '--delimiter', '--quote', '--dialect'].includes(flag) ||
         i + 1 >= args.length || options.has(flag)) throw Error('Invalid stream option: ' + flag);
     options.set(flag, args[i + 1]);
   }
@@ -317,8 +317,13 @@ export async function validateStream(schemaPath, csvPath, args = [], highWaterMa
   if (!/^\d+$/.test(max) || Number(max) > 2147483647) throw Error('Invalid --max-errors');
   const delimiter = options.get('--delimiter') ?? ',';
   const quote = options.get('--quote') ?? '"';
-  const session = open_csv_stream(decode(await readFile(schemaPath)), path.basename(csvPath),
-    delimiter === 'tab' ? '\t' : delimiter, quote, Number(max));
+  if (options.has('--dialect') && (options.has('--delimiter') || options.has('--quote'))) {
+    throw Error('Use either --dialect FILE or individual CSV options');
+  }
+  const dialect = options.has('--dialect') ? decode(await readFile(options.get('--dialect'))) :
+    JSON.stringify({delimiter: delimiter === 'tab' ? '\t' : delimiter, quoteChar: quote});
+  const session = open_csv_stream_dialect(decode(await readFile(schemaPath)), path.basename(csvPath),
+    dialect, Number(max));
   if (push_csv_chunk(session, '')) {
     const decoder = new TextDecoder('utf-8', {fatal:true});
     for await (const bytes of createReadStream(csvPath, {highWaterMark})) {
@@ -328,7 +333,7 @@ export async function validateStream(schemaPath, csvPath, args = [], highWaterMa
   }
   const report = JSON.parse(finish_csv_stream(session));
   if (report.errors?.some(e => e.code === 'unsupported' && e.field === 'dialect')) {
-    throw Error('Expected distinct single-character CSV delimiter and quote');
+    throw Error(report.errors[0].message);
   }
   return report;
 }
@@ -378,7 +383,7 @@ if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLT
       process.exitCode = 2;
     }
   } else if(!['inspect','validate','export','validate-json','validate-stream'].includes(command)||!file||((command==='export'||command==='validate-json'||command==='validate-stream')&&!destination)){
-    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--delimiter CHAR|tab] [--quote CHAR]');process.exitCode=2;
+    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
   }else{
     try{
       let bundle;

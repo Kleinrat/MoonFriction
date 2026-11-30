@@ -8,6 +8,7 @@ options(
     "js": {
       "exports": [
         "open_csv_stream",
+        "open_csv_stream_dialect",
         "push_csv_chunk",
         "finish_csv_stream",
         "schema_diff_json",

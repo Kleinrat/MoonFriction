@@ -6,7 +6,7 @@
 
 把 CSV、字段定义和表间关系放在一个标准数据包中：读取描述文件，转换字段类型，检查约束、主键和外键，再导出其他工具能够读取的数据包。
 
-0.12.0 扩展了 CSV 方言和元数据邮箱校验，附带可导出读回的[测站示例](examples/annotated-csv/datapackage.json)。最低编译器版本为 `moonc 1.0.0-rc1`。发布版的规范覆盖情况与后续符合性目标见[兼容性记录](docs/COMPATIBILITY.md)。[Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.12.0)
+0.13.0 支持流式读取 CSV 方言、带时区的年份与年月，以及可定位到原文件的 CSV 诊断。[符合性实测报告](docs/CONFORMANCE.md)列出数据交换用例、参考工具结果及已知差异。最低编译器版本为 `moonc 1.0.0-rc1`。发布版的规范覆盖情况与后续符合性目标见[兼容性记录](docs/COMPATIBILITY.md)。[Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.13.0)
 
 [持续集成](https://github.com/Kleinrat/MoonFriction/actions) · [测试记录](docs/TESTING-2026-11-29.md) · [版本更新](CHANGELOG.md)
 
@@ -132,6 +132,14 @@ node scripts/cli.mjs validate examples/annotated-csv/datapackage.json
 
 预期结果为 `ok: true`，资源 `observations` 有 2 条记录。批量包校验按方言跳过记录开头的注释，引号内的 `#` 保留在备注中。`skipInitialSpace` 控制分隔符后的普通空格。`nullSequence` 可声明额外缺失值，例如 `"NULL"`。表头默认忽略大小写，如需严格匹配，可在方言里设置 `"caseSensitiveHeader": true`。
 
+同一测站文件也可逐块校验。以下命令应返回 2 条记录和 0 个错误：
+
+```sh
+node scripts/cli.mjs validate-stream examples/annotated-csv/schema.json examples/annotated-csv/observations.csv --dialect examples/annotated-csv/dialect.json
+```
+
+`--dialect` 接受方言 JSON 文件；省略时使用默认方言。CSV 错误的 `source` 提供文件名以及从 1 开始的 `startLine` 和 `endLine`。批量包中的重复主键还包含 `firstOccurrence`，可分别定位到两个 CSV 分片。运行 `node scripts/explain.mjs 路径/datapackage.json` 可查看中文位置提示。
+
 ## 多个数据包共用一份规则（仓库源码）
 
 把规则保存为 UTF-8 JSON 文件，例如 `schemas/products.json`，内容为 `{"fields":[{"name":"id","type":"integer"}],"primaryKey":"id"}`。在每个需要它的描述文件中，将对应资源的 `schema` 写成 `"schemas/products.json"`。路径相对于该描述文件所在目录，因此同目录的月报描述文件可以共用这份规则。
@@ -166,7 +174,7 @@ node scripts/infer.mjs examples/shop/products.csv
 
 ```sh
 moon update
-moon add Kleinrat/frictionless@0.12.0
+moon add Kleinrat/frictionless@0.13.0
 ```
 
 在调用包的 `moon.pkg` 中加入：

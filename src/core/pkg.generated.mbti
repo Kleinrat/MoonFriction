@@ -43,9 +43,13 @@ pub fn parse_profiled_mixed_descriptor(String, Map[String, @json.Json], Map[Stri
 
 pub fn parse_table_schema(String) -> Result[TableSchema, Array[Diagnostic]]
 
+pub fn parse_tabular_csv_settings(@json.Json) -> Result[TabularCsvSettings, String]
+
 pub fn safe_resource_path(String) -> Bool
 
 pub fn supports_temporal_format(String, String) -> Bool
+
+pub fn temporal_order(String, String, String) -> Int32?
 
 pub fn validate_foreign_key(Table, Array[String], Table, Array[String]) -> Array[Diagnostic]
 
@@ -53,11 +57,11 @@ pub fn validate_json_package(Descriptor, Array[JsonInputTable]) -> PackageReport
 
 pub fn validate_json_table(String, Array[Field], JsonInputTable, missing_values? : Array[String]) -> TableReport
 
-pub fn validate_mixed_package(Descriptor, Array[TabularResourceInput]) -> PackageReport
+pub fn validate_mixed_package(Descriptor, Array[TabularResourceInput], on_source? : (String, Int32, String, Int32, Int32) -> Unit, on_duplicate? : (String, Int32, Int32) -> Unit) -> PackageReport
 
 pub fn validate_package(Descriptor, Array[InputTable]) -> PackageReport
 
-pub fn validate_primary_key(Table, Array[String]) -> Array[Diagnostic]
+pub fn validate_primary_key(Table, Array[String], on_duplicate? : (String, Int32, Int32) -> Unit) -> Array[Diagnostic]
 
 pub fn validate_table(String, Array[Field], Array[String], Array[Array[String]], missing_values? : Array[String]) -> TableReport
 
@@ -262,6 +266,7 @@ pub(all) struct RowSummary {
 pub struct RowValidator {
   // private fields
 }
+pub fn RowValidator::current_row_sampled(Self) -> Bool
 pub fn RowValidator::feed(Self, Array[String]) -> Unit
 pub fn RowValidator::feed_json(Self, @json.Json) -> Unit
 pub fn RowValidator::finish(Self) -> RowSummary
@@ -308,6 +313,17 @@ pub(all) struct TableSchema {
 }
 pub fn TableSchema::validate(Self, String, Array[String], Array[Array[String]], missing_values? : Array[String]?) -> TableReport
 pub fn TableSchema::validate_json(Self, String, JsonInputTable) -> TableReport
+
+pub struct TabularCsvSettings {
+  dialect : CsvDialect
+  header : Bool
+  null_sequence : String?
+  comment : Char?
+  skip_space : Bool
+  case_sensitive : Bool
+}
+pub fn TabularCsvSettings::matches_header(Self, Array[String], Array[String]) -> Bool
+pub fn TabularCsvSettings::missing_values(Self, Array[String]) -> Array[String]
 
 #derive(@debug.Debug, @json.FromJson)
 pub(all) struct TabularResourceInput {

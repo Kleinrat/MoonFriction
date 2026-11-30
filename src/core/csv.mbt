@@ -25,6 +25,7 @@ fn csv_input(
   dialect : CsvDialect,
   comment : Char?,
   skip_space : Bool,
+  on_span? : (Int32, Int32) -> Unit,
 ) -> Result[InputTable, String] {
   if !dialect.supported() {
     return Err("Unsupported CSV delimiter or quote character")
@@ -42,6 +43,8 @@ fn csv_input(
   let mut after_delimiter = false
   let mut i = 0
   // Copy unchanged spans only when a comment or delimiter padding is removed.
+  let mut line = 1
+  let mut first_line = 1
   let mut kept_from = 0
   let kept = StringBuilder()
   while i < text.length() {
@@ -60,6 +63,8 @@ fn csv_input(
           i += 1
         }
         i += 1
+        line += 1
+        first_line = line
       }
       kept_from = i
       continue
@@ -71,6 +76,18 @@ fn csv_input(
       }
       kept_from = i
       continue
+    }
+    // Physical CRLF counts once, even inside a quoted logical record.
+    let newline = c == 13 ||
+      (c == 10 && (i == 0 || text.code_unit_at(i - 1) != 13))
+    if newline {
+      if state != Quoted {
+        if on_span is Some(emit) {
+          emit(first_line, line)
+        }
+        first_line = line + 1
+      }
+      line += 1
     }
     record_start = false
     after_delimiter = false
@@ -90,16 +107,25 @@ fn csv_input(
       record_start = true
     } else if c == quote {
       if state != Start {
+        if on_span is Some(emit) {
+          emit(first_line, line)
+        }
         return Err("Quote inside an unquoted field")
       }
       state = Quoted
     } else {
       if state == Closed {
+        if on_span is Some(emit) {
+          emit(first_line, line)
+        }
         return Err("Unexpected character after closing quote")
       }
       state = Unquoted
     }
     i += 1
+  }
+  if !record_start && on_span is Some(emit) {
+    emit(first_line, line)
   }
   if state == Quoted {
     return Err("Unterminated quoted field")

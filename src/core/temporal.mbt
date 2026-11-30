@@ -352,7 +352,7 @@ fn normalize_calendar_period(
     return Err("Expected a nonzero year with at least four digits")
   }
   if has_month {
-    if raw.length() != end + 3 || !expect_char(raw, end, '-') {
+    if raw.length() < end + 3 || !expect_char(raw, end, '-') {
       return Err("Expected year-month as YYYY-MM")
     }
     let month = match parse_digits(raw, end + 1, 2) {
@@ -362,10 +362,16 @@ fn normalize_calendar_period(
     if month < 1 || month > 12 {
       return Err("Invalid year-month")
     }
-  } else if end != raw.length() {
-    return Err("Unexpected characters after year")
   }
-  Ok(raw)
+  let suffix = end + (if has_month { 3 } else { 0 })
+  if suffix == raw.length() {
+    return Ok(raw)
+  }
+  match parse_offset_at(raw, suffix) {
+    Ok(0) => Ok(raw[:suffix].to_owned() + "Z")
+    Ok(seconds) if seconds >= -50400 && seconds <= 50400 => Ok(raw)
+    _ => Err("Expected Z or a timezone offset within ±14:00")
+  }
 }
 
 ///|
@@ -547,9 +553,54 @@ fn compare_calendar_period(left : String, right : String) -> Int32 {
 }
 
 ///|
+/// Compare normalized values. None denotes a local and zoned period whose order
+/// depends on the unknown local offset (XML Schema Part 2 §3.2.7.4).
+pub fn temporal_order(kind : String, left : String, right : String) -> Int32? {
+  if kind != "year" && kind != "yearmonth" {
+    return Some(compare_temporal(kind, left, right))
+  }
+  fn split(value : String) -> (String, Int32?) {
+    let end = calendar_year_end(
+        value,
+        if value.has_prefix("-") {
+          1
+        } else {
+          0
+        },
+      ) +
+      (if kind == "year" { 0 } else { 3 })
+    if end >= value.length() {
+      return (value, None)
+    }
+    (
+      value[:end].to_owned(),
+      match parse_offset_at(value, end) {
+        Ok(n) => Some(n)
+        Err(_) => None
+      },
+    )
+  }
+  let (a, za) = split(left)
+  let (b, zb) = split(right)
+  let order = compare_calendar_period(a, b)
+  // Distinct month starts are at least 28 days apart, versus 28 hours
+  // maximum between two offsets. Only equal local periods can overlap.
+  if order != 0 {
+    return Some(order)
+  }
+  match (za, zb) {
+    (None, None) => Some(0)
+    (Some(x), Some(y)) => Some(y.compare(x))
+    _ => None
+  }
+}
+
+///|
 /// Compare two values that were already returned by `normalize_temporal`.
 /// Dates use chronological lexicographic order. Years compare as signed
 /// magnitudes and clocks compare the second prefix before the fraction.
+/// For incomparable periods this legacy sort function breaks ties lexically.
+/// Use temporal_order for constraints or comparisons that must expose incomparability.
 pub fn compare_temporal(
   type_name : String,
   left : String,
@@ -566,7 +617,10 @@ pub fn compare_temporal(
         left.length() - 1,
         right.length() - 1,
       )
-    "year" | "yearmonth" => compare_calendar_period(left, right)
+    "year" | "yearmonth" =>
+      temporal_order(type_name, left, right).unwrap_or_else(fn() {
+        compare_strings(left, right)
+      })
     _ => compare_strings(left, right)
   }
 }

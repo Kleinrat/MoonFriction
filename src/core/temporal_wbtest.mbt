@@ -260,3 +260,53 @@ test "XML Schema expanded years compare by magnitude without losing digits" {
     (5, "maximum"),
   ])
 }
+
+///|
+test "zoned calendar periods compare starts and preserve partial ordering" {
+  for
+    (kind, local, later) in [
+      ("year", "-10000", "-9999"),
+      ("yearmonth", "2024-12", "2025-01"),
+    ] {
+    for zero in ["Z", "+00:00", "-00:00"] {
+      assert_eq(normalize_temporal(kind, local + zero), Ok(local + "Z"))
+    }
+    for bad in ["+14:01", "-15:00", "+02", "z", "+01:60"] {
+      assert_true(normalize_temporal(kind, local + bad) is Err(_))
+    }
+    assert_eq(
+      temporal_order(kind, local + "+14:00", local + "-14:00"),
+      Some(-1),
+    )
+    assert_eq(
+      temporal_order(kind, local + "-14:00", later + "+14:00"),
+      Some(-1),
+    )
+    assert_eq(temporal_order(kind, local, local + "Z"), None)
+    assert_eq(temporal_order(kind, local + "Z", local), None)
+    assert_eq(temporal_order(kind, later, local + "Z"), Some(1))
+  }
+}
+
+///|
+test "yearmonth bounds uniqueness and mixed-zone comparison" {
+  let rules = parse_table_schema(
+    (
+      #|{"fields":[{"name":"p","type":"yearmonth","constraints":{"minimum":"2024-06Z","maximum":"2024-07Z","unique":true}}]}
+    ),
+  ).unwrap()
+  let rows = [
+    ["2024-06"],
+    ["2024-06+02:00"],
+    ["2024-06Z"],
+    ["2024-06-00:00"],
+    ["2024-07-02:00"],
+  ]
+  let report = validate_table("r", rules.fields, ["p"], rows)
+  assert_eq(report.errors.map(e => (e.row, e.code)), [
+    (1, "minimum"),
+    (2, "minimum"),
+    (4, "unique"),
+    (5, "maximum"),
+  ])
+}

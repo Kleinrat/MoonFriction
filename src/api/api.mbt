@@ -73,11 +73,17 @@ pub fn validate_json(text : String) -> String {
 }
 
 ///|
-fn package_result(report : @core.PackageReport) -> String {
+fn package_result(
+  report : @core.PackageReport,
+  render? : (@core.Diagnostic) -> Json,
+) -> String {
   (
     {
       "ok": report.valid(),
-      "errors": @json.to_json(report.errors),
+      "errors": match render {
+        Some(f) => Json::array(report.errors.map(f))
+        None => @json.to_json(report.errors)
+      },
       "resources": @json.to_json(
         report.tables.map(t => {
           ({ "name": t.name, "rows": t.rows.length() } : Json)
@@ -334,7 +340,34 @@ fn validate_mixed_result(
     _ =>
       return "{\"ok\":false,\"errors\":[{\"code\":\"input\",\"message\":\"Expected named tabular resource parts\"}]}"
   }
-  package_result(@core.validate_mixed_package(parsed, sources))
+  let spans : Map[(String, Int32), (String, Int32, Int32)] = Map([])
+  let previous : Map[(String, Int32), Int32] = Map([])
+  let report = @core.validate_mixed_package(
+    parsed,
+    sources,
+    on_source=(name, row, file, first, last) => {
+      spans[(name, row)] = (file, first, last)
+    },
+    on_duplicate=(name, row, first) => previous[(name, row)] = first,
+  )
+  fn location(span : (String, Int32, Int32)) -> Json {
+    { "path": span.0, "startLine": span.1, "endLine": span.2 }
+  }
+  package_result(report, render=e => {
+    let result = @json.to_json(e)
+    if result is Object(fields) {
+      if (e.row > 0 || e.code == "csv" || e.code == "header") &&
+        spans.get((e.resource, e.row)) is Some(span) {
+        fields["source"] = location(span)
+      }
+      if e.code == "primary-key-duplicate" &&
+        previous.get((e.resource, e.row)) is Some(first) &&
+        spans.get((e.resource, first)) is Some(span) {
+        fields["firstOccurrence"] = location(span)
+      }
+    }
+    result
+  })
 }
 
 ///|

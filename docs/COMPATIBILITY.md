@@ -10,7 +10,7 @@
 | 基本类型及数值精度 | 支持 `string`、`integer`、`number`、`boolean` 与 `any`。文本数值和 JSON 数字字面量保留精度。整数超出 Int64 时使用 `BigIntegerValue`。超出 binary64 往返能力的小数使用 `ExactNumberValue`。`NaN`、`INF` 和 `-INF` 表示为 `SpecialNumber`。自定义布尔标记和数值分隔符在类型转换时应用。 |
 | 文本格式 | 默认格式、UUID、ASCII 邮箱地址（含引号本地部分和 IP 字面量域名）、RFC 3986 的 URI 组件和 IP 字面量、检查填充位的标准 Base64。电子邮件注释、过时语法和 SMTPUTF8 不在已验证范围内。 |
 | 集合与时长 | 支持对象、数组与 XML Schema 时长。对象键换序和等值数值字面量归一化后再比较。时长按月份和秒量归一化，例如 `P1D` 和 `PT24H` 等价。 |
-| 日期和时间 | 支持 `date`、`time`、`datetime`、`year`、`yearmonth` 的默认格式。自定义日期时间支持英文月份、星期、年内日序、周日期、12 小时制与 C locale 简写。`%z` 支持秒及 1–6 位小数秒偏移，按整数微秒转换到 UTC，再用逻辑值校验范围与唯一性。默认 datetime 支持已公布的历史闰秒，`created` 使用相同的 UTC 校验。`year` 和 `yearmonth` 支持 XML Schema 1.0 无时区的负值及扩展年份。 |
+| 日期和时间 | 支持 `date`、`time`、`datetime`、`year`、`yearmonth` 的默认格式。自定义日期时间支持英文月份、星期、年内日序、周日期、12 小时制与 C locale 简写。`%z` 支持秒及 1–6 位小数秒偏移，按整数微秒转换到 UTC，再用逻辑值校验范围与唯一性。默认 datetime 支持已公布的历史闰秒，`created` 使用相同的 UTC 校验。`year` 和 `yearmonth` 支持 XML Schema 1.0 负值、扩展年份及可选时区（Z 或不超过 ±14:00 的偏移）。零偏移归为 Z。同一周期仅一侧带时区时无法确定先后；上下限要求确定顺序，schema diff 对无法比较的变更提示复核。 |
 | 地理数据 | 支持 `geopoint` 文本、数组和对象。GeoJSON 校验边界框维数、轴顺序、坐标包含关系及跨日期变更线的经度区间。TopoJSON 校验 arc 索引、端点衔接及多边形环闭合，并对解码后的坐标检查拓扑和几何对象各自的边界框。 |
 | 约束 | `required`、`unique`、`enum`、数值与日期时间上下限、集合长度，以及 XML Schema 风格的 `pattern`。覆盖全值匹配、字符类减法、XML 名称类和 Unicode 16 类别与区块。首尾 `^`、`$` 也作为已有 Frictionless 描述符常用的锚点写法接受，使用转义表示字面字符。更广的 XML 正则语法和 Unicode 版本兼容仍需用完整测试集核对。 |
 | 缺失值及键 | 在类型转换前匹配物理字符串缺失标记，默认 `[""]`。支持单字段与复合主键、自引用与包内外键。单表遇到跨表外键返回 `foreign-key-scope`。外键字段需要相同声明类型，缺失外键按当前策略跳过。 |
@@ -34,11 +34,13 @@ JSON 的原始整数可精确解析。若调用方提供经过浮点解析且没
 
 路径读取和导出使用本地目录包含检查，资源单文件读取限制为 16 MiB。通用资源可以使用任意数据格式。一个通用资源是否具备相应字段格式、编码或 schema 的内容校验，取决于它的消费方。
 
-批量 CSV 与 `validate-stream` 支持各占一个 UTF-16 码元的分隔符和引号，包括竖线与全角标点。二者必须不同，排除换行、回车及 BOM。批量包入口还支持 `commentChar`、分隔符后的 ASCII 空格处理、`nullSequence` 和逐分片表头选项。物理表头默认忽略大小写，流式单表入口仍严格按 schema 字段名和顺序比较。批量按宿主 TextDecoder 支持的编码解码，流式入口为 UTF-8。行号从 1 开始按逻辑数据记录计数，规则与表头诊断使用 0。
+批量 CSV 与 `validate-stream` 支持各占一个 UTF-16 码元的分隔符和引号，包括竖线与全角标点。二者必须不同，排除换行、回车及 BOM。批量包和流式 CLI 共享 `commentChar`、分隔符后的 ASCII 空格处理、`nullSequence` 和表头选项（批量逐分片应用）。物理表头默认忽略大小写，流式 CLI 按相同方言比较；旧嵌入入口 open_csv_stream 保留严格表头行为。批量按宿主 TextDecoder 支持的编码解码，流式入口为 UTF-8。行号从 1 开始按逻辑数据记录计数，规则与表头诊断使用 0。
 
 远程读取默认关闭。启用后，CSV、JSON、schema 和方言可通过 HTTP(S) 读取。URL 不带凭据并直接返回内容。响应拒绝重定向，每个文件最大 16 MiB，读取超时为 15 秒。导出时相对路径文件会复制到目标目录，绝对 URL 继续保存在描述符中。
 
 接受的数据包命令为 `inspect-package`、`export-package`、`validate` 和 `export`。使用 `--profile-schemas FILE` 提供 JSON 对象，其键为 profile ID、URL 或引用 URI，其值为 JSON Schema 文档。显式启用 `--allow-remote` 可读取直接声明的 HTTP(S) profile，外部 `$ref` 文档仍由调用方提供。表格入口先校验原始描述符，再展开资源 schema 和方言，保留自定义 profile 对原始字段类型的约束。旧的 `inspect`、`validate-json` 仍采用单路径旧入口。
+
+CSV 诊断的 `row` 是逻辑数据记录号。CLI 附加的 `source` 指出 CSV 文件及物理起止行；内嵌 CSV 使用资源名。批量主键重复附带首次记录位置。JSON 行输入仍使用逻辑记录号。流式处理只保留抽样错误的物理位置。
 
 ## 可复验的证据
 
@@ -48,7 +50,7 @@ JSON 的原始整数可精确解析。若调用方提供经过浮点解析且没
 |---|---|
 | Table Schema v1 类型和约束 | [仓库发货](../examples/standard-exchange/README.md)中的 `type`、`minimum`、布尔标记及对象字段。对照 Frictionless 验证有效表、非法日期、数量越界与非法布尔值。 |
 | Table Schema v1 自定义日期和逻辑值 | 对照 Python `strptime` 验证秒和小数秒偏移，拒绝混用分隔符和无效秒值。MoonBit 断言跨日期的 UTC 值、范围和同一瞬间的唯一性，导出由 Frictionless 读回。 |
-| Table Schema v1 `year`、`yearmonth` | `xmllint` 对照 XML Schema 1.0 的 `gYear` 和 `gYearMonth` 无时区词法。MoonBit 测试覆盖负年、超四位年份、年零及上下限。 |
+| Table Schema v1 `year`、`yearmonth` | `xmllint` 对照 XML Schema 1.0 的 `gYear` 和 `gYearMonth` 带时区及无时区词法。MoonBit 测试覆盖负年、超四位年份、年零及上下限。 |
 | Table Schema v1 约束和键 | 对照 XML Schema 正则正反例，检查必填、枚举、单键和复合主键、跨资源外键。用分片末尾的 SKU 验证内嵌 JSON 引用，用重复键和无效引用验证错误位置。 |
 | Table Schema v1 地理字段 | 对照 Fiji 跨日期变更线的 GeoJSON 样例，核对边界外坐标的诊断。MoonBit 测试验证 TopoJSON 解码、弧段引用和边界框。 |
 | CSV Dialect 和元数据邮箱 | [测站样例](../examples/annotated-csv/datapackage.json)导出后用 Frictionless 读回字段值和带注释符的多行备注，重复 ID 报逻辑记录号 3。Frictionless Framework 5.21.0 的完整校验器会把此例的大写表头报为 `incorrect-label`，此处只对照读回的值。邮箱正反例用 Python jsonschema 的 Draft 4 格式检查器对照。 |
@@ -56,6 +58,6 @@ JSON 的原始整数可精确解析。若调用方提供经过浮点解析且没
 | Data Resource v1 路径与内嵌数据 | 交叉验证分片、本地文件、内嵌数据、远程引用的原样读回。宿主测试检查字节数、摘要和包目录边界。 |
 | Data Package v1 profiles | 用 Frictionless 验证内置表格 profile 的合法数据、缺失资源 profile、缺失 schema 和非法行。自定义 profile 对照 Python jsonschema，覆盖包级和资源级约束及导出。 |
 
-当前已复现的差异包括 `gYear` 和 `gYearMonth` 的带时区词法、XML Schema 正则首尾 `^` 和 `$` 的字面量语义。CSV Dialect 仍需补齐多字符分隔符、自定义记录终止符、`escapeChar` 和 `doubleQuote: false`。历史闰秒表随 IERS 公告更新。表中的测试证据按当前实现范围维护。
+对于同一周期的非零偏移与 Z 的范围比较，本库使用 W3C 定义的周期起点。实测 xmllint 的部分年月 facet 与该算法有差异。XML 正则首尾锚点还有已知差异。逐例结果见[本版实测报告](CONFORMANCE.md)。CSV Dialect 仍需补齐多字符分隔符、自定义记录终止符、`escapeChar` 和 `doubleQuote: false`。历史闰秒表随 IERS 公告更新。表中的测试证据按当前实现范围维护。
 
 规范依据为 [Table Schema v1](https://specs.frictionlessdata.io/table-schema/)、[Data Package v1](https://specs.frictionlessdata.io/data-package/)、[Data Resource v1](https://specs.frictionlessdata.io/data-resource/)、[Tabular Data Resource v1](https://specs.frictionlessdata.io/tabular-data-resource/)、[Profiles](https://specs.frictionlessdata.io/profiles/)、[RFC 7946 §5](https://www.rfc-editor.org/rfc/rfc7946#section-5) 及 [TopoJSON §3](https://github.com/topojson/topojson-specification#3-bounding-boxes)。

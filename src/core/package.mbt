@@ -57,6 +57,7 @@ fn[T] validate_inputs(
   inputs : Array[T],
   name_of : (T) -> String,
   check_table : (Resource, T) -> TableReport,
+  on_duplicate? : (String, Int32, Int32) -> Unit,
 ) -> PackageReport {
   let tables : Array[Table] = []
   let errors : Array[Diagnostic] = []
@@ -124,7 +125,12 @@ fn[T] validate_inputs(
     }
     if report.valid() {
       if !resource.primary_key.is_empty() {
-        for e in validate_primary_key(report.table, resource.primary_key) {
+        for
+          e in validate_primary_key(
+            report.table,
+            resource.primary_key,
+            on_duplicate?,
+          ) {
           errors.push(e)
         }
       }

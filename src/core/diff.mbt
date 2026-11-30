@@ -396,6 +396,12 @@ pub fn diff_table_schemas(
         ("minimum", a.temporal_minimum, b.temporal_minimum, true),
         ("maximum", a.temporal_maximum, b.temporal_maximum, false),
       ] {
+      if old is Some(x) &&
+        current is Some(y) &&
+        temporal_order(kind_label(a.kind), x, y) is None {
+        review(a.name, rule, Json::string(x), Json::string(y))
+        continue
+      }
       diff_ordered(
         out,
         a.name,

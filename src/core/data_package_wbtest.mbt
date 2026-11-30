@@ -216,3 +216,35 @@ test "built-in tabular profiles enforce resource profile, schema and storage sha
     #|{"resources":[{"name":"items","format":"csv","data":"id\n1"}]}
   assert_true(parse_data_package(generic) is Ok(_))
 }
+
+///|
+test "Data Package validates contributor and source contacts at their owner" {
+  let source = "{\"title\":\"Station\",\"email\":\"team+field@example.org\"}"
+  for
+    (owner, field) in [
+      ("", "contributors"),
+      ("", "sources"),
+      ("items", "sources"),
+    ] {
+    let entry = "\"" + field + "\":[" + source + "]"
+    let text = if owner == "" {
+      "{" + entry + ",\"resources\":[{\"name\":\"items\",\"data\":[]}]}"
+    } else {
+      "{\"resources\":[{\"name\":\"items\",\"data\":[]," + entry + "}]}"
+    }
+    assert_true(parse_data_package(text) is Ok(_))
+    let invalid = text.replace_all(
+      old="team+field@example.org",
+      new="not-an-email",
+    )
+    assert_true(
+      parse_data_package(invalid)
+      .unwrap_err()
+      .any(e => {
+        e.resource == owner &&
+        e.field == field &&
+        e.message.contains(field + "[0].email")
+      }),
+    )
+  }
+}

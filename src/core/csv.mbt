@@ -6,43 +6,109 @@ pub fn input_from_csv(
   text : String,
   dialect~ : CsvDialect = default_csv_dialect(),
 ) -> Result[InputTable, String] {
+  csv_input(name, text, dialect, None, false)
+}
+
+///|
+#derive(Eq)
+priv enum CsvFieldState {
+  Start
+  Unquoted
+  Quoted
+  Closed
+}
+
+///|
+fn csv_input(
+  name : String,
+  source : String,
+  dialect : CsvDialect,
+  comment : Char?,
+  skip_space : Bool,
+) -> Result[InputTable, String] {
   if !dialect.supported() {
     return Err("Unsupported CSV delimiter or quote character")
   }
+  let text = if source.has_prefix("\uFEFF") {
+    source[1:].to_owned()
+  } else {
+    source
+  }
   let quote = dialect.quote_char.to_int()
   let separator = dialect.delimiter.to_int()
-  let text = if text.has_prefix("\uFEFF") { text[1:].to_owned() } else { text }
-  let mut state = 0 // 0=field start; 1=unquoted; 2=quoted; 3=after closing quote
+  let comment = comment.map(c => c.to_int())
+  let mut state = Start
+  let mut record_start = true
+  let mut after_delimiter = false
   let mut i = 0
+  // Copy unchanged spans only when a comment or delimiter padding is removed.
+  let mut kept_from = 0
+  let kept = StringBuilder()
   while i < text.length() {
     let c = text.code_unit_at(i).to_int()
-    if state == 2 {
+    if record_start && comment == Some(c) {
+      kept.write_view(text[kept_from:i])
+      while i < text.length() &&
+            text.code_unit_at(i) != 10 &&
+            text.code_unit_at(i) != 13 {
+        i += 1
+      }
+      if i < text.length() {
+        if text.code_unit_at(i) == 13 &&
+          i + 1 < text.length() &&
+          text.code_unit_at(i + 1) == 10 {
+          i += 1
+        }
+        i += 1
+      }
+      kept_from = i
+      continue
+    }
+    if skip_space && after_delimiter && c == 32 {
+      kept.write_view(text[kept_from:i])
+      while i < text.length() && text.code_unit_at(i) == 32 {
+        i += 1
+      }
+      kept_from = i
+      continue
+    }
+    record_start = false
+    after_delimiter = false
+    if state == Quoted {
       if c == quote {
         if i + 1 < text.length() && text.code_unit_at(i + 1).to_int() == quote {
           i += 1
         } else {
-          state = 3
+          state = Closed
         }
       }
     } else if c == separator {
-      state = 0
+      state = Start
+      after_delimiter = true
     } else if c == 10 || c == 13 {
-      state = 0
+      state = Start
+      record_start = true
     } else if c == quote {
-      if state != 0 {
+      if state != Start {
         return Err("Quote inside an unquoted field")
       }
-      state = 2
+      state = Quoted
     } else {
-      if state == 3 {
+      if state == Closed {
         return Err("Unexpected character after closing quote")
       }
-      state = 1
+      state = Unquoted
     }
     i += 1
   }
-  if state == 2 {
+  if state == Quoted {
     return Err("Unterminated quoted field")
+  }
+  let text = if kept_from == 0 {
+    text
+  } else {
+    kept.write_view(text[kept_from:])
+    kept.to_string()
   }
   let parsed = @csv.CSV::parse_string(text, options={
     delimiter: dialect.delimiter,
@@ -104,4 +170,86 @@ test "alternate delimiters and quotes preserve the same logical records" {
       assert_true(input_from_csv("t", bad, dialect~) is Err(_))
     }
   }
+}
+
+///|
+test "annotated CSV skips only record comments and spaces following delimiters" {
+  let dialect : CsvDialect = { delimiter: '|', quote_char: '~', }
+  for newline in ["\n", "\r", "\r\n"] {
+    let text = [
+      "\uFEFF# ~unclosed", "ID| LABEL", "1|  ~中|文", "# literal ~~quote~~ ~",
+      " # keep|\tx ", "", "# trailing comment",
+    ].join(newline)
+    let result = csv_input("t", text, dialect, Some('#'), true).unwrap()
+    assert_eq(result.header, ["ID", "LABEL"])
+    assert_eq(result.rows, [
+      ["1", "中|文" + newline + "# literal ~quote~ "],
+      [" # keep", "\tx "],
+      [""],
+    ])
+  }
+  assert_true(csv_input("t", "a| ~ok~x", dialect, Some('#'), true) is Err(_))
+  assert_true(csv_input("t", "a| ~ok~", dialect, None, false) is Err(_))
+}
+
+///|
+test "tabular CSV parts match headers by dialect and keep headerless data" {
+  let names = ["id", "label"]
+  let defaults = parse_tabular_csv_settings(Json::null()).unwrap()
+  let parts = ["ID,Label\n1,a", "id,LABEL\n2,b"]
+  assert_eq(csv_table_from_parts("t", parts, names, defaults).unwrap().rows, [
+    ["1", "a"],
+    ["2", "b"],
+  ])
+  assert_true(
+    csv_table_from_parts("t", parts, names, {
+      ..defaults,
+      case_sensitive: true,
+    })
+    is Err(_),
+  )
+  assert_true(
+    csv_table_from_parts("t", ["label,id"], names, defaults) is Err(_),
+  )
+  let headerless = parse_tabular_csv_settings(
+    @json.parse("{\"header\":false,\"commentChar\":\"#\"}"),
+  ).unwrap()
+  assert_eq(
+    csv_table_from_parts("t", ["# only", "", "1,a\n# tail"], names, headerless).unwrap().rows,
+    [["1", "a"]],
+  )
+}
+
+///|
+test "CSV syntax characters cannot be ambiguous or unsupported" {
+  for
+    json in [
+      "{\"quoteChar\":\",\"}", "{\"commentChar\":\"\"}", "{\"commentChar\":\"##\"}",
+      "{\"commentChar\":\"\\r\"}", "{\"skipInitialSpace\":1}", "{\"delimiter\":\"🙂\"}",
+    ] {
+    assert_true(parse_tabular_csv_settings(@json.parse(json)) is Err(_))
+  }
+  let result = input_from_csv("t", "甲。乙\n1。「茶。水「", dialect={
+    delimiter: '。',
+    quote_char: '「',
+  }).unwrap()
+  assert_eq(result.rows, [["1", "茶。水"]])
+}
+
+///|
+test "CSV nullSequence and schema missingValues both apply before constraints" {
+  let descriptor = parse_mixed_descriptor(
+    (
+      #|{"resources":[{"name":"t","path":"x.csv","dialect":{"nullSequence":"NULL"},"schema":{"missingValues":["NA"],"fields":[{"name":"n","type":"integer","constraints":{"required":true}}]}}]}
+    ),
+  ).unwrap()
+  let result = validate_mixed_package(descriptor, [
+    { name: "t", parts: ["N\nNULL\nNA\n1\nNULLx"], },
+  ])
+  assert_eq(result.errors.map(e => (e.row, e.code)), [
+    (1, "required"),
+    (2, "required"),
+    (4, "type"),
+  ])
+  assert_eq(descriptor.resources[0].missing_values, ["NA"])
 }

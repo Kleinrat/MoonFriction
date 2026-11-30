@@ -46,7 +46,11 @@ pub fn open_csv_stream(
     rows: 0,
     fatal: [],
   }
-  if ![",", ";", "\t"].contains(delimiter) || !["\"", "'"].contains(quote) {
+  let dialect : @core.CsvDialect = {
+    delimiter: session.delimiter,
+    quote_char: session.quote,
+  }
+  if delimiter.length() != 1 || quote.length() != 1 || !dialect.supported() {
     session.fatal.push({
       code: "unsupported",
       resource: name,

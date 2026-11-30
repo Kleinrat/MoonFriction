@@ -1,0 +1,17 @@
+{
+  "name": "station-observations",
+  "sources": [{"title": "Example station", "email": "station@example.org"}],
+  "resources": [{
+    "name": "observations",
+    "path": "observations.csv",
+    "format": "csv",
+    "dialect": {"delimiter": "|", "doubleQuote": true, "commentChar": "#", "skipInitialSpace": true},
+    "schema": {
+      "fields": [
+        {"name": "id", "type": "integer"},
+        {"name": "note", "type": "string", "constraints": {"required": true}}
+      ],
+      "primaryKey": "id"
+    }
+  }]
+}

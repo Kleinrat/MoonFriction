@@ -94,7 +94,7 @@ fn check_package_metadata(
           continue
         }
       }
-      for entry in entries {
+      for index, entry in entries {
         let valid = match entry {
           Object(item) => {
             let name = item.get("name")
@@ -115,10 +115,27 @@ fn check_package_metadata(
                 v is String(url) && http_resource_url(url)
               Some(v) => data_locator(v)
             }
+            if (key == "contributors" || key == "sources") &&
+              item.get("email") is Some(email) {
+              if !(email is String(address) && valid_email(address)) {
+                errors.push(
+                  issue(
+                    "descriptor",
+                    owner,
+                    0,
+                    key,
+                    key +
+                    "[" +
+                    index.to_string() +
+                    "].email must be a valid email address",
+                  ),
+                )
+              }
+            }
             let optional_text = if key == "contributors" {
-              ["email", "role", "organization"]
+              ["role", "organization"]
             } else if key == "sources" {
-              ["email"]
+              []
             } else {
               ["name", "title"]
             }

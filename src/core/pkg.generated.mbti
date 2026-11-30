@@ -91,6 +91,7 @@ pub(all) struct CsvDialect {
   delimiter : Char
   quote_char : Char
 }
+pub fn CsvDialect::supported(Self) -> Bool
 
 #derive(@debug.Debug)
 pub(all) struct DataPackage {

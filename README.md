@@ -6,7 +6,7 @@
 
 把 CSV、字段定义和表间关系放在一个标准数据包中：读取描述文件，转换字段类型，检查约束、主键和外键，再导出其他工具能够读取的数据包。
 
-0.11.1 将最低编译器要求更新为 `moonc 1.0.0-rc1`，同步构建检查、CI 与验证记录。发布版的规范覆盖情况与后续符合性目标见[兼容性记录](docs/COMPATIBILITY.md)。[Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.11.1)
+0.12.0 扩展了 CSV 方言和元数据邮箱校验，附带可导出读回的[测站示例](examples/annotated-csv/datapackage.json)。最低编译器版本为 `moonc 1.0.0-rc1`。发布版的规范覆盖情况与后续符合性目标见[兼容性记录](docs/COMPATIBILITY.md)。[Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.12.0)
 
 [持续集成](https://github.com/Kleinrat/MoonFriction/actions) · [测试记录](docs/TESTING-2026-11-29.md) · [版本更新](CHANGELOG.md)
 
@@ -114,7 +114,7 @@ node scripts/cli.mjs validate-stream examples/shop/products.schema.json examples
 
 例如，在字段定义中写入 `{"name":"status","type":"string","constraints":{"enum":["draft","paid"]}}`。订单状态为 `paid` 时通过，为 `void` 时报告 `enum` 及记录号和字段名。CSV 和 JSON 共用这项检查。允许列表须非空，成员按该字段声明的类型和格式转换后再比较。缺失值仍由 `required` 决定。
 
-## 读取分号 CSV 和 Tab 分隔文件（仓库源码）
+## 读取不同方言的 CSV（仓库源码）
 
 在 `datapackage.json` 的资源对象中设置方言。例如，数据以分号分列、用单引号包住含分号的文本时，添加：
 
@@ -123,6 +123,14 @@ node scripts/cli.mjs validate-stream examples/shop/products.schema.json examples
 ```
 
 Tab 分隔用 `"delimiter": "\t"`。各资源可以分别配置；省略选项时使用逗号和双引号。校验和导出命令与普通 CSV 相同，导出保留原文件字节及方言声明。嵌入库时可调用 `input_from_csv(name, text, dialect={delimiter: ';', quote_char: '\''})`。无描述文件的草稿推断命令仍按默认 CSV 读取。
+
+[测站观测示例](examples/annotated-csv/datapackage.json)使用竖线分列。文件开头有设备注释，一条观测备注也含有换行。构建后可运行：
+
+```sh
+node scripts/cli.mjs validate examples/annotated-csv/datapackage.json
+```
+
+预期结果为 `ok: true`，资源 `observations` 有 2 条记录。批量包校验按方言跳过记录开头的注释，引号内的 `#` 保留在备注中。`skipInitialSpace` 控制分隔符后的普通空格。`nullSequence` 可声明额外缺失值，例如 `"NULL"`。表头默认忽略大小写，如需严格匹配，可在方言里设置 `"caseSensitiveHeader": true`。
 
 ## 多个数据包共用一份规则（仓库源码）
 
@@ -158,7 +166,7 @@ node scripts/infer.mjs examples/shop/products.csv
 
 ```sh
 moon update
-moon add Kleinrat/frictionless@0.11.1
+moon add Kleinrat/frictionless@0.12.0
 ```
 
 在调用包的 `moon.pkg` 中加入：

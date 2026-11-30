@@ -10,6 +10,9 @@ pub(all) struct TabularResourceInput {
 priv struct TabularCsvSettings {
   dialect : CsvDialect
   header : Bool
+  null_sequence : String?
+  comment : Char?
+  skip_space : Bool
   case_sensitive : Bool
 }
 
@@ -17,32 +20,42 @@ priv struct TabularCsvSettings {
 fn parse_tabular_csv_settings(
   value : Json,
 ) -> Result[TabularCsvSettings, String] {
-  if value is Null {
-    return Ok({
-      dialect: default_csv_dialect(),
-      header: true,
-      case_sensitive: true,
-    })
-  }
-  guard value is Object(fields) else {
-    return Err("Expected a resolved CSV dialect object")
+  let fields = match value {
+    Null => Map([])
+    Object(fields) => fields
+    _ => return Err("Expected a resolved CSV dialect object")
   }
   let options = Map([])
   let mut header = true
-  let mut case_sensitive = true
+  let mut case_sensitive = false
+  let mut null_sequence = None
+  let mut comment = None
+  let mut skip_space = false
   for key, setting in fields {
     match (key, setting) {
+      ("nullSequence", String(s)) => null_sequence = Some(s)
       ("header", True | False) => header = setting is True
       ("caseSensitiveHeader", True | False) => case_sensitive = setting is True
       ("lineTerminator", String("\n" | "\r\n")) => ()
-      ("doubleQuote", True) | ("skipInitialSpace", False) => ()
+      ("doubleQuote", True) => ()
+      ("skipInitialSpace", True | False) => skip_space = setting is True
+      ("commentChar", String(s)) if s.length() == 1 &&
+        csv_syntax_char(s.iter().next().unwrap()) => comment = s.iter().next()
       ("csvddfVersion", Number(n, ..)) if n == 1.0 || n == 1.1 || n == 1.2 => ()
       ("delimiter" | "quoteChar", _) => options[key] = setting
       _ => return Err("Unsupported CSV dialect option or value: " + key)
     }
   }
   match parse_csv_dialect(Json::object(options)) {
-    Ok(dialect) => Ok({ dialect, header, case_sensitive, })
+    Ok(dialect) =>
+      Ok({
+        dialect,
+        header,
+        case_sensitive,
+        null_sequence,
+        comment,
+        skip_space,
+      })
     Err(message) => Err(message)
   }
 }
@@ -85,10 +98,8 @@ fn csv_table_from_parts(
     return Err("At least one CSV part is required")
   }
   for index, text in parts {
-    if !settings.header && (text == "" || text == "\uFEFF") {
-      continue
-    }
-    let part = match input_from_csv(name, text, dialect~) {
+    let part = match
+      csv_input(name, text, dialect, settings.comment, settings.skip_space) {
       Ok(table) => table
       Err(message) =>
         return Err("CSV part " + (index + 1).to_string() + ": " + message)
@@ -100,7 +111,7 @@ fn csv_table_from_parts(
         ": header must match schema fields in order",
       )
     }
-    if !settings.header {
+    if !settings.header && !part.header.is_empty() {
       rows.push(part.header)
     }
     for row in part.rows {
@@ -220,7 +231,10 @@ pub fn validate_mixed_package(
             resource.fields,
             t.header,
             t.rows,
-            missing_values=resource.missing_values,
+            missing_values=match settings.null_sequence {
+              Some(marker) => resource.missing_values + [marker]
+              None => resource.missing_values
+            },
           )
         Err(message) =>
           failure(

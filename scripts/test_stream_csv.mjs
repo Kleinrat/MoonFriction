@@ -27,6 +27,10 @@ try {
     assert.equal(report.error_count,2);
     assert.deepEqual(report.errors.map(e => [e.code,e.row,e.field]), [['enum',2,'title']]);
   }
+  await writeFile(csv, "title|id\n~茶🙂;a\r\nb'c~|12");
+  const alternate = await validateStream(schema, csv, ['--delimiter','|','--quote','~'], 1);
+  assert.deepEqual(alternate, {ok:true, complete:true, rows:1, error_count:0, errors:[]});
+  assert.equal(run('--delimiter','|','--quote','|').status, 2);
   for (const input of ['title;id\n\'unfinished', "title;id\n'closed'x;1", "title;id\na'b;1"]) {
     await writeFile(csv,input);
     const result = run('--delimiter',';','--quote',"'");

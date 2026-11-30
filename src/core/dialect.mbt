@@ -11,9 +11,16 @@ fn default_csv_dialect() -> CsvDialect {
 }
 
 ///|
-fn CsvDialect::supported(self : CsvDialect) -> Bool {
-  (self.delimiter == ',' || self.delimiter == ';' || self.delimiter == '\t') &&
-  (self.quote_char == '"' || self.quote_char == '\'')
+pub fn CsvDialect::supported(self : CsvDialect) -> Bool {
+  self.delimiter != self.quote_char &&
+  csv_syntax_char(self.delimiter) &&
+  csv_syntax_char(self.quote_char)
+}
+
+///|
+/// NyaCSV reads UTF-16 code units. Syntax symbols must fit one unit.
+fn csv_syntax_char(c : Char) -> Bool {
+  c.to_int() <= 0xFFFF && c != '\r' && c != '\n' && c != '\uFEFF'
 }
 
 ///|

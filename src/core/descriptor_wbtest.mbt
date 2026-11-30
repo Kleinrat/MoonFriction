@@ -178,8 +178,8 @@ test "an unrelated table error does not hide an otherwise checkable foreign key 
 test "invalid dialects are rejected at both public entry points" {
   for
     bad in [
-      "null", "1", "{\"quoteChar\":null}", "{\"delimiter\":\";;\"}", "{\"quoteChar\":\";\"}",
-      "{\"delimiter\":\"|\"}", "{\"skipRows\":1}",
+      "null", "1", "{\"quoteChar\":null}", "{\"delimiter\":\";;\"}", "{\"quoteChar\":\",\"}",
+      "{\"delimiter\":\"\\n\"}", "{\"skipRows\":1}",
     ] {
     let text = fixture_descriptor().replaced(
       "\"schema\":",
@@ -188,7 +188,7 @@ test "invalid dialects are rejected at both public entry points" {
     assert_true(parse_descriptor(text) is Err(_))
   }
   assert_true(
-    input_from_csv("t", "id", dialect={ delimiter: '|', quote_char: '"', })
+    input_from_csv("t", "id", dialect={ delimiter: '|', quote_char: '|', })
     is Err(_),
   )
 }

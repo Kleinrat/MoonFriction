@@ -51,6 +51,36 @@ with tempfile.TemporaryDirectory(prefix='moonfriction-reference-') as temporary:
     cli = ['node', str(ROOT / 'scripts/cli.mjs')]
     assert frictionless.Package(str(manifest)).validate().valid
     assert subprocess.run(cli + ['validate', str(manifest)], capture_output=True).returncode == 0
+    annotated = ROOT / 'examples/annotated-csv'
+    exported = work / 'annotated'
+    subprocess.run(cli + ['export', str(annotated / 'datapackage.json'), str(exported)],
+                   check=True, capture_output=True)
+    manifest_copy = exported / 'datapackage.json'
+    config = json.loads(manifest_copy.read_text())
+    assert config == json.loads((annotated / 'datapackage.json').read_text())
+    sample = exported / 'observations.csv'
+    assert sample.read_bytes() == (annotated / sample.name).read_bytes()
+    observed = frictionless.Package(str(manifest_copy)).get_resource('observations')
+    assert [(r['id'], r['note']) for r in observed.read_rows()] == [
+        (1, 'north|gate'), (2, 'two lines\n#still part of the note')]
+    report = subprocess.run(cli + ['validate', str(manifest_copy)], capture_output=True,
+                            text=True, check=True)
+    assert json.loads(report.stdout)['resources'] == [{'name': 'observations', 'rows': 2}]
+    with sample.open('a') as handle:
+        handle.write('# ignored\n2| duplicate id\n')
+    failure = subprocess.run(cli + ['validate', str(manifest_copy)], capture_output=True, text=True)
+    assert failure.returncode == 1
+    assert [(e['code'], e['row']) for e in json.loads(failure.stdout)['errors']] == [('primary-key-duplicate', 3)]
+
+    mail = Draft4Validator({'type': 'string', 'format': 'email'},
+                           format_checker=Draft4Validator.FORMAT_CHECKER)
+    for address in ('station+field@example.org', 'not-an-email', ''):
+        config['sources'][0]['email'] = address
+        manifest_copy.write_text(json.dumps(config))
+        outcome = subprocess.run(cli + ['inspect-package', str(manifest_copy)], capture_output=True, text=True)
+        assert outcome.returncode == int(not mail.is_valid(address))
+    print('Annotated CSV export, independent CSV read-back, logical diagnostics and contact format PASS')
+
     csv_file = exchange / 'shipments.csv'
     original = csv_file.read_bytes()
     for before, after, code, field in [

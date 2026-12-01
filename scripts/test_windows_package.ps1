@@ -31,6 +31,10 @@ try {
     Copy-Item (Join-Path $app 'examples\shop') (Join-Path $work '订单 数据') -Recurse
     Push-Location $work
     try {
+        $sarif = Run-Cli 0 @('reconcile', (Join-Path $app 'examples\iana-tzdb\countries.csv'), (Join-Path $app 'examples\iana-tzdb\memberships.csv'), '--key', 'country', 'country', '--format', 'sarif')
+        Require ($sarif.version -eq '2.1.0' -and $sarif.runs[0].results.Count -eq 2) 'SARIF readback failed'
+        $region = $sarif.runs[0].results[0].locations[0].physicalLocation.region
+        Require ($region.startLine -eq 35 -and $region.endLine -eq 35) 'SARIF source position mismatch'
         $audit = Run-Cli 0 @('reconcile', (Join-Path $app 'examples\iana-tzdb\countries.csv'), (Join-Path $app 'examples\iana-tzdb\memberships.csv'), '--key', 'country', 'country')
         Require ($audit.report.matched -eq 423) 'Offline reconciliation failed'
         $manifest = '.\订单 数据\datapackage.json'

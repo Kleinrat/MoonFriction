@@ -181,6 +181,25 @@ pub fn reconcile_tables(
 }
 
 ///|
+#derive(Eq)
+priv enum LookupFinding {
+  MissingReference
+  AmbiguousReference
+  EmptyReference
+  DuplicateMaster
+  EmptyMaster
+  UnusedMaster
+}
+
+///|
+fn LookupFinding::is_master(self : LookupFinding) -> Bool {
+  match self {
+    DuplicateMaster | EmptyMaster | UnusedMaster => true
+    MissingReference | AmbiguousReference | EmptyReference => false
+  }
+}
+
+///|
 fn run_lookup(
   master : LookupTable,
   master_columns : Array[String],
@@ -188,12 +207,12 @@ fn run_lookup(
   detail_columns : Array[String],
   max_examples : Int32,
   trim_keys : Bool,
-  visit : ((String, String, LookupExample) -> Unit)?,
+  visit : ((LookupFinding, LookupExample) -> Unit)?,
+  on_ready? : () -> Unit,
 ) -> Result[LookupReport, String] {
   fn record(
     group : LookupGroup,
-    category : String,
-    side : String,
+    kind : LookupFinding,
     key : Array[String],
     lines : (Int32, Int32),
     master_lines : Array[(Int32, Int32)],
@@ -205,7 +224,7 @@ fn run_lookup(
         group.examples.push(item)
       }
       if visit is Some(emit) {
-        emit(category, side, item)
+        emit(kind, item)
       }
     }
   }
@@ -224,6 +243,9 @@ fn run_lookup(
     Ok(p) => p
     Err(e) => return Err(e)
   }
+  if on_ready is Some(start) {
+    start()
+  }
   let index : Map[Array[String], LookupEntry] = Map([])
   let order = []
   let duplicate_master = LookupGroup::new()
@@ -237,14 +259,12 @@ fn run_lookup(
     }
     let lines = master.spans[i + 1]
     if key.contains("") {
-      record(empty_master, "台账漏填编号", "台账", raw, lines, [])
+      record(empty_master, EmptyMaster, raw, lines, [])
     } else if index.get(key) is Some(entry) {
       if entry.second is None {
         entry.second = Some(lines)
       }
-      record(duplicate_master, "台账重复登记", "台账", raw, lines, [
-        entry.first,
-      ])
+      record(duplicate_master, DuplicateMaster, raw, lines, [entry.first])
     } else {
       let entry = { key: raw, first: lines, second: None, used: false, }
       index[key] = entry
@@ -264,36 +284,25 @@ fn run_lookup(
     }
     let lines = detail.spans[i + 1]
     if key.contains("") {
-      record(empty_reference, "明细漏填编号", "明细", raw, lines, [])
+      record(empty_reference, EmptyReference, raw, lines, [])
     } else if index.get(key) is Some(entry) {
       entry.used = true
       if entry.second is Some(other) {
-        record(
-          ambiguous_reference,
-          "明细对应多条台账记录",
-          "明细",
-          raw,
-          lines,
-          [entry.first, other],
-        )
+        record(ambiguous_reference, AmbiguousReference, raw, lines, [
+          entry.first,
+          other,
+        ])
       } else {
         matched += 1
       }
     } else {
-      record(missing_reference, "明细找不到编号", "明细", raw, lines, [])
+      record(missing_reference, MissingReference, raw, lines, [])
     }
   }
   let unused_master_keys = LookupGroup::new()
   for entry in order {
     if !entry.used {
-      record(
-        unused_master_keys,
-        "尚无明细引用的台账编号",
-        "台账",
-        entry.key,
-        entry.first,
-        [],
-      )
+      record(unused_master_keys, UnusedMaster, entry.key, entry.first, [])
     }
   }
   Ok({

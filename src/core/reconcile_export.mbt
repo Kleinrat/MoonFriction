@@ -13,7 +13,16 @@ pub fn reconcile_issue_csv(
     "\uFEFF问题分类,所在表,起始行,结束行,原始编号（JSON数组）,关联台账行号,匹配方式\r\n",
   )
   let policy = if trim_keys { "忽略首尾空白" } else { "严格匹配" }
-  fn emit(category : String, side : String, item : LookupExample) -> Unit {
+  fn emit(kind : LookupFinding, item : LookupExample) -> Unit {
+    let category = match kind {
+      MissingReference => "明细找不到编号"
+      AmbiguousReference => "明细对应多条台账记录"
+      EmptyReference => "明细漏填编号"
+      DuplicateMaster => "台账重复登记"
+      EmptyMaster => "台账漏填编号"
+      UnusedMaster => "尚无明细引用的台账编号"
+    }
+    let side = if kind.is_master() { "台账" } else { "明细" }
     let (first, last) = item.lines
     let raw_key = @json.to_json(item.key)
       .stringify()

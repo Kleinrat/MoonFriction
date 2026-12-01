@@ -65,6 +65,20 @@ jobs:
           python -m pip install -r scripts/requirements-reference.txt
           python scripts/conformance.py --check
           python scripts/test_asset_consumer.py --reference
+      - name: Read reconciliation reports with independent consumers
+        run: |
+          python -m pip install sarif-tools==3.0.5
+          curl -fsSL --retry 3 https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json -o "$RUNNER_TEMP/sarif-schema.json"
+          echo "c3b4bb2d6093897483348925aaa73af03b3e3f4bd4ca38cef26dcb4212a2682e  $RUNNER_TEMP/sarif-schema.json" | sha256sum --check
+          python scripts/test_reconcile_sarif.py --stress --schema "$RUNNER_TEMP/sarif-schema.json"
+          python scripts/verify_sarif_consumer.py work/interop
+          python examples/moonframe-audit/run.py > work/interop/moonframe.txt
+          cat work/interop/moonframe.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iana-interoperability
+          path: work/interop/
+          if-no-files-found: error
       - name: Full external validation and pinned MBTA data
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -117,6 +131,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           python scripts/test_schema_impact.py
           python scripts/test_reconcile.py
+          python scripts/test_reconcile_sarif.py
           python scripts/test_relationship_plan.py
           python scripts/test_index_rounds.py
           python scripts/test_index_recovery.py

@@ -61,6 +61,47 @@ pub fn reconcile_csv_options(
   trim_keys : Bool,
   as_csv : Bool,
 ) -> String {
+  let format = if as_csv { IssueCsv } else { Summary(limit) }
+  reconcile_output(master, detail, master_keys, detail_keys, trim_keys, format)
+}
+
+///|
+pub fn write_reconcile_csv_sarif(
+  master : LookupCsv,
+  detail : LookupCsv,
+  master_keys : String,
+  detail_keys : String,
+  trim_keys : Bool,
+  master_uri : String,
+  detail_uri : String,
+  write_chunk : (String) -> Unit,
+) -> String {
+  reconcile_output(
+    master,
+    detail,
+    master_keys,
+    detail_keys,
+    trim_keys,
+    Sarif(master_uri, detail_uri, write_chunk),
+  )
+}
+
+///|
+priv enum LookupOutput {
+  Summary(Int32)
+  IssueCsv
+  Sarif(String, String, (String) -> Unit)
+}
+
+///|
+fn reconcile_output(
+  master : LookupCsv,
+  detail : LookupCsv,
+  master_keys : String,
+  detail_keys : String,
+  trim_keys : Bool,
+  format : LookupOutput,
+) -> String {
   let master = match master.value {
     Ok(table) => table
     Err(message) => return lookup_error(message)
@@ -76,36 +117,53 @@ pub fn reconcile_csv_options(
     }
     columns.push(keys)
   }
-  if as_csv {
-    match
-      @core.reconcile_issue_csv(
-        master,
-        columns[0],
-        detail,
-        columns[1],
-        trim_keys~,
-      ) {
-      Ok((csv, clean)) =>
-        return ({ "ok": clean, "complete": true, "csv": csv } : Json).stringify()
-      Err(e) => return lookup_error(e)
-    }
-  }
-  match
-    @core.reconcile_tables(
-      master,
-      columns[0],
-      detail,
-      columns[1],
-      max_examples=limit,
-      trim_keys~,
-    ) {
-    Err(message) => lookup_error(message)
-    Ok(report) =>
-      (
-        {
-          "ok": report.is_clean(),
-          "complete": true,
-          "report": @json.to_json(report),
-        } : Json).stringify()
+  match format {
+    Sarif(master_uri, detail_uri, write_chunk) =>
+      match
+        @core.write_reconcile_issue_sarif(
+          master,
+          columns[0],
+          detail,
+          columns[1],
+          write_chunk,
+          master_uri~,
+          detail_uri~,
+          trim_keys~,
+        ) {
+        Ok(clean) => ({ "ok": clean, "complete": true } : Json).stringify()
+        Err(e) => lookup_error(e)
+      }
+    IssueCsv =>
+      match
+        @core.reconcile_issue_csv(
+          master,
+          columns[0],
+          detail,
+          columns[1],
+          trim_keys~,
+        ) {
+        Ok((csv, clean)) =>
+          ({ "ok": clean, "complete": true, "csv": csv } : Json).stringify()
+        Err(e) => lookup_error(e)
+      }
+    Summary(limit) =>
+      match
+        @core.reconcile_tables(
+          master,
+          columns[0],
+          detail,
+          columns[1],
+          max_examples=limit,
+          trim_keys~,
+        ) {
+        Err(message) => lookup_error(message)
+        Ok(report) =>
+          (
+            {
+              "ok": report.is_clean(),
+              "complete": true,
+              "report": @json.to_json(report),
+            } : Json).stringify()
+      }
   }
 }

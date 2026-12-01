@@ -11,6 +11,7 @@ options(
         "lookup_columns_json",
         "lookup_preview_json",
         "reconcile_csv_options",
+        "write_reconcile_csv_sarif",
         "reconcile_csv_json",
         "open_snapshot_plan",
         "snapshot_plan_info",

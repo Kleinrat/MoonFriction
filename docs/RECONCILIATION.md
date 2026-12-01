@@ -6,7 +6,7 @@
 
 打开网页后点「试用设备借用样例」。四条借用中，编号 001 唯一匹配，002 在台账出现两次，009 查不到，还有一条未填编号。展开 002 的结果可以定位到明细第 3 行、台账第 3–4 行及第 5 行。第一处设备名称包含换行。台账还有一个暂时未借出的编号 003，单独显示，供维护者判断。可换用自己的两张表，选两边对应的列；修正源 CSV 后只需重新选择改过的文件，再点「开始对账」。下载的 JSON 包含键列名、样本编号和行号。处理发生在本机。
 
-[下载四张练习表](https://github.com/Kleinrat/MoonFriction/releases/download/v0.23.1/MoonFriction-0.23.1-equipment-demo.zip)。`master.csv` 和 `loans.csv` 是网页内置的数据。带 `corrected-` 的两份文件演示一种经业务确认后的更正：第二台测量仪改用 004，两条有误的借用记录分别填 004 和 003。换入这两份文件后，4 条明细全部唯一匹配。使用真实数据时需核对借用凭据来决定应填哪个编号。
+[下载四张练习表](https://github.com/Kleinrat/MoonFriction/releases/download/v0.24.0/MoonFriction-0.24.0-equipment-demo.zip)。`master.csv` 和 `loans.csv` 是网页内置的数据。带 `corrected-` 的两份文件演示一种经业务确认后的更正：第二台测量仪改用 004，两条有误的借用记录分别填 004 和 003。换入这两份文件后，4 条明细全部唯一匹配。使用真实数据时需核对借用凭据来决定应填哪个编号。
 
 ## 导入、选列和导出
 
@@ -19,6 +19,8 @@
 ```sh
 node scripts/cli.mjs reconcile master.csv loans.csv --key 设备编号 设备号 --trim-keys --format csv > issues.csv
 ```
+
+要在审阅工具中直接定位源 CSV，可以用 `--format sarif`。含跨行字段的重复登记会同时保留源记录和关联台账记录的起止行。[SARIF 与 MoonFrame 复现示例](RECONCILIATION-EXCHANGE.md)
 
 ## 用公开数据复验
 

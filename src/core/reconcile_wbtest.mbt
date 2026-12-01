@@ -118,3 +118,154 @@ test "whitespace-only Unicode keys count once per row and do not match" {
   assert_eq(r.empty_master.count, 1)
   assert_eq(r.empty_reference.count, 1)
 }
+
+///|
+test "SARIF locates composite-key evidence without exporting identifiers or rows" {
+  let master = LookupTable::from_csv(
+    "master", "id,site,label\r\n\"私有,#\",A,\"private-note\r\ncontinued\"\r\n\" 私有,# \",A,later",
+  ).unwrap()
+  let detail = LookupTable::from_csv(
+    "detail", "zone,ref,note\nA,\"私有,#\",\"notes\ncontinued\"",
+  ).unwrap()
+  let (log, clean) = reconcile_issue_sarif(
+    master,
+    ["id", "site"],
+    detail,
+    ["ref", "zone"],
+    master_uri="data/%23master%20log.csv",
+    detail_uri="data/detail.csv",
+    trim_keys=true,
+  ).unwrap()
+  assert_false(clean)
+  assert_false(log.stringify().contains("私有"))
+  assert_false(log.stringify().contains("private-note"))
+  guard prop(log, "runs") is Array([run]) else {
+    fail("Expected a single SARIF run")
+  }
+  guard prop(run, "results") is Array([duplicate, ambiguous]) else {
+    fail("Expected both findings")
+  }
+  assert_eq(
+    prop(duplicate, "ruleId"),
+    Json::string("reconcile.duplicate_master"),
+  )
+  assert_eq(
+    prop(ambiguous, "ruleId"),
+    Json::string("reconcile.ambiguous_reference"),
+  )
+  guard prop(ambiguous, "locations") is Array([primary]) &&
+    prop(ambiguous, "relatedLocations") is Array([first, second]) else {
+    fail("Missing source evidence")
+  }
+  let master_location : Json = {
+    "uri": "data/%23master%20log.csv",
+    "uriBaseId": "%SRCROOT%",
+  }
+  assert_eq(
+    prop(first, "physicalLocation"),
+    (
+      {
+        "artifactLocation": master_location,
+        "region": { "startLine": 2, "endLine": 3 },
+      } : Json),
+  )
+  assert_eq(
+    prop(second, "physicalLocation"),
+    (
+      {
+        "artifactLocation": master_location,
+        "region": { "startLine": 4, "endLine": 4 },
+      } : Json),
+  )
+  assert_eq(
+    prop(primary, "physicalLocation"),
+    (
+      {
+        "artifactLocation": {
+          "uri": "data/detail.csv",
+          "uriBaseId": "%SRCROOT%",
+        },
+        "region": { "startLine": 2, "endLine": 3 },
+      } : Json),
+  )
+}
+
+///|
+test "clean reconciliation exports an empty SARIF results array and checks artifact URIs" {
+  let table = LookupTable::from_csv("ledger", "key\r\n001\r\n002").unwrap()
+  let (log, clean) = reconcile_issue_sarif(
+    table,
+    ["key"],
+    table,
+    ["key"],
+    master_uri="file:///master.csv",
+    detail_uri="file:///detail.csv",
+  ).unwrap()
+  assert_true(clean)
+  guard prop(log, "runs") is Array([run]) else {
+    fail("Expected a single SARIF run")
+  }
+  assert_eq(prop(run, "results"), Json::array([]))
+  assert_eq(prop(run, "originalUriBaseIds"), Json::null())
+  for
+    invalid in [
+      "", "/path.csv", "//host/path.csv", "raw space.csv", "bad%2.csv", "bad#fragment",
+    ] {
+    assert_true(
+      reconcile_issue_sarif(
+        table,
+        ["key"],
+        table,
+        ["key"],
+        master_uri=invalid,
+        detail_uri="ok.csv",
+      )
+      is Err(_),
+    )
+  }
+}
+
+///|
+test "streamed SARIF matches the in-memory log and invalid keys emit no partial document" {
+  let master = LookupTable::from_csv("master", "id\nA\nA\nB").unwrap()
+  let detail = LookupTable::from_csv("detail", "ref\nA\nB\nC").unwrap()
+  for
+    (left, right, right_key) in [
+      (master, detail, "ref"),
+      (detail, detail, "ref"),
+    ] {
+    let left_key = if left.columns() == ["id"] { "id" } else { "ref" }
+    let (expected, verdict) = reconcile_issue_sarif(
+      left,
+      [left_key],
+      right,
+      [right_key],
+      master_uri="data/master.csv",
+      detail_uri="data/detail.csv",
+    ).unwrap()
+    let chunks = []
+    let actual = write_reconcile_issue_sarif(
+      left,
+      [left_key],
+      right,
+      [right_key],
+      chunk => chunks.push(chunk),
+      master_uri="data/master.csv",
+      detail_uri="data/detail.csv",
+    ).unwrap()
+    assert_eq(actual, verdict)
+    assert_eq(@json.parse(chunks.join("")), expected)
+  }
+  let chunks = []
+  let failed = write_reconcile_issue_sarif(
+    master,
+    ["id"],
+    detail,
+    ["unknown"],
+    chunk => chunks.push(chunk),
+    master_uri="master.csv",
+    detail_uri="detail.csv",
+  )
+  assert_true(failed is Err(_))
+  assert_true(chunks.is_empty())
+}

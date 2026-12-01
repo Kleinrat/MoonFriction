@@ -72,6 +72,8 @@ pub fn validate_mixed_json(String, String) -> String
 
 pub fn validate_profiled_tables_json(String, String, String, String) -> String
 
+pub fn write_reconcile_csv_sarif(LookupCsv, LookupCsv, String, String, Bool, String, String, (String) -> Unit) -> String
+
 // Errors
 
 // Types and methods

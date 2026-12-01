@@ -198,27 +198,16 @@ fn check_row_rules(
       (_, None) => false
     }
     if !passes {
+      let actual_left = logical_cell_json(left).stringify()
+      let actual_right = logical_cell_json(right).stringify()
       errors.push(
         issue(
           "row-rule",
           resource,
           row,
           rule.left,
-          "Expected " +
-          rule.left +
-          " " +
-          rule.op.symbol() +
-          " " +
-          rule.right +
-          " (" +
-          rule.left +
-          "=" +
-          logical_cell_json(left).stringify() +
-          ", " +
-          rule.right +
-          "=" +
-          logical_cell_json(right).stringify() +
-          ")",
+          "Expected \{rule.left} \{rule.op.symbol()} \{rule.right} " +
+          "(\{rule.left}=\{actual_left}, \{rule.right}=\{actual_right})",
         ),
       )
     }

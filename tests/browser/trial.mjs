@@ -144,13 +144,15 @@ try {
       await upload(side, csv);
       await page.locator('#'+side+'-name').getByText(side+'.csv',{exact:false}).waitFor();
     };
-    await prepared('detail','借用编号,设备号\nL1,001 \nL2,002');
+    await prepared('detail','借用编号,设备号\nL1,001  \nL2,002');
     await prepared('master','设备编号,名称\n001,投影仪\n002,相机');
     assert.equal(await page.locator('#detail-key').inputValue(),'设备号');
-    assert.match(await page.locator('#detail-preview').innerText(), /"001 "/);
+    assert.match(await page.locator('#detail-preview').innerText(), /"001  "/);
     assert.ok(!(await page.locator('#lookup-trim').isChecked()));
     await btn('开始对账').click();
     assert.match(await page.locator('#lookup-totals').innerText(), /1 条明细唯一匹配/);
+    await page.getByText('明细找不到编号（1）',{exact:true}).click();
+    assert.match(await page.locator('#lookup-findings details[open] li').first().innerText(), /"001  "/);
     await page.getByLabel('忽略编号首尾空白').check();
     assert.ok(await page.locator('#lookup-result').isHidden());
     await btn('开始对账').click();

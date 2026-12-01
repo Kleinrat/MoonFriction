@@ -4,7 +4,7 @@ import {readFile,stat,writeFile,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import {infer_json} from '../_build/js/release/build/src/api/api.js';
 
-const decode = bytes => new TextDecoder('utf-8', {fatal: true}).decode(bytes);
+const decode = bytes => new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(bytes);
 const usage = '用法：node scripts/infer.mjs 数据.csv [--out datapackage.json] [--name 包名] [--resource 资源名] [--sample 100]\n' +
   '只读取 CSV；--out 目标已存在时拒绝覆盖，不修改原 CSV。';
 

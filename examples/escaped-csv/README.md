@@ -11,3 +11,5 @@ python3 scripts/test_csv_escape.py
 ```
 
 第一条校验应报告三条有效记录。Python 对照脚本还会读取这份 CSV 的各字段，与清单校验和不同字节分块大小的流式校验交叉核对。
+
+要把同一份数据交给仅支持普通 CSV 的工具，从源码运行 `python3 examples/escaped-csv/readback.py`。随 Windows 便携包解压使用时，可直接使用根目录 README 中的 PowerShell 转换命令。[读回与公开数据复验](../../docs/CSV-NORMALIZE.md)

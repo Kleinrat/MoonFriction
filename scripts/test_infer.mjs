@@ -57,6 +57,21 @@ try {
   assert.deepEqual(emptyFields.map(f => f.type), ['string', 'string']);
   assert.equal(run(['scripts/cli.mjs', 'validate', emptyDescriptor]).status, 0);
 
+  // The first U+FEFF is the file signature. The second belongs to the key.
+  const signedKey = '\uFEFFid';
+  const signedTable = path.join(temp, 'signed-master.csv');
+  const signedDetail = path.join(temp, 'signed-detail.csv');
+  await writeFile(signedTable, '\uFEFF' + signedKey + ',id\nA,one\nB,two\n');
+  await writeFile(signedDetail, '\uFEFF' + signedKey + ',id\nB,unknown\n');
+  const signedDraft = path.join(temp, 'signed-draft.json');
+  const inferred = run(['scripts/infer.mjs', signedTable, '--out', signedDraft]);
+  assert.equal(inferred.status, 0, inferred.stderr);
+  const signedFields = JSON.parse(await readFile(signedDraft, 'utf8')).resources[0].schema.fields;
+  assert.deepEqual(signedFields.map(f => f.name), [signedKey, 'id']);
+  const keyed = run(['scripts/cli.mjs', 'reconcile', signedTable, signedDetail, '--key', signedKey, signedKey]);
+  assert.equal(keyed.status, 0, keyed.stdout + keyed.stderr);
+  assert.equal(JSON.parse(keyed.stdout).report.matched, 1);
+
   // Sampling limit is reported rather than silently pretending to inspect all rows.
   const sampledDir = path.join(temp, 'sampled');
   await mkdir(sampledDir);

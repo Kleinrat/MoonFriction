@@ -89,6 +89,23 @@ try {
     await btn('比较新旧规则').click();
     assert.equal(await page.locator('#newbad').textContent(),'0');
     await page.getByText(/这条规则改动没有改变任何记录的通过状态/).waitFor();
+    const signedKey = '\uFEFFid';
+    await load('signed-rules.csv', Buffer.from('\uFEFF' + signedKey + ',id\nA,one\nA,two\n'));
+    await page.getByText('signed-rules.csv', {exact:true}).waitFor();
+    const fieldPicker = page.getByLabel('字段', {exact:true});
+    assert.deepEqual(await fieldPicker.locator('option').evaluateAll(opts => opts.map(o => o.value)),
+      [signedKey, 'id']);
+    await fieldPicker.selectOption({value:signedKey});
+    await page.getByLabel('新规则', {exact:true}).selectOption('unique');
+    await btn('比较新旧规则').click();
+    assert.equal(await page.locator('#newbad').textContent(), '1');
+    const signedSchema = JSON.parse(await download('下载当前目标规则'));
+    assert.equal(signedSchema.fields[0].name, signedKey);
+    assert.equal(signedSchema.fields[0].constraints.unique, true);
+    await fieldPicker.selectOption({value:'id'});
+    await page.getByLabel('新规则', {exact:true}).selectOption('unique');
+    await btn('比较新旧规则').click();
+    assert.equal(await page.locator('#newbad').textContent(), '0');
     await load('bad.csv',Buffer.from([0xff,0xfe,0xff]));
     await page.getByRole('status').filter({hasText:'UTF-8'}).waitFor();
     assert.ok(await page.locator('#result').isHidden());
@@ -109,6 +126,16 @@ try {
     const upload = (side, csv, name = side+'.csv') => page.locator('#'+side+'-file').setInputFiles({
       name, mimeType:'text/csv', buffer:Buffer.from(csv)
     });
+    await upload('master', '\uFEFF' + signedKey + ',id\nA,one\nB,two\n', 'signed-master.csv');
+    await page.getByText(/台账 · signed-master.csv/).waitFor();
+    await upload('detail', '\uFEFF' + signedKey + ',id\nB,unknown\n', 'signed-detail.csv');
+    await page.getByText(/明细 · signed-detail.csv/).waitFor();
+    await page.getByLabel('台账编号列').selectOption({value:signedKey});
+    await page.getByLabel('明细编号列').selectOption({value:signedKey});
+    await btn('开始对账').click();
+    const signedAudit = JSON.parse(await download('下载 JSON 摘要'));
+    assert.equal(signedAudit.report.matched, 1);
+    assert.deepEqual(signedAudit.report.unused_master_keys.examples[0].key, ['A']);
     await upload('master','site,id\r\nA,01\r\nB,01');
     await page.getByText(/台账 · master.csv/).waitFor();
     assert.ok(await page.locator('#lookup-result').isHidden());

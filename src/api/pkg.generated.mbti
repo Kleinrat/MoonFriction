@@ -32,6 +32,8 @@ pub fn new_disk_cursor() -> @core.ExternalKeyCursor
 
 pub fn new_disk_run() -> @core.ExternalRun
 
+pub fn open_csv_normalizer(String, String, (String) -> Unit) -> CsvSession
+
 pub fn open_csv_stream(String, String, String, String, Int32) -> CsvSession
 
 pub fn open_csv_stream_dialect(String, String, String, Int32) -> CsvSession

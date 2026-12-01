@@ -33,6 +33,16 @@ try {
     try {
         $escaped = Run-Cli 0 @('validate', (Join-Path $app 'examples\escaped-csv\datapackage.json'))
         Require ($escaped.ok -and $escaped.resources[0].rows -eq 3) 'Escaped dialect failed in the offline package'
+        $example = Join-Path $app 'examples\escaped-csv'
+        $normalized = Join-Path $work '规范 输出.csv'
+        $arguments = @('csv', 'normalize', (Join-Path $example 'readings.csv'), $normalized, '--dialect', (Join-Path $example 'dialect.json'))
+        $written = Run-Cli 0 $arguments
+        Require ($written.ok -and $written.records -eq 4 -and $written.rows -eq 3 -and $written.columns -eq 3) 'CSV normalization counts changed'
+        $contents = [IO.File]::ReadAllText($normalized)
+        Require ($contents.StartsWith("id,station,note`r`nS01,东站,") -and $contents.Contains('""A""')) 'CSV normalization changed text or record separators'
+        $digest = (Get-FileHash -LiteralPath $normalized).Hash
+        $null = Run-Cli 2 $arguments
+        Require ((Get-FileHash -LiteralPath $normalized).Hash -eq $digest) 'CSV normalization replaced an existing file'
         $sarif = Run-Cli 0 @('reconcile', (Join-Path $app 'examples\iana-tzdb\countries.csv'), (Join-Path $app 'examples\iana-tzdb\memberships.csv'), '--key', 'country', 'country', '--format', 'sarif')
         Require ($sarif.version -eq '2.1.0' -and $sarif.runs[0].results.Count -eq 2) 'SARIF readback failed'
         $region = $sarif.runs[0].results[0].locations[0].physicalLocation.region

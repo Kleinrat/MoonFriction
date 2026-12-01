@@ -34,6 +34,8 @@ jobs:
           node scripts/test_csv_framing.mjs --full
           node scripts/test_csv_parity.mjs
           python scripts/test_csv_escape.py
+          node scripts/test_normalize_csv.mjs
+          python scripts/test_normalize_oracle.py --full
           python scripts/test_relationship_plan.py > relationship-plan.json
           python scripts/test_index_rounds.py
           python scripts/test_index_recovery.py
@@ -63,7 +65,7 @@ jobs:
       - name: Reference interoperability
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxml2-utils
+          sudo apt-get install -y libxml2-utils sqlite3
           python -m pip install -r scripts/requirements-reference.txt
           python scripts/conformance.py --check
           python scripts/test_asset_consumer.py --reference
@@ -81,11 +83,25 @@ jobs:
           name: iana-interoperability
           path: work/interop/
           if-no-files-found: error
+      - name: Check out the published ten-byte regression baseline
+        uses: actions/checkout@v4
+        with:
+          repository: Kleinrat/MoonFriction
+          ref: c2f640916f31ca87d3c07f0f266eaea86bbab12e
+          path: work/baseline-025
+          persist-credentials: false
+      - name: Compare current behavior with the v0.25.0 binary
+        run: |
+          (cd work/baseline-025 && moon update && sh scripts/build.sh)
+          python scripts/test_csv_signature.py --baseline-cli work/baseline-025/scripts/cli.mjs > csv-signature.json
+          python examples/escaped-csv/readback.py
+          cat csv-signature.json
       - name: Verify the Chinook SQLite catalog across CSV encodings
         run: |
           curl -fsSL --retry 3 https://raw.githubusercontent.com/lerocha/chinook-database/4a944a942426e1f3263fe539155fb7ef92b04b4a/ChinookDatabase/DataSources/Chinook_Sqlite.sqlite -o "$RUNNER_TEMP/Chinook.sqlite"
           python scripts/test_chinook_exchange.py "$RUNNER_TEMP/Chinook.sqlite" > chinook-exchange.json
-          cat chinook-exchange.json
+          python scripts/test_chinook_normalize.py "$RUNNER_TEMP/Chinook.sqlite" > chinook-normalize.json
+          cat chinook-exchange.json chinook-normalize.json
       - name: Full external validation and pinned MBTA data
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -98,6 +114,8 @@ jobs:
           path: |
             docs/CONFORMANCE.md
             chinook-exchange.json
+            chinook-normalize.json
+            csv-signature.json
             foreign-key-benchmark.json
             relationship-plan.json
             external-*.json
@@ -141,6 +159,7 @@ jobs:
           python scripts/test_reconcile.py
           python scripts/test_reconcile_sarif.py
           python scripts/test_csv_escape.py
+          node scripts/test_normalize_csv.mjs
           python scripts/test_relationship_plan.py
           python scripts/test_index_rounds.py
           python scripts/test_index_recovery.py

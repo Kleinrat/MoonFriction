@@ -15,6 +15,7 @@ pub struct CsvSession {
   priv visit : ((Array[String], Int32, Int32, Int32) -> Unit)?
   priv impact : @core.SchemaImpact?
   priv validator : @core.RowValidator?
+  priv normalizer : CsvNormalizer?
   priv header : Array[String]
   priv name : String
   priv settings : @core.TabularCsvSettings
@@ -100,6 +101,7 @@ fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
     record_limit: 0,
     record_size: 0,
     validator: None,
+    normalizer: None,
     impact: None,
     header: [],
     name,
@@ -131,9 +133,13 @@ fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
 }
 
 ///|
-fn CsvSession::error(self : CsvSession, message : String) -> Unit {
+fn CsvSession::error(
+  self : CsvSession,
+  message : String,
+  code~ : String = "csv",
+) -> Unit {
   self.fatal.push({
-    code: "csv",
+    code,
     resource: self.name,
     row: if self.saw_header {
       self.rows + 1
@@ -155,7 +161,28 @@ fn CsvSession::end_field(self : CsvSession) -> Unit {
 ///|
 fn CsvSession::end_record(self : CsvSession) -> Unit {
   self.end_field()
-  if !self.saw_header {
+  if self.normalizer is Some(writer) {
+    let width = self.record.length()
+    if writer.records == 0 {
+      writer.columns = width
+    } else if width != writer.columns {
+      self.error(
+        "Expected " +
+        writer.columns.to_string() +
+        " fields, found " +
+        width.to_string(),
+        code="row-width",
+      )
+      return
+    }
+    (writer.emit)(@core.encode_csv_record(self.record))
+    writer.records += 1
+    if self.saw_header {
+      self.rows += 1
+    } else {
+      self.saw_header = true
+    }
+  } else if !self.saw_header {
     if !self.settings.matches_header(self.record, self.header) {
       self.fatal.push({
         code: "header",
@@ -299,7 +326,7 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
       session.error("Dangling CSV escape character")
     } else if session.position == Quoted {
       session.error("Unterminated quoted field")
-    } else if !session.saw_header ||
+    } else if (!session.saw_header && session.normalizer is None) ||
       session.position != Start ||
       !session.record.is_empty() {
       session.end_record()
@@ -326,7 +353,7 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
           session.fatal.map(e => {
             located(
               e,
-              if e.code == "csv" || e.code == "header" {
+              if e.code == "csv" || e.code == "header" || e.code == "row-width" {
                 Some((session.first_line, session.line))
               } else {
                 None
@@ -334,6 +361,16 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
             )
           }),
         ),
+      } : Json).stringify()
+  }
+  if session.normalizer is Some(writer) {
+    return (
+      {
+        "ok": true,
+        "complete": true,
+        "records": writer.records,
+        "rows": session.rows,
+        "columns": writer.columns,
       } : Json).stringify()
   }
   if session.impact is Some(impact) {

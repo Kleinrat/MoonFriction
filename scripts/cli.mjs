@@ -1,14 +1,17 @@
 #!/usr/bin/env node
-import {readFile,realpath,stat,mkdtemp,mkdir,open,writeFile,rename,rm} from 'node:fs/promises';
+import {readFile,realpath,stat,lstat,link,mkdtemp,mkdir,open,writeFile,rename,rm} from 'node:fs/promises';
 import {createReadStream,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {pipeline} from 'node:stream/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {open_lookup_csv,reconcile_csv_options,write_reconcile_csv_sarif,relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
+import {open_lookup_csv,reconcile_csv_options,write_reconcile_csv_sarif,relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,open_csv_normalizer,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
 const packageFileLimit = 16 * 1024 * 1024;
 const decode = (bytes, encoding = 'utf-8') => new TextDecoder(encoding, {fatal: true}).decode(bytes);
+// Batch table parsers consume one leading signature themselves.
+const decodeTable = (bytes, encoding = 'utf-8') =>
+  new TextDecoder(encoding, {fatal: true, ignoreBOM: true}).decode(bytes);
 const isRemote = value => /^https?:\/\//i.test(value);
 const safeRelative = value => !/[\\:\x00]/.test(value) &&
   value.split('/').every(part => part && part !== '.' && part !== '..');
@@ -193,7 +196,7 @@ export async function loadBundle(descriptorPath, {allowRemote = false, profileSc
       parts.push(bytes);
     }
     if (resource.location !== 'inline') verifyResource(resource, parts);
-    inputs.push({name: resource.name, parts: parts.map(bytes => decode(bytes, resource.encoding))});
+    inputs.push({name: resource.name, parts: parts.map(bytes => decodeTable(bytes, resource.encoding))});
   }
   const data = JSON.stringify(inputs);
   const check = analyze ? relationships : profiled;
@@ -327,6 +330,46 @@ export async function validateStream(schemaPath, csvPath, args = [], highWaterMa
   return readCsvSession(session, csvPath, highWaterMark);
 }
 
+async function normalizeCsv(input, output, options) {
+  if (!input || !output || input.startsWith('--') || output.startsWith('--') ||
+      (options.length && (options.length !== 2 || options[0] !== '--dialect' ||
+        !options[1] || options[1].startsWith('--')))) {
+    throw Error('Usage: csv normalize INPUT.csv OUTPUT.csv [--dialect FILE]');
+  }
+  const dialect = options.length ? decode(await readFile(options[1])) : '{}';
+  const existing = await lstat(output).catch(error => {
+    if (error.code !== 'ENOENT') throw error;
+    return null;
+  });
+  if (existing) throw Error('Output already exists: ' + output);
+  const stage = await mkdtemp(path.join(path.dirname(output), '.moonfriction-normalize-'));
+  const staged = path.join(stage, 'output.csv');
+  try {
+    const handle = await open(staged, 'wx');
+    let report;
+    try {
+      let buffer = '';
+      const session = open_csv_normalizer(path.basename(input), dialect, record => {
+        buffer += record;
+        if (buffer.length >= 65536) {
+          writeFileSync(handle.fd, buffer);
+          buffer = '';
+        }
+      });
+      report = await readCsvSession(session, input, 65536);
+      if (!report.ok) return report;
+      if (buffer) writeFileSync(handle.fd, buffer);
+    } finally {
+      await handle.close();
+    }
+    // link creates the new name atomically and fails if another writer won the race.
+    await link(staged, output);
+    return report;
+  } finally {
+    await rm(stage, {recursive: true, force: true});
+  }
+}
+
 async function streamOptions(args, limitFlag) {
   const options = new Map();
   for (let i = 0; i < args.length; i += 2) {
@@ -410,7 +453,7 @@ async function reconcileFiles(master, detail, options) {
   const handles = await Promise.all([master, detail].map(async file => {
     const full = await realpath(file);
     const bytes = await readPackageFile(path.dirname(full), path.basename(full));
-    return open_lookup_csv(path.basename(file), decode(bytes));
+    return open_lookup_csv(path.basename(file), decodeTable(bytes));
   }));
   const keys = [JSON.stringify(masterKeys), JSON.stringify(detailKeys)];
   if (format === 'sarif') {
@@ -469,7 +512,17 @@ function packageOptions(options, planning = false) {
 if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLToPath(import.meta.url)){
   const [command,file,...args]=process.argv.slice(2);
   const [destination] = args;
-  if (command === 'schema' && file === 'diff' && args.length === 2) {
+  if (command === 'csv' && file === 'normalize') {
+    try {
+      const [input, output, ...options] = args;
+      const report = await normalizeCsv(input, output, options);
+      console.log(JSON.stringify(report));
+      process.exitCode = report.ok ? 0 : 1;
+    } catch (error) {
+      console.error(JSON.stringify({ok:false,complete:false,error:error.message}));
+      process.exitCode = 2;
+    }
+  } else if (command === 'schema' && file === 'diff' && args.length === 2) {
     try {
       const [oldText, newText] = await Promise.all(args.map(async f => decode(await readFile(f))));
       const result = schema_diff_json(oldText, newText);
@@ -557,7 +610,7 @@ if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLT
       process.exitCode = 2;
     }
   } else if(!['inspect','validate','export','validate-json','validate-stream'].includes(command)||!file||((command==='export'||command==='validate-json'||command==='validate-stream')&&!destination)){
-    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs reconcile MASTER.csv DETAIL.csv --key MASTER_COLUMN DETAIL_COLUMN [--max-examples N] [--trim-keys] [--format json|csv|sarif]\n       node scripts/cli.mjs schema impact OLD.json NEW.json DATA.csv [--max-examples N] [--dialect FILE]\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
+    console.error('Usage: node scripts/cli.mjs csv normalize INPUT.csv OUTPUT.csv [--dialect FILE]\n       node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs reconcile MASTER.csv DETAIL.csv --key MASTER_COLUMN DETAIL_COLUMN [--max-examples N] [--trim-keys] [--format json|csv|sarif]\n       node scripts/cli.mjs schema impact OLD.json NEW.json DATA.csv [--max-examples N] [--dialect FILE]\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
   }else{
     try{
       let bundle;

@@ -28,6 +28,7 @@ options(
         "open_schema_impact_csv",
         "open_csv_stream",
         "open_csv_stream_dialect",
+        "open_csv_normalizer",
         "push_csv_chunk",
         "finish_csv_stream",
         "relationship_plan_json",

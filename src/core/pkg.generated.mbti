@@ -19,6 +19,8 @@ pub fn compile_field_pattern(String) -> Result[FieldPattern, String]
 
 pub fn diff_table_schemas(TableSchema, TableSchema) -> Array[SchemaChange]
 
+pub fn encode_csv_record(Array[String]) -> String
+
 pub fn field(String, FieldType) -> Field
 
 pub fn infer_table_schema(Array[String], Array[Array[String]], sample_limit? : Int32, missing_values? : Array[String]) -> SchemaInference

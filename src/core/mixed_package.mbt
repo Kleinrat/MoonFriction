@@ -235,7 +235,12 @@ fn json_table_from_parts(
 ) -> Result[JsonInputTable, String] {
   let rows = []
   for index, text in parts {
-    let value = @json.parse(text, preserve_number_repr=true) catch {
+    let content = if text.has_prefix("\uFEFF") {
+      text[1:].to_owned()
+    } else {
+      text
+    }
+    let value = @json.parse(content, preserve_number_repr=true) catch {
       _ =>
         return Err(
           "JSON part " + (index + 1).to_string() + ": Invalid JSON row data",

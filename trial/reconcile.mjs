@@ -129,7 +129,7 @@ for (const side of sides) {
       const bytes = await file.arrayBuffer();
       if (revision !== revisions[side]) return;
       let csv;
-      try { csv = new TextDecoder('utf-8', {fatal:true}).decode(bytes); }
+      try { csv = new TextDecoder('utf-8', {fatal:true,ignoreBOM:true}).decode(bytes); }
       catch { throw Error('请另存为 UTF-8 CSV。'); }
       if (!csv.trim()) throw Error('CSV 是空的，请保留表头后重试。');
       setLookupFile(side, file.name, csv);

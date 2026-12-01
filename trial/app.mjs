@@ -175,14 +175,15 @@ get('file').onchange = async () => {
     let csv;
     const bytes = await file.arrayBuffer();
     if (ticket !== generation) return;
-    try { csv = new TextDecoder('utf-8',{fatal:true}).decode(bytes); }
+    try { csv = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes); }
     catch { throw Error('文件编码不符合 UTF-8。请另存为 CSV UTF-8 后重新选择。'); }
     if (!csv.trim()) throw Error('CSV 是空的。请保留字段名表头后重试。');
     const inferred = JSON.parse(infer_json(JSON.stringify({
       package_name:'trial',resource_name:'table',path:'table.csv',csv,sample_limit:100
     })));
     if (!inferred.ok) throw Error('无法读取 CSV。请检查空白或重复的表头、逗号和引号。' + (inferred.errors?.[0]?.message ?? ''));
-    showEditor({name:file.name, csv, schema:inferred.descriptor.resources[0].schema, sample:false,
+    // Inference consumes a file signature. The streaming comparison expects decoded content.
+    showEditor({name:file.name, csv:csv.replace(/^\uFEFF/, ''), schema:inferred.descriptor.resources[0].schema, sample:false,
       note:'旧规则按前 ' + inferred.sampled_rows + ' 条记录推断字段类型。选一条新规则后，将比较全部 ' + inferred.total_rows + ' 条记录。'});
     get('rules-title').focus();
   } catch (error) { if (ticket === generation) showProblem(error); }

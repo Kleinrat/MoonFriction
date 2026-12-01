@@ -59,6 +59,7 @@ CSV 诊断的 `row` 是逻辑数据记录号。CLI 附加的 `source` 指出 CSV
 | Table Schema v1 地理字段 | 对照 Fiji 跨日期变更线的 GeoJSON 样例，核对边界外坐标的诊断。MoonBit 测试验证 TopoJSON 解码、弧段引用和边界框。 |
 | CSV Dialect 和元数据邮箱 | [测站样例](../examples/annotated-csv/datapackage.json)导出后用 Frictionless 读回字段值和带注释符的多行备注，重复 ID 报逻辑记录号 3。Frictionless Framework 5.21.0 的完整校验器会把此例的大写表头报为 `incorrect-label`，此处只对照读回的值。邮箱正反例用 Python jsonschema 的 Draft 4 格式检查器对照。 |
 | CSV Dialect 1.2 转义 | Python 写出的记录用普通包和分块入口逐字段核对。Chinook 曲名与专辑外键分别对照 SQLite，包含跨物理行诊断。[支持范围与复验](CSV-EXCHANGE.md) |
+| CSV 单表导出与 RFC 4180 §2 引用、记录分隔 | 输入按支持的 CSV Dialect 解析，输出使用 UTF-8、逗号、成对双引号和 CRLF。Chinook 的 10,509 个文本字段由 sqlite3 导入后逐一核对。[范围、命令与旧版回归](CSV-NORMALIZE.md) |
 | Data Package v1 描述符和 `created` | 以 RFC 3339 §5.8 的两个等价闰秒为正例，配对错误日期和错误偏移。数据包检查出口断言 `created` 错误字段。 |
 | Data Resource v1 路径与内嵌数据 | 交叉验证分片、本地文件、内嵌数据、远程引用的原样读回。宿主测试检查字节数、摘要和包目录边界。 |
 | Data Package v1 profiles | 用 Frictionless 验证内置表格 profile 的合法数据、缺失资源 profile、缺失 schema 和非法行。自定义 profile 对照 Python jsonschema，覆盖包级和资源级约束及导出。 |

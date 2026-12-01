@@ -96,9 +96,53 @@ try {
     await page.getByRole('status').filter({hasText:'超过 1 MiB'}).waitFor();
     await btn('运行时区样例').click();
     assert.equal(await page.locator('#newbad').textContent(),'34');
+    await page.getByRole('link',{name:'两表对账', exact:true}).click();
+    await btn('试用设备借用样例').click();
+    assert.match(await page.locator('#lookup-totals').innerText(), /1 条明细唯一匹配，3 条明细需要处理/);
+    await page.getByText('明细对应多条台账记录（1）',{exact:true}).click();
+    await page.getByText('明细第 3 行 · "002" → 台账第 3–4、5 行',{exact:true}).waitFor();
+    assert.ok(await fits());
+    const audit = JSON.parse(await download('下载对账报告（含编号和行号）'));
+    assert.equal(audit.report.unused_master_keys.examples[0].key[0],'003');
+    assert.deepEqual(audit.report.ambiguous_reference.examples[0].master_lines,[[3,4],[5,5]]);
+    assert.doesNotMatch(JSON.stringify(audit),/投影仪|设备台账（合成样例）/);
+    const upload = (side, csv) => page.locator('#'+side+'-file').setInputFiles({
+      name:side+'.csv', mimeType:'text/csv', buffer:Buffer.from(csv)
+    });
+    await upload('master','site,id\r\nA,01\r\nB,01');
+    await page.getByText(/台账 · master.csv/).waitFor();
+    assert.ok(await page.locator('#lookup-result').isHidden());
+    await upload('detail','branch,ref\nA,01\nB,1');
+    await page.getByText(/明细 · detail.csv/).waitFor();
+    await page.getByLabel('按两列组合匹配').check();
+    await page.getByLabel('台账编号列').selectOption('site');
+    await page.getByLabel('台账第二列').selectOption('id');
+    await page.getByLabel('明细编号列').selectOption('branch');
+    await page.getByLabel('明细第二列').selectOption('ref');
+    await btn('开始对账').click();
+    assert.match(await page.locator('#lookup-totals').innerText(), /1 条明细唯一匹配，1 条明细需要处理/);
+    await upload('detail','branch,ref\nA,01\nB,01');
+    await page.locator('#lookup-form').waitFor({state:'visible'});
+    await btn('开始对账').click();
+    assert.match(await page.locator('#lookup-totals').innerText(), /2 条明细唯一匹配，0 条明细需要处理/);
+    await page.getByLabel('台账第二列').selectOption('site');
+    await btn('开始对账').click();
+    await page.locator('#lookup-status').getByText('组合编号需要选择两个不同的列。').waitFor();
+    assert.ok(await page.locator('#lookup-result').isHidden());
+    await upload('detail','branch,ref\n"unclosed');
+    await page.locator('#lookup-status').getByText(/明细读取失败/).waitFor();
+    assert.ok(await page.locator('#lookup-form').isHidden());
+    await upload('detail','branch,ref\nA,01\nB,01');
+    await page.getByText(/明细 · detail.csv/).waitFor();
+    await page.getByLabel('按两列组合匹配').check();
+    await page.getByLabel('台账第二列').selectOption('id');
+    await btn('开始对账').click();
+    assert.match(await page.locator('#lookup-totals').innerText(), /2 条明细唯一匹配，0 条明细需要处理/);
+    await page.getByRole('link',{name:'单表规则',exact:true}).click();
+    await page.locator('#single-pane').waitFor({state:'visible'});
     assert.deepEqual(unexpected,[]);
     await context.close();
-    console.log((offline ? 'Offline HTML' : 'HTTP site') + ': demo, reverse, custom CSV, line 5, private downloads and error recovery passed');
+    console.log((offline ? 'Offline HTML' : 'HTTP site') + ': demo, reverse, custom CSV, duplicate evidence, two-table fixtures, composite-key correction, downloads and error recovery passed');
   }
   assert.deepEqual(errors, []);
 } finally {

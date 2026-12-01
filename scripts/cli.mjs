@@ -4,7 +4,7 @@ import {createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
+import {open_lookup_csv,reconcile_csv_json,relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
 const packageFileLimit = 16 * 1024 * 1024;
 const decode = (bytes, encoding = 'utf-8') => new TextDecoder(encoding, {fatal: true}).decode(bytes);
 const isRemote = value => /^https?:\/\//i.test(value);
@@ -345,6 +345,30 @@ async function streamOptions(args, limitFlag) {
   return {dialect, limit: Number(max)};
 }
 
+async function reconcileFiles(master, detail, options) {
+  const masterKeys = [], detailKeys = [];
+  let limit;
+  for (let i = 0; i < options.length;) {
+    const flag = options[i++];
+    if (flag === '--key' && i + 1 < options.length) {
+      masterKeys.push(options[i++]);
+      detailKeys.push(options[i++]);
+    } else if (flag === '--max-examples' && limit === undefined && /^\d+$/.test(options[i] ?? '')) {
+      limit = Number(options[i++]);
+      if (limit > 2147483647) throw Error('Sample limit is too large');
+    } else {
+      throw Error('Expected --key MASTER_COLUMN DETAIL_COLUMN or --max-examples N');
+    }
+  }
+  if (!masterKeys.length) throw Error('Select at least one pair with --key MASTER_COLUMN DETAIL_COLUMN');
+  const handles = await Promise.all([master, detail].map(async file => {
+    const full = await realpath(file);
+    const bytes = await readPackageFile(path.dirname(full), path.basename(full));
+    return open_lookup_csv(path.basename(file), decode(bytes));
+  }));
+  return JSON.parse(reconcile_csv_json(...handles, JSON.stringify(masterKeys), JSON.stringify(detailKeys), limit ?? 5));
+}
+
 export async function schemaImpact(oldPath, newPath, csvPath, args = [], highWaterMark = 65536) {
   const {dialect, limit} = await streamOptions(args, '--max-examples');
   const [before, after] = await Promise.all([oldPath, newPath].map(async file => decode(await readFile(file))));
@@ -412,6 +436,15 @@ if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLT
       console.error(JSON.stringify({ok: false, complete: false, error: error.message}));
       process.exitCode = 2;
     }
+  } else if (command === 'reconcile' && file && destination) {
+    try {
+      const result = await reconcileFiles(file, destination, args.slice(1));
+      console.log(JSON.stringify(result, null, 2));
+      process.exitCode = result.complete ? (result.ok ? 0 : 1) : 2;
+    } catch (error) {
+      console.error(JSON.stringify({ok:false, complete:false, message:error.message}));
+      process.exitCode = 2;
+    }
   } else if (command === 'plan' && file) {
     try {
       const options = packageOptions(args,true);
@@ -472,7 +505,7 @@ if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLT
       process.exitCode = 2;
     }
   } else if(!['inspect','validate','export','validate-json','validate-stream'].includes(command)||!file||((command==='export'||command==='validate-json'||command==='validate-stream')&&!destination)){
-    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs schema impact OLD.json NEW.json DATA.csv [--max-examples N] [--dialect FILE]\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
+    console.error('Usage: node scripts/cli.mjs reconcile MASTER.csv DETAIL.csv --key MASTER_COLUMN DETAIL_COLUMN [--max-examples N]\n       node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs schema impact OLD.json NEW.json DATA.csv [--max-examples N] [--dialect FILE]\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
   }else{
     try{
       let bundle;

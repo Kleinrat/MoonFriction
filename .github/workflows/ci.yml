@@ -40,6 +40,7 @@ jobs:
           node scripts/test_stream_csv.mjs
           node scripts/test_schema_diff.mjs
           python scripts/test_schema_impact.py
+          python scripts/test_reconcile.py
           node scripts/test_beginner.mjs
           node scripts/test_infer.mjs
           node scripts/check_diagnostics.mjs
@@ -115,6 +116,7 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           python scripts/test_schema_impact.py
+          python scripts/test_reconcile.py
           python scripts/test_relationship_plan.py
           python scripts/test_index_rounds.py
           python scripts/test_index_recovery.py

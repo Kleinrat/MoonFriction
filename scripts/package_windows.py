@@ -38,7 +38,7 @@ def build(out):
         for path in sorted((ROOT / directory).rglob("*")):
             if path.is_file():
                 files[path.relative_to(ROOT).as_posix()] = path
-    for name in ("schema.json", "single-country.schema.json", "zones.csv"):
+    for name in ("schema.json", "single-country.schema.json", "zones.csv", "countries.csv", "memberships.csv"):
         sample = f"examples/iana-tzdb/{name}"
         files[sample] = ROOT / sample
     files.update({

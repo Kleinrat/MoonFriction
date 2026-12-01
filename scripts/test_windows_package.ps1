@@ -31,6 +31,8 @@ try {
     Copy-Item (Join-Path $app 'examples\shop') (Join-Path $work '订单 数据') -Recurse
     Push-Location $work
     try {
+        $audit = Run-Cli 0 @('reconcile', (Join-Path $app 'examples\iana-tzdb\countries.csv'), (Join-Path $app 'examples\iana-tzdb\memberships.csv'), '--key', 'country', 'country')
+        Require ($audit.report.matched -eq 423) 'Offline reconciliation failed'
         $manifest = '.\订单 数据\datapackage.json'
         $csv = Join-Path $work '订单 数据\products.csv'
         $unicode = [Text.UTF8Encoding]::new($true)

@@ -22,6 +22,8 @@ pub fn inspect_data_package_json(String) -> String
 
 pub fn inspect_json(String) -> String
 
+pub fn lookup_columns_json(LookupCsv) -> String
+
 pub fn merge_disk_runs(Int32, (Int32) -> String, (String) -> Unit) -> Unit
 
 pub fn new_disk_cursor() -> @core.ExternalKeyCursor
@@ -36,6 +38,8 @@ pub fn open_disk_csv(DiskPlan, Int32, Int32, Int32, String, Int32, (String) -> U
 
 pub fn open_disk_plan(String) -> DiskPlan
 
+pub fn open_lookup_csv(String, String) -> LookupCsv
+
 pub fn open_schema_impact_csv(String, String, String, String, Int32) -> CsvSession
 
 pub fn open_snapshot_csv(SnapshotHandle, Int32, Bool, Int32, String, (String, String, Int32, Int32, Int32) -> Unit, (String, Int32, Int32) -> Unit) -> CsvSession
@@ -43,6 +47,8 @@ pub fn open_snapshot_csv(SnapshotHandle, Int32, Bool, Int32, String, (String, St
 pub fn open_snapshot_plan(String, String, String) -> SnapshotHandle
 
 pub fn push_csv_chunk(CsvSession, String) -> Bool
+
+pub fn reconcile_csv_json(LookupCsv, LookupCsv, String, String, Int32) -> String
 
 pub fn relationship_plan_json(String, String, String, String, String) -> String
 
@@ -70,6 +76,10 @@ pub struct CsvSession {
 }
 
 pub struct DiskPlan {
+  // private fields
+}
+
+pub struct LookupCsv {
   // private fields
 }
 

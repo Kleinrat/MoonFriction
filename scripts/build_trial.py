@@ -27,7 +27,12 @@ def main(output):
     demo = {"csv": (sample / "zones.csv").read_text(encoding="utf-8"),
             "schema": json.loads((sample / "schema.json").read_text(encoding="utf-8"))}
     app = (ROOT / "trial/app.mjs").read_text(encoding="utf-8").replace("@@CORE@@", module)
+    app += "\n" + (ROOT / "trial/reconcile.mjs").read_text(encoding="utf-8")
     app = app.replace("@@DEMO@@", json.dumps(demo).replace("<", r"\u003c")).replace("@@VERSION@@", version)
+    audit_dir = ROOT / "examples/equipment-audit"
+    audit = {key: (audit_dir / file).read_text(encoding="utf-8-sig") for key, file in
+             [("master", "master.csv"), ("detail", "loans.csv")]}
+    app = app.replace("@@AUDIT@@", json.dumps(audit).replace("<", r"\u003c"))
     style = (ROOT / "trial/style.css").read_text(encoding="utf-8")
     policy = (f"default-src 'none'; script-src {digest(app)} data:; style-src {digest(style)}; "
               "connect-src 'none'; base-uri 'none'; form-action 'none'")

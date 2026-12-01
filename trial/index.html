@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="@@POLICY@@">
 <title>CSV 规则试验台 · MoonFriction</title><style>@@STYLE@@</style></head>
 <body><header><div class="bar"><strong><span class="mark" aria-hidden="true"></span>MoonFriction</strong><span>v@@VERSION@@</span></div></header>
-<main><h1>一条新规则，会影响哪些行？</h1>
+<main><nav class="modes" aria-label="选择工具"><a href="#rules-view" id="mode-rules">单表规则</a><a href="#reconcile" id="mode-lookup">两表对账</a></nav><div id="single-pane"><h1>一条新规则，会影响哪些行？</h1>
 <p class="intro">用样例看一次结果，或选取自己的 CSV。文件只在当前浏览器处理。</p>
 <section class="choices" aria-label="选择数据">
 <article><h2>IANA 时区样例</h2><p>把国家代码限制为两个字符，看看哪些时区会受影响。</p><button id="demo" type="button">运行时区样例</button></article>
@@ -32,6 +32,21 @@
 <button class="secondary" type="button" id="save">下载当前目标规则</button>
 <button class="secondary" type="button" id="record">下载试用记录</button></div>
 <p class="note">记录只含版本、规则种类和汇总数。下载后可补充你的预期、实际结果和建议。</p>
+</section></div>
+<section id="lookup-pane" aria-labelledby="lookup-title" hidden>
+<h1 id="lookup-title" tabindex="-1">两张表，编号对得上吗？</h1>
+<p class="intro">用借用记录核对设备台账，找出缺登记、重号和漏填的记录。也可以选择自己的两张 CSV。</p>
+<button id="lookup-demo" type="button">试用设备借用样例</button>
+<section class="panel" aria-label="选择两张表">
+<div class="controls"><label>台账 CSV<input id="master-file" type="file" accept=".csv,text/csv"></label><label>明细 CSV<input id="detail-file" type="file" accept=".csv,text/csv"></label></div>
+<p class="note">支持带表头的 UTF-8 CSV，每份最多 1 MiB。文件只在本机处理。</p>
+<p id="lookup-files"></p>
+<form id="lookup-form" hidden><div class="controls"><label>台账编号列<select id="master-key"></select></label><label>明细编号列<select id="detail-key"></select></label></div>
+<label class="pair-toggle"><input id="lookup-composite" type="checkbox">按两列组合匹配</label>
+<div id="lookup-extra" class="controls" hidden><label>台账第二列<select id="master-extra"></select></label><label>明细第二列<select id="detail-extra"></select></label></div>
+<p class="note">编号按原文匹配，保留前导零、空格和大小写。</p><button type="submit">开始对账</button></form>
+<p id="lookup-status" role="status" aria-live="polite"></p></section>
+<section id="lookup-result" class="panel" hidden><h2 id="lookup-result-title" tabindex="-1">对账结果</h2><p id="lookup-totals"></p><div id="lookup-findings"></div><button id="lookup-save" class="secondary" type="button">下载对账报告（含编号和行号）</button></section>
 </section></main>
 <footer><a href="https://github.com/Kleinrat/MoonFriction/issues/new?template=trial.yml" target="_blank" rel="noopener noreferrer">填写试用反馈</a>
 <a href="https://github.com/Kleinrat/MoonFriction" target="_blank" rel="noopener noreferrer">项目源码</a>

@@ -7,6 +7,9 @@ options(
   link: {
     "js": {
       "exports": [
+        "open_lookup_csv",
+        "lookup_columns_json",
+        "reconcile_csv_json",
         "open_snapshot_plan",
         "snapshot_plan_info",
         "open_snapshot_csv",

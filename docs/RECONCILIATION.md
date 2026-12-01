@@ -1,0 +1,48 @@
+# 两表编号对账
+
+设备管理员收到一张借用记录时，通常希望每条记录都能对应台账里的一台设备。对账同时检查台账和明细，返回需要复核的位置。订单与商品目录、时区与国家代码表也可以按同样方法核对。[浏览器试用](https://kleinrat.github.io/MoonFriction/#reconcile)
+
+## 复现一个借用错误
+
+打开网页后点「试用设备借用样例」。四条借用中，编号 001 唯一匹配，002 在台账出现两次，009 查不到，还有一条未填编号。展开 002 的结果可以定位到明细第 3 行、台账第 3–4 行及第 5 行。第一处设备名称包含换行。台账还有一个暂时未借出的编号 003，单独显示，供维护者判断。可换用自己的两张表，选两边对应的列；修正源 CSV 后只需重新选择改过的文件，再点「开始对账」。下载的 JSON 包含键列名、样本编号和行号。处理发生在本机。
+
+[下载四张练习表](https://github.com/Kleinrat/MoonFriction/releases/download/v0.22.0/MoonFriction-0.22.0-equipment-demo.zip)。`master.csv` 和 `loans.csv` 是网页内置的数据。带 `corrected-` 的两份文件演示一种经业务确认后的更正：第二台测量仪改用 004，两条有误的借用记录分别填 004 和 003。换入这两份文件后，4 条明细全部唯一匹配。使用真实数据时需核对借用凭据来决定应填哪个编号。
+
+## 用公开数据复验
+
+仓库附带 IANA tzdb 2025b 的国家代码表与时区归属表。以下命令从仓库根目录运行，Windows 便携包内也附有相同输入。包内用 `.\moonfriction.cmd` 替换 `node scripts/cli.mjs`。
+
+```sh
+sh scripts/build.sh
+node scripts/cli.mjs reconcile examples/iana-tzdb/countries.csv examples/iana-tzdb/memberships.csv --key country country
+python3 scripts/test_reconcile.py
+```
+
+249 条台账记录中，247 个编号在明细出现过。423 条归属记录全部唯一匹配。编号 BV 和 HM 未被这份明细引用，出现在台账第 35 和 97 行。独立验证使用 Python CSV 读取物理行号，使用 SQLite 的分组和连接计算所有分类、每条样本和对应的台账位置。另用固定种子生成 75 条台账和 135 条明细，以不同的列名、相反的列顺序和三个样本上限测试组合键。[公开数据来源与生成方法](../examples/iana-tzdb/README.md) · [独立对照脚本](../scripts/test_reconcile.py)
+
+## 接口与结果
+
+`--key 台账列 明细列` 可以重复，按给定顺序组成元组。例如，两个仓库重复使用相同商品编号时，可以分别指定仓库和商品两对列。网页支持一对或两对列，库和命令行支持任意正数对。编号按原文比较，空格、大小写、前导零均有意义。任一组成列为空字符串，该记录计入漏填。
+
+| 结果字段 | 计数单位 |
+| --- | --- |
+| `matched` | 能唯一匹配的明细行 |
+| `missing_reference`、`ambiguous_reference`、`empty_reference` | 分别为查不到、指向多个台账行、编号不全的明细行 |
+| `duplicate_master`、`empty_master` | 首条之后的重复登记行、编号不全的台账行 |
+| `unused_master_keys` | 各组成列均有值、未被明细引用的不同台账编号 |
+
+四种明细结果相加等于明细行数。台账计数独立，同一编号的台账问题和明细问题均可定位。每类按文件顺序默认展示前 5 条，每个重号最多引用两处台账位置。`--max-examples 0` 可只取全量计数。退出码 0 表示对账完成且无需处理缺失或重复，1 表示完成并发现此类问题，2 表示输入或配置有误。仅有未引用台账编号时退出码为 0。
+
+MoonBit 程序导入 `Kleinrat/frictionless/src/core`，调用 `LookupTable::from_csv` 读取每张表，然后调用 `reconcile_tables`。同一张已解析台账可配合不同的明细或键列使用。
+
+```moonbit
+let master = @core.LookupTable::from_csv("台账", "id\n001\n002").unwrap()
+let loans = @core.LookupTable::from_csv("借用", "asset\n001\n009").unwrap()
+let report = @core.reconcile_tables(master, ["id"], loans, ["asset"]).unwrap()
+println(report.matched) // 1
+println(report.missing_reference.examples[0].lines) // (3, 3)
+```
+
+## 实现与适用范围
+
+MoonBit 解析 CSV 后保留记录的起止行。算法以文本元组作为哈希键，为台账建立索引，保存首次和第二次登记的位置，再扫描明细并标记已引用编号。最后按台账原顺序收集未引用的编号。固定键宽时，预期工作量随两表行数之和线性增长。两张解析后的表和索引都在内存中，样本上限只约束报告大小。此入口接收 UTF-8 逗号分隔文件，网页每表上限 1 MiB，命令行每表上限 16 MiB。需要按 schema 做数值转换或处理大数据包时，可使用现有数据包校验入口。[核心实现](../src/core/reconcile.mbt) · [外存校验](EXTERNAL-VALIDATION.md)

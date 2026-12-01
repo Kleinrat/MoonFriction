@@ -2,6 +2,9 @@ const auditDemo = @@AUDIT@@;
 const ledger = {master:null, detail:null};
 const revisions = {master:0, detail:0};
 let latestAudit;
+const chosenPrimary = {master:null, detail:null};
+const preview = {master:null, detail:null};
+const keyColumns = side => [get(side + '-key').value, ...(get('lookup-composite').checked ? [get(side + '-extra').value] : [])];
 const sides = ['master', 'detail'];
 const tableLabels = {master:'台账', detail:'明细'};
 
@@ -23,36 +26,86 @@ function clearAudit() {
   get('lookup-status').textContent = '';
 }
 
+function refreshPreview() {
+  clearAudit();
+  if (!ledger.master || !ledger.detail) return;
+  for (const side of sides) {
+    const keys = keyColumns(side);
+    const result = JSON.parse(lookup_preview_json(ledger[side].handle, JSON.stringify(keys)));
+    preview[side] = result.ok ? result.preview : null;
+    const examples = preview[side]?.examples.map(tuple => tuple.map(value => {
+      const shown = value.length > 48 ? value.slice(0,48) + '…' : value;
+      return JSON.stringify(shown);
+    }).join(' + '));
+    get(side + '-preview').textContent = tableLabels[side] + ' · ' + keys.join(' + ') + '　' +
+      (examples?.length ? examples.join('，') : (result.ok ? '只有表头' : '组合编号需要选择不同的列'));
+  }
+  const counts = '台账 ' + (preview.master?.whitespace_rows ?? 0) + ' 条、明细 ' + (preview.detail?.whitespace_rows ?? 0) + ' 条编号含首尾空白。';
+  get('lookup-policy').textContent = counts + (get('lookup-trim').checked ? '将忽略首尾空白，保留前导零和大小写。' : '按原文匹配，保留前导零和大小写。');
+}
+
+function matchingColumn(columns, name) {
+  if (!name) return null;
+  if (columns.includes(name)) return name;
+  // A unique name stem can pair 设备编号 with 设备号. Never guess among tied columns.
+  const stem = v => v.trim().replace(/(?:编号|编码|号码|号)$/u, '');
+  const matches = columns.filter(c => stem(c) && stem(c) === stem(name));
+  return matches.length === 1 ? matches[0] : null;
+}
+
 function refreshFiles() {
   clearAudit();
-  get('lookup-files').textContent = sides.filter(s => ledger[s]).map(s => tableLabels[s] + ' · ' + ledger[s].name).join('　');
+  for (const side of sides) get(side + '-name').textContent = ledger[side] ? tableLabels[side] + ' · ' + ledger[side].name : '';
   get('lookup-form').hidden = !ledger.master || !ledger.detail;
   const check = get('lookup-composite');
   const singleColumn = sides.some(s => ledger[s] && ledger[s].columns.length < 2);
   check.disabled = singleColumn || sides.some(s => !ledger[s]);
   if (singleColumn) check.checked = false;
   get('lookup-extra').hidden = !check.checked;
+  refreshPreview();
 }
 
 function setLookupFile(side, name, csv) {
   const handle = open_lookup_csv(tableLabels[side], csv);
   const parsed = JSON.parse(lookup_columns_json(handle));
-  if (!parsed.ok) throw Error('请检查表头、引号和每行的列数。' + parsed.message);
+  if (!parsed.ok) {
+    const message = parsed.message.split(': ').slice(1).join(': ');
+    const errors = {
+      'missing CSV header':'CSV 缺少表头，请在第一行填写列名。',
+      'empty or repeated column name':'请为每一列填写不同的列名。',
+      'Unterminated quoted field':'有一处引号没有闭合，请检查跨行内容。',
+      'Quote inside an unquoted field':'字段内的引号格式有误，请用成对双引号包住该字段。',
+      'Unexpected character after closing quote':'结束引号后仍有字符，请检查分隔符。'
+    };
+    const width = message.match(/^CSV line (\d+) has an unexpected number of columns$/);
+    throw Error(width ? 'CSV 第 ' + width[1] + ' 行的列数与表头不一致。' : (errors[message] ?? '请检查 CSV 的表头、引号和每行的列数。'));
+  }
   const columns = parsed.columns;
   const other = side === 'master' ? 'detail' : 'master';
-  const previousKey = get(side + '-key').value;
+  const previousKey = chosenPrimary[side] ?? get(side + '-key').value;
   const previousExtra = get(side + '-extra').value;
-  const preferred = columns.includes(previousKey) ? previousKey : get(other + '-key').value;
+  const preferred = columns.includes(previousKey) ? previousKey : matchingColumn(columns, get(other + '-key').value);
   for (const suffix of ['-key','-extra']) options(get(side + suffix), columns.map(c => [c,c]));
   const key = get(side + '-key');
   if (columns.includes(preferred)) key.value = preferred;
   const second = columns.includes(previousExtra) && previousExtra !== key.value ? previousExtra : columns.find(c => c !== key.value);
   if (second !== undefined) get(side + '-extra').value = second;
   ledger[side] = {name, handle, columns};
+  if (side === 'master' && ledger.detail && !chosenPrimary.detail) {
+    const suggested = matchingColumn(ledger.detail.columns, key.value);
+    if (suggested && suggested !== get('detail-key').value) {
+      get('detail-key').value = suggested;
+      const extra = get('detail-extra');
+      if (extra.value === suggested && ledger.detail.columns.length > 1)
+        extra.value = ledger.detail.columns.find(c => c !== suggested);
+    }
+  }
+  if (!columns.includes(chosenPrimary[side])) chosenPrimary[side] = null;
   refreshFiles();
 }
 
 for (const side of sides) {
+  get(side + '-choose').onclick = () => get(side + '-file').click();
   get(side + '-file').onchange = async event => {
     const input = event.currentTarget;
     const file = input.files[0];
@@ -62,19 +115,24 @@ for (const side of sides) {
     ledger[side] = null;
     refreshFiles();
     try {
+      if (!file.size) throw Error('CSV 是空的，请保留表头后重试。');
       if (file.size > 1024 * 1024) throw Error('文件超过 1 MiB。');
       const bytes = await file.arrayBuffer();
       if (revision !== revisions[side]) return;
       let csv;
       try { csv = new TextDecoder('utf-8', {fatal:true}).decode(bytes); }
       catch { throw Error('请另存为 UTF-8 CSV。'); }
+      if (!csv.trim()) throw Error('CSV 是空的，请保留表头后重试。');
       setLookupFile(side, file.name, csv);
     } catch (error) {
       if (revision === revisions[side]) get('lookup-status').textContent = tableLabels[side] + '读取失败。' + error.message;
     }
   };
-  for (const suffix of ['-key','-extra']) get(side + suffix).onchange = clearAudit;
+  get(side + '-key').onchange = () => { chosenPrimary[side] = get(side + '-key').value; refreshPreview(); };
+  get(side + '-extra').onchange = refreshPreview;
 }
+get('lookup-trim').onchange = refreshPreview;
+get('lookup-remap').onclick = () => get('detail-key').focus();
 get('lookup-composite').onchange = () => { refreshFiles(); };
 
 const findingLabels = [
@@ -88,17 +146,23 @@ const findingLabels = [
 
 function showAudit() {
   clearAudit();
-  const keys = side => [get(side + '-key').value, ...(get('lookup-composite').checked ? [get(side + '-extra').value] : [])];
-  const masterKeys = keys('master'), detailKeys = keys('detail');
-  if (sides.some(side => new Set(keys(side)).size !== keys(side).length)) {
+  const masterKeys = keyColumns('master'), detailKeys = keyColumns('detail');
+  if (sides.some(side => !preview[side])) {
     get('lookup-status').textContent = '组合编号需要选择两个不同的列。';
     return;
   }
-  const result = JSON.parse(reconcile_csv_json(ledger.master.handle, ledger.detail.handle, JSON.stringify(masterKeys), JSON.stringify(detailKeys), 5));
+  const trim = get('lookup-trim').checked;
+  const result = JSON.parse(reconcile_csv_options(ledger.master.handle, ledger.detail.handle, JSON.stringify(masterKeys), JSON.stringify(detailKeys), 5, trim, false));
   if (!result.complete) { get('lookup-status').textContent = result.message; return; }
   const report = result.report;
-  latestAudit = {version, master_columns:masterKeys, detail_columns:detailKeys, max_examples:5, ...result};
+  latestAudit = {version, master_columns:masterKeys, detail_columns:detailKeys, max_examples:5, trim_keys:trim, ...result};
   get('lookup-totals').textContent = '台账 ' + report.master_rows + ' 条，明细 ' + report.detail_rows + ' 条。其中 ' + report.matched + ' 条明细唯一匹配，' + (report.detail_rows-report.matched) + ' 条明细需要处理。';
+  get('lookup-warning').hidden = !(report.master_rows > report.empty_master.count && report.detail_rows > report.empty_reference.count &&
+    report.matched === 0 && report.ambiguous_reference.count === 0);
+  const affected = preview.master.whitespace_rows + preview.detail.whitespace_rows;
+  get('lookup-policy-result').textContent = trim ? '已忽略首尾空白，影响 ' + affected + ' 条记录。报告保留原始编号。' :
+    (affected ? '严格匹配。有 ' + affected + ' 条记录的编号含首尾空白。' : '严格匹配。');
+  get('lookup-totals').textContent += ' 台账另有 ' + report.duplicate_master.count + ' 条重复登记、' + report.empty_master.count + ' 条漏填编号。';
   const findings = get('lookup-findings');
   findings.replaceChildren();
   for (const [key,title,action,side] of findingLabels) {
@@ -126,12 +190,20 @@ function showAudit() {
 
 get('lookup-form').onsubmit = event => { event.preventDefault(); showAudit(); };
 get('lookup-save').onclick = () => download('moonfriction-reconciliation.json','application/json',JSON.stringify(latestAudit,null,2)+'\n');
+get('lookup-csv').onclick = () => {
+  const {master_columns, detail_columns, trim_keys} = latestAudit;
+  const out = JSON.parse(reconcile_csv_options(ledger.master.handle, ledger.detail.handle, JSON.stringify(master_columns), JSON.stringify(detail_columns), 0, trim_keys, true));
+  if (out.complete) download('moonfriction-issues.csv','text/csv;charset=utf-8',out.csv);
+  else get('lookup-status').textContent = out.message;
+};
 get('lookup-demo').onclick = () => {
-  for (const s of sides) { revisions[s]++; ledger[s] = null; }
+  for (const s of sides) { revisions[s]++; ledger[s] = null; chosenPrimary[s] = null; }
   get('lookup-composite').checked = false;
+  get('lookup-trim').checked = false;
   setLookupFile('master','设备台账（合成样例）',auditDemo.master);
   setLookupFile('detail','借用记录（合成样例）',auditDemo.detail);
   get('master-key').value = '设备编号';
   get('detail-key').value = '设备号';
+  refreshPreview();
   showAudit();
 };

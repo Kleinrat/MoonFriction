@@ -47,7 +47,9 @@ pub fn parse_table_schema(String) -> Result[TableSchema, Array[Diagnostic]]
 
 pub fn parse_tabular_csv_settings(@json.Json) -> Result[TabularCsvSettings, String]
 
-pub fn reconcile_tables(LookupTable, Array[String], LookupTable, Array[String], max_examples? : Int32) -> Result[LookupReport, String]
+pub fn reconcile_issue_csv(LookupTable, Array[String], LookupTable, Array[String], trim_keys? : Bool) -> Result[(String, Bool), String]
+
+pub fn reconcile_tables(LookupTable, Array[String], LookupTable, Array[String], max_examples? : Int32, trim_keys? : Bool) -> Result[LookupReport, String]
 
 pub fn safe_resource_path(String) -> Bool
 
@@ -298,6 +300,12 @@ pub(all) struct LookupGroup {
 }
 
 #derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct LookupPreview {
+  examples : Array[Array[String]]
+  whitespace_rows : Int32
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct LookupReport {
   master_rows : Int32
   detail_rows : Int32
@@ -309,12 +317,14 @@ pub(all) struct LookupReport {
   empty_master : LookupGroup
   unused_master_keys : LookupGroup
 }
+pub fn LookupReport::is_clean(Self) -> Bool
 
 pub struct LookupTable {
   // private fields
 }
 pub fn LookupTable::columns(Self) -> Array[String]
 pub fn LookupTable::from_csv(String, String) -> Result[Self, String]
+pub fn LookupTable::preview_keys(Self, Array[String]) -> Result[LookupPreview, String]
 
 #derive(@debug.Debug)
 pub(all) struct NumericFormat {

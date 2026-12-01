@@ -24,6 +24,8 @@ pub fn inspect_json(String) -> String
 
 pub fn lookup_columns_json(LookupCsv) -> String
 
+pub fn lookup_preview_json(LookupCsv, String) -> String
+
 pub fn merge_disk_runs(Int32, (Int32) -> String, (String) -> Unit) -> Unit
 
 pub fn new_disk_cursor() -> @core.ExternalKeyCursor
@@ -49,6 +51,8 @@ pub fn open_snapshot_plan(String, String, String) -> SnapshotHandle
 pub fn push_csv_chunk(CsvSession, String) -> Bool
 
 pub fn reconcile_csv_json(LookupCsv, LookupCsv, String, String, Int32) -> String
+
+pub fn reconcile_csv_options(LookupCsv, LookupCsv, String, String, Int32, Bool, Bool) -> String
 
 pub fn relationship_plan_json(String, String, String, String, String) -> String
 

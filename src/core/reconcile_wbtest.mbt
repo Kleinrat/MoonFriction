@@ -66,3 +66,55 @@ test "bad CSV or key choices fail before reporting, header-only tables work" {
   )
   assert_eq(reconcile_tables(table, ["a"], table, ["b"]).unwrap().matched, 0)
 }
+
+///|
+test "optional boundary whitespace preserves raw tuple evidence, leading zeros and case" {
+  let master = LookupTable::from_csv(
+    "master", "id,zone\n001,A\n 001 ,A\n1,A\nX,A\nu, x y ",
+  ).unwrap()
+  let detail = LookupTable::from_csv(
+    "detail", "ref,z\n001 ,A\n1,A\nx,A\n\t ,A\nu,x y\n001,A\n１,A",
+  ).unwrap()
+  let preview = detail.preview_keys(["ref", "z"]).unwrap()
+  assert_eq(preview.examples[0], ["001 ", "A"])
+  assert_eq(preview.whitespace_rows, 2)
+  assert_true(detail.preview_keys(["ref", "ref"]) is Err(_))
+  let strict = reconcile_tables(master, ["id", "zone"], detail, ["ref", "z"]).unwrap()
+  assert_eq(strict.matched, 2)
+  let r = reconcile_tables(
+    master,
+    ["id", "zone"],
+    detail,
+    ["ref", "z"],
+    trim_keys=true,
+  ).unwrap()
+  assert_eq(r.matched, 2)
+  assert_eq(r.empty_reference.count, 1)
+  assert_eq(r.ambiguous_reference.count, 2)
+  assert_eq(r.ambiguous_reference.examples[0].key, ["001 ", "A"])
+  assert_eq(r.duplicate_master.examples[0].key, [" 001 ", "A"])
+  assert_eq(r.ambiguous_reference.examples[0].master_lines, [(2, 2), (3, 3)])
+  assert_eq(r.missing_reference.count, 2)
+  assert_eq(
+    reconcile_tables(master, ["id", "zone"], detail, ["ref", "z"]).unwrap(),
+    strict,
+  )
+}
+
+///|
+test "whitespace-only Unicode keys count once per row and do not match" {
+  let master = LookupTable::from_csv("m", "a,b\n01,A\n\u00A0,\u3000").unwrap()
+  let detail = LookupTable::from_csv("d", "c,d\n\u300001\u00A0,\tA \n\u202F,A").unwrap()
+  assert_eq(master.preview_keys(["a", "b"]).unwrap().whitespace_rows, 1)
+  assert_eq(detail.preview_keys(["c", "d"]).unwrap().whitespace_rows, 2)
+  let r = reconcile_tables(
+    master,
+    ["a", "b"],
+    detail,
+    ["c", "d"],
+    trim_keys=true,
+  ).unwrap()
+  assert_eq(r.matched, 1)
+  assert_eq(r.empty_master.count, 1)
+  assert_eq(r.empty_reference.count, 1)
+}

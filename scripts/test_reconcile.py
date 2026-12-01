@@ -1,6 +1,7 @@
 """Compare the released CLI with independent CSV parsing and SQLite joins."""
 import csv
 import json
+import io
 from pathlib import Path
 import random
 import sqlite3
@@ -68,6 +69,38 @@ def write(path, rows):
         csv.writer(stream).writerows(rows)
 
 
+def full_csv(master, detail):
+    # Includes a quoted newline, literal quotes, leading zeros and a formula-shaped identifier.
+    write(master, [["id"], ["001"], [" unused "], ["001 "], ["tail"]])
+    refs = [' missing,"value"\nline ', '=1+1', *(f"00{i}" for i in range(4,12))]
+    write(detail, [["ref"], [" 001 "], [" tail"], [" \t "], *[[r] for r in refs]])
+    base = ["node", str(CLI), "reconcile", str(master), str(detail), "--key","id","ref"]
+    for trim in (False, True):
+        options = ["--trim-keys"] if trim else []
+        result = subprocess.run(base + options + ["--format","csv","--max-examples","0"], capture_output=True)
+        assert result.returncode == 1 and result.stdout.startswith(b"\xef\xbb\xbf")
+        text = result.stdout.decode("utf-8-sig")
+        assert text.endswith("\r\n")
+        reader = csv.DictReader(io.StringIO(text, newline=""))
+        exported = list(reader)
+        assert len(reader.fieldnames) == 7
+        expected = subprocess.run(base + options + ["--max-examples","100"],capture_output=True,encoding="utf8")
+        report = json.loads(expected.stdout)["report"]
+        assert report["matched"] == (1 if trim else 0)
+        assert len(exported) == sum(g["count"] for g in report.values() if isinstance(g,dict))
+        missing = [r for r in exported if r["问题分类"] == "明细找不到编号"]
+        assert [json.loads(r["原始编号（JSON数组）"])[0] for r in missing][-len(refs):] == refs
+        assert missing[-len(refs)]["起始行"] == "5" and missing[-len(refs)]["结束行"] == "6"
+        if trim:
+            conflict = next(r for r in exported if r["问题分类"] == "明细对应多条台账记录")
+            assert conflict["原始编号（JSON数组）"] == '[" 001 "]' and conflict["关联台账行号"] == "第 2、4 行"
+            assert all(r["匹配方式"] == "忽略首尾空白" for r in exported)
+    write(master, [["id"], ["001"]])
+    write(detail, [["ref"], ["001"]])
+    clean = subprocess.run(base + ["--format","csv"], capture_output=True)
+    assert clean.returncode == 0 and len(list(csv.reader(io.StringIO(clean.stdout.decode("utf-8-sig"))))) == 1
+
+
 if __name__ == "__main__":
     public = ROOT / "examples/iana-tzdb"
     report = check(public/"countries.csv", ["country"], public/"memberships.csv", ["country"])
@@ -80,6 +113,7 @@ if __name__ == "__main__":
         assert replay["matched"] == expected
     with tempfile.TemporaryDirectory() as directory:
         m, d = [Path(directory)/f for f in ["主表.csv", "明细.csv"]]
+        full_csv(m, d)
         rng = random.Random(421)
         tokens = ["", "01", "1", " A", "a", "A", "x|y", '带"引号', "x,y", "a\nb", "甲"]
         def make(n):

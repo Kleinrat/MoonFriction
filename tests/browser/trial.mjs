@@ -102,7 +102,7 @@ try {
     await page.getByText('明细对应多条台账记录（1）',{exact:true}).click();
     await page.getByText('明细第 3 行 · "002" → 台账第 3–4、5 行',{exact:true}).waitFor();
     assert.ok(await fits());
-    const audit = JSON.parse(await download('下载对账报告（含编号和行号）'));
+    const audit = JSON.parse(await download('下载 JSON 摘要'));
     assert.equal(audit.report.unused_master_keys.examples[0].key[0],'003');
     assert.deepEqual(audit.report.ambiguous_reference.examples[0].master_lines,[[3,4],[5,5]]);
     assert.doesNotMatch(JSON.stringify(audit),/投影仪|设备台账（合成样例）/);
@@ -138,6 +138,37 @@ try {
     await page.getByLabel('台账第二列').selectOption('id');
     await btn('开始对账').click();
     assert.match(await page.locator('#lookup-totals').innerText(), /2 条明细唯一匹配，0 条明细需要处理/);
+    // Start exactly as a first-time uploader. A demo's preselected keys must not mask default selection bugs.
+    await page.reload();
+    const prepared = async (side, csv) => {
+      await upload(side, csv);
+      await page.locator('#'+side+'-name').getByText(side+'.csv',{exact:false}).waitFor();
+    };
+    await prepared('detail','借用编号,设备号\nL1,001 \nL2,002');
+    await prepared('master','设备编号,名称\n001,投影仪\n002,相机');
+    assert.equal(await page.locator('#detail-key').inputValue(),'设备号');
+    assert.match(await page.locator('#detail-preview').innerText(), /"001 "/);
+    assert.ok(!(await page.locator('#lookup-trim').isChecked()));
+    await btn('开始对账').click();
+    assert.match(await page.locator('#lookup-totals').innerText(), /1 条明细唯一匹配/);
+    await page.getByLabel('忽略编号首尾空白').check();
+    assert.ok(await page.locator('#lookup-result').isHidden());
+    await btn('开始对账').click();
+    assert.match(await page.locator('#lookup-totals').innerText(), /2 条明细唯一匹配/);
+    assert.match(await page.locator('#lookup-policy-result').innerText(), /影响 1 条记录/);
+    assert.equal((await download('下载全部问题 CSV')).trim().split('\r\n').length,1);
+    await page.getByLabel('明细编号列').selectOption('借用编号');
+    await btn('开始对账').click();
+    await page.locator('#lookup-warning').waitFor({state:'visible'});
+    await btn('重新选择编号列').click();
+    assert.ok(await page.locator('#detail-key').evaluate(el => el === document.activeElement));
+    const csvReport = await download('下载全部问题 CSV');
+    assert.ok(csvReport.startsWith('\uFEFF问题分类,所在表'));
+    assert.match(csvReport,/明细找不到编号,明细,2,2/);
+    await upload('master','');
+    await page.locator('#lookup-status').getByText(/CSV 是空的，请保留表头/).waitFor();
+    assert.ok(await page.locator('#lookup-result').isHidden());
+    assert.ok(await fits());
     await page.getByRole('link',{name:'单表规则',exact:true}).click();
     await page.locator('#single-pane').waitFor({state:'visible'});
     assert.deepEqual(unexpected,[]);

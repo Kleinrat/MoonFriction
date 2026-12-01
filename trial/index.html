@@ -38,15 +38,19 @@
 <p class="intro">用借用记录核对设备台账，找出缺登记、重号和漏填的记录。也可以选择自己的两张 CSV。</p>
 <button id="lookup-demo" type="button">试用设备借用样例</button>
 <section class="panel" aria-label="选择两张表">
-<div class="controls"><label>台账 CSV<input id="master-file" type="file" accept=".csv,text/csv"></label><label>明细 CSV<input id="detail-file" type="file" accept=".csv,text/csv"></label></div>
+<div class="lookup-files" id="lookup-files">
+<div><button id="master-choose" class="secondary" type="button">选择台账 CSV</button><input id="master-file" type="file" accept=".csv,text/csv" hidden><span id="master-name"></span></div>
+<div><button id="detail-choose" class="secondary" type="button">选择明细 CSV</button><input id="detail-file" type="file" accept=".csv,text/csv" hidden><span id="detail-name"></span></div></div>
 <p class="note">支持带表头的 UTF-8 CSV，每份最多 1 MiB。文件只在本机处理。</p>
-<p id="lookup-files"></p>
 <form id="lookup-form" hidden><div class="controls"><label>台账编号列<select id="master-key"></select></label><label>明细编号列<select id="detail-key"></select></label></div>
 <label class="pair-toggle"><input id="lookup-composite" type="checkbox">按两列组合匹配</label>
 <div id="lookup-extra" class="controls" hidden><label>台账第二列<select id="master-extra"></select></label><label>明细第二列<select id="detail-extra"></select></label></div>
-<p class="note">编号按原文匹配，保留前导零、空格和大小写。</p><button type="submit">开始对账</button></form>
+<div id="lookup-preview" aria-live="polite"><p id="master-preview"></p><p id="detail-preview"></p></div>
+<label class="pair-toggle"><input type="checkbox" id="lookup-trim">忽略编号首尾空白</label>
+<p id="lookup-policy" class="note"></p><button type="submit">开始对账</button></form>
 <p id="lookup-status" role="status" aria-live="polite"></p></section>
-<section id="lookup-result" class="panel" hidden><h2 id="lookup-result-title" tabindex="-1">对账结果</h2><p id="lookup-totals"></p><div id="lookup-findings"></div><button id="lookup-save" class="secondary" type="button">下载对账报告（含编号和行号）</button></section>
+<section id="lookup-result" class="panel" hidden><h2 id="lookup-result-title" tabindex="-1">对账结果</h2><p id="lookup-totals"></p><p id="lookup-policy-result" class="note"></p><div id="lookup-warning" hidden><p>两列没有共同编号。请先核对所选列；如果确实没有交集，可继续使用这份结果。</p><button id="lookup-remap" class="secondary" type="button">重新选择编号列</button></div>
+<div id="lookup-findings"></div><div class="actions"><button id="lookup-csv" type="button">下载全部问题 CSV</button><button id="lookup-save" class="secondary" type="button">下载 JSON 摘要</button></div></section>
 </section></main>
 <footer><a href="https://github.com/Kleinrat/MoonFriction/issues/new?template=trial.yml" target="_blank" rel="noopener noreferrer">填写试用反馈</a>
 <a href="https://github.com/Kleinrat/MoonFriction" target="_blank" rel="noopener noreferrer">项目源码</a>

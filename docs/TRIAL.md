@@ -1,6 +1,6 @@
 # CSV 试用与反馈
 
-[打开试验台](https://kleinrat.github.io/MoonFriction/)。首次使用可先点「运行时区样例」，看一条规则如何影响 312 条记录。要试自己的表，选择带表头、用逗号分隔的 UTF-8 CSV（最多 1 MiB），选一个字段和一条规则，再点「比较新旧规则」。网页在当前设备上运行 MoonBit 编译出的校验器。下载发布页里的 [离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.22.0/MoonFriction-0.22.0-trial.html)，也可以断网打开。
+[打开试验台](https://kleinrat.github.io/MoonFriction/)。首次使用可先点「运行时区样例」，看一条规则如何影响 312 条记录。要试自己的表，选择带表头、用逗号分隔的 UTF-8 CSV（最多 1 MiB），选一个字段和一条规则，再点「比较新旧规则」。网页在当前设备上运行 MoonBit 编译出的校验器。下载发布页里的 [离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.23.0/MoonFriction-0.23.0-trial.html)，也可以断网打开。
 
 **想请同学帮忙试用时，可以转发这段话：**
 
@@ -36,4 +36,4 @@ Python 构建器将 MoonBit 核心、样例、许可证和界面写入同一个 
 
 [打开两表对账](https://kleinrat.github.io/MoonFriction/#reconcile)，点「试用设备借用样例」。四条借用记录中，一条唯一匹配，另外三条分别为空编号、未知编号和重号。展开重号可跳读设备台账的两处行号。换成自己的 CSV 时，分别选择台账与明细，再指定对应列。需要多个字段共同确定一个编号时，可勾选「按两列组合匹配」。
 
-「下载对账报告」包含选中的列名、问题编号和行号，分享前可自行查看内容。设备借用数据为合成样例。[比对方法与边界](RECONCILIATION.md)
+「下载全部问题 CSV」可以交给维护者逐行处理。「下载 JSON 摘要」保留列名、比较方式、计数和每类前 5 个样本，两种文件都在本机生成。设备借用数据为合成样例。[比对方法与边界](RECONCILIATION.md)

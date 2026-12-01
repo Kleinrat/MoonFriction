@@ -93,20 +93,6 @@ fn LookupGroup::new() -> LookupGroup {
 }
 
 ///|
-fn LookupGroup::add(
-  self : LookupGroup,
-  limit : Int32,
-  key : Array[String],
-  lines : (Int32, Int32),
-  master_lines : Array[(Int32, Int32)],
-) -> Unit {
-  self.count += 1
-  if self.count <= limit {
-    self.examples.push({ key, lines, master_lines, })
-  }
-}
-
-///|
 fn LookupTable::positions(
   self : LookupTable,
   columns : Array[String],
@@ -125,15 +111,104 @@ fn LookupTable::positions(
 }
 
 ///|
+#derive(ToJson, Eq, Debug)
+pub(all) struct LookupPreview {
+  examples : Array[Array[String]]
+  whitespace_rows : Int32
+}
+
+///|
+/// All White_Space code points fit in UTF-16's BMP, including no-break and ideographic spaces.
+fn trim_identifier(value : String) -> StringView {
+  value.trim(
+    chars="\u0009\u000A\u000B\u000C\u000D\u0020\u0085\u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000",
+  )
+}
+
+///|
+/// Inspect original identifiers before choosing how to compare them.
+pub fn LookupTable::preview_keys(
+  self : LookupTable,
+  columns : Array[String],
+) -> Result[LookupPreview, String] {
+  if columns.is_empty() {
+    return Err("Select at least one key column")
+  }
+  let positions = match self.positions(columns) {
+    Ok(p) => p
+    Err(e) => return Err(e)
+  }
+  let examples = []
+  let mut whitespace_rows = 0
+  for row in self.table.rows {
+    if examples.length() < 3 {
+      examples.push(positions.map(i => row[i]))
+    }
+    if positions.any(i => trim_identifier(row[i]).length() != row[i].length()) {
+      whitespace_rows += 1
+    }
+  }
+  Ok({ examples, whitespace_rows, })
+}
+
+///|
+pub fn LookupReport::is_clean(self : LookupReport) -> Bool {
+  self.matched == self.detail_rows &&
+  self.duplicate_master.count == 0 &&
+  self.empty_master.count == 0
+}
+
+///|
 /// Reconcile textual identifiers, including tuple keys. Empty components never match;
-/// leading zeros, whitespace and case are significant. Examples are capped per category.
+/// leading zeros and case are significant. trim_keys opts into boundary whitespace removal. Examples are capped per category.
 pub fn reconcile_tables(
   master : LookupTable,
   master_columns : Array[String],
   detail : LookupTable,
   detail_columns : Array[String],
   max_examples~ : Int32 = 5,
+  trim_keys~ : Bool = false,
 ) -> Result[LookupReport, String] {
+  run_lookup(
+    master,
+    master_columns,
+    detail,
+    detail_columns,
+    max_examples,
+    trim_keys,
+    None,
+  )
+}
+
+///|
+fn run_lookup(
+  master : LookupTable,
+  master_columns : Array[String],
+  detail : LookupTable,
+  detail_columns : Array[String],
+  max_examples : Int32,
+  trim_keys : Bool,
+  visit : ((String, String, LookupExample) -> Unit)?,
+) -> Result[LookupReport, String] {
+  fn record(
+    group : LookupGroup,
+    category : String,
+    side : String,
+    key : Array[String],
+    lines : (Int32, Int32),
+    master_lines : Array[(Int32, Int32)],
+  ) -> Unit {
+    group.count += 1
+    if group.count <= max_examples || visit is Some(_) {
+      let item = { key, lines, master_lines, }
+      if group.count <= max_examples {
+        group.examples.push(item)
+      }
+      if visit is Some(emit) {
+        emit(category, side, item)
+      }
+    }
+  }
   if max_examples < 0 ||
     master_columns.is_empty() ||
     master_columns.length() != detail_columns.length() {
@@ -154,17 +229,24 @@ pub fn reconcile_tables(
   let duplicate_master = LookupGroup::new()
   let empty_master = LookupGroup::new()
   for i, row in master.table.rows {
-    let key = m.map(pos => row[pos])
+    let raw = m.map(pos => row[pos])
+    let key = if trim_keys {
+      raw.map(v => trim_identifier(v).to_owned())
+    } else {
+      raw
+    }
     let lines = master.spans[i + 1]
     if key.contains("") {
-      empty_master.add(max_examples, key, lines, [])
+      record(empty_master, "台账漏填编号", "台账", raw, lines, [])
     } else if index.get(key) is Some(entry) {
       if entry.second is None {
         entry.second = Some(lines)
       }
-      duplicate_master.add(max_examples, key, lines, [entry.first])
+      record(duplicate_master, "台账重复登记", "台账", raw, lines, [
+        entry.first,
+      ])
     } else {
-      let entry = { key, first: lines, second: None, used: false, }
+      let entry = { key: raw, first: lines, second: None, used: false, }
       index[key] = entry
       order.push(entry)
     }
@@ -174,25 +256,44 @@ pub fn reconcile_tables(
   let empty_reference = LookupGroup::new()
   let mut matched = 0
   for i, row in detail.table.rows {
-    let key = d.map(pos => row[pos])
+    let raw = d.map(pos => row[pos])
+    let key = if trim_keys {
+      raw.map(v => trim_identifier(v).to_owned())
+    } else {
+      raw
+    }
     let lines = detail.spans[i + 1]
     if key.contains("") {
-      empty_reference.add(max_examples, key, lines, [])
+      record(empty_reference, "明细漏填编号", "明细", raw, lines, [])
     } else if index.get(key) is Some(entry) {
       entry.used = true
       if entry.second is Some(other) {
-        ambiguous_reference.add(max_examples, key, lines, [entry.first, other])
+        record(
+          ambiguous_reference,
+          "明细对应多条台账记录",
+          "明细",
+          raw,
+          lines,
+          [entry.first, other],
+        )
       } else {
         matched += 1
       }
     } else {
-      missing_reference.add(max_examples, key, lines, [])
+      record(missing_reference, "明细找不到编号", "明细", raw, lines, [])
     }
   }
   let unused_master_keys = LookupGroup::new()
   for entry in order {
     if !entry.used {
-      unused_master_keys.add(max_examples, entry.key, entry.first, [])
+      record(
+        unused_master_keys,
+        "尚无明细引用的台账编号",
+        "台账",
+        entry.key,
+        entry.first,
+        [],
+      )
     }
   }
   Ok({

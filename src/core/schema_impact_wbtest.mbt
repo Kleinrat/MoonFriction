@@ -96,3 +96,78 @@ test "impact rejects foreign keys and incompatible layout before feeding" {
     }
   }
 }
+
+///|
+test "duplicate examples point to the first physical span for the reported field in both directions" {
+  let plain = parse_table_schema(
+    (
+      #|{"fields":[{"name":"id","type":"integer"},{"name":"ref"}]}
+    ),
+  ).unwrap()
+  let strict = parse_table_schema(
+    (
+      #|{"fields":[{"name":"id","type":"integer","constraints":{"unique":true}},{"name":"ref","constraints":{"unique":true}}]}
+    ),
+  ).unwrap()
+  for (before, after) in [(plain, strict), (strict, plain)] {
+    let comparison = SchemaImpact::new(
+      "t",
+      before,
+      after,
+      ["id", "ref"],
+      max_examples=3,
+    ).unwrap()
+    comparison.feed(["01", "a"], lines=(2, 3))
+    comparison.feed(["2", "b"], lines=(4, 4))
+    comparison.feed(["1", "c"], lines=(5, 5))
+    comparison.feed(["1", "b"], lines=(6, 6))
+    comparison.feed(["1", "d"], lines=(7, 7))
+    comparison.feed(["1", "e"], lines=(8, 8))
+    assert_eq(comparison.first_occurrence_lines(1), None)
+    assert_eq(comparison.first_occurrence_lines(3), Some((2, 3)))
+    assert_eq(comparison.first_occurrence_lines(4), Some((4, 4)))
+    assert_eq(comparison.first_occurrence_lines(5), Some((2, 3)))
+    assert_eq(comparison.first_occurrence_lines(6), None)
+  }
+}
+
+///|
+test "origins follow key suppression, sample limits and missing line metadata" {
+  let plain = parse_table_schema(
+    (
+      #|{"fields":[{"name":"id","type":"integer"},{"name":"group"}]}
+    ),
+  ).unwrap()
+  let strict = parse_table_schema(
+    (
+      #|{"fields":[{"name":"id","type":"integer"},{"name":"group"}],"primaryKey":["id","group"]}
+    ),
+  ).unwrap()
+  for limit in [0, 2] {
+    let comparison = SchemaImpact::new(
+      "t",
+      plain,
+      strict,
+      ["id", "group"],
+      max_examples=limit,
+    ).unwrap()
+    comparison.feed(["01", "a"], lines=(2, 3))
+    comparison.feed(["1", "a"], lines=(4, 4))
+    assert_eq(
+      comparison.first_occurrence_lines(2),
+      if limit == 0 {
+        None
+      } else {
+        Some((2, 3))
+      },
+    )
+    comparison.feed(["bad", "x"], lines=(5, 5))
+    assert_eq(comparison.first_occurrence_lines(2), None)
+    assert_eq(comparison.finish().newly_invalid, 0)
+  }
+  let mixed = SchemaImpact::new("t", plain, strict, ["id", "group"]).unwrap()
+  mixed.feed(["01", "a"])
+  mixed.feed(["1", "a"], lines=(4, 4))
+  assert_eq(mixed.finish().newly_invalid, 1)
+  assert_eq(mixed.first_occurrence_lines(2), None)
+}

@@ -89,3 +89,11 @@ test "large exact indexes retain distinct keys only and cap primary key samples"
   assert_eq(v.keys.length(), 1000)
   assert_eq(v.unique_seen[1].unwrap().length(), 100000)
 }
+
+///|
+fn[K : Eq + Hash] SeenIndex::length(self : SeenIndex[K]) -> Int32 {
+  match self {
+    Membership(values) => values.length()
+    Located(values) => values.length()
+  }
+}

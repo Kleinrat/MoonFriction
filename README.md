@@ -1,6 +1,6 @@
 # MoonFriction
 
-**[打开 CSV 规则试验台](https://kleinrat.github.io/MoonFriction/)**　用样例或自己的 CSV 比较规则，展开查看受影响的原行。浏览器本地计算，支持下载[离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.20.0/MoonFriction-0.20.0-trial.html)。[模拟试用记录](docs/TRIAL.md)
+**[打开 CSV 规则试验台](https://kleinrat.github.io/MoonFriction/)**　用样例或自己的 CSV 比较规则，比较前后两版的判定。遇到重复编号可展开两条原始记录，核对首次出现的位置。浏览器本地计算，支持下载[离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.21.0/MoonFriction-0.21.0-trial.html)。[模拟试用记录](docs/TRIAL.md)
 
 第一次接触？先看[中文入门](docs/zh/getting-started.md)和[四种错误演示](docs/zh/errors-demo.md)。
 
@@ -8,11 +8,11 @@
 
 把 CSV、字段定义和表间关系放在一个标准数据包中：读取描述文件，转换字段类型，检查约束、主键和外键，再导出其他工具能够读取的数据包。
 
-多表规划器可以在读取数据前列出表间依赖、识别循环引用，并估算外键校验的工作量。普通包校验会自动合并可共用的索引和来源表遍历。[多表规划示例与 SQL 对照](docs/RELATIONSHIP-PLAN.md) · [持久化索引示例与十轮验证](docs/INDEX-SNAPSHOTS.md) · [外存校验与百万行实测](docs/EXTERNAL-VALIDATION.md) · [小数据内存索引](docs/FOREIGN-KEY-INDEX.md) · [符合性实测报告](docs/CONFORMANCE.md) · [规范覆盖范围](docs/COMPATIBILITY.md) · [Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.20.0)
+多表规划器可以在读取数据前列出表间依赖、识别循环引用，并估算外键校验的工作量。普通包校验会自动合并可共用的索引和来源表遍历。[多表规划示例与 SQL 对照](docs/RELATIONSHIP-PLAN.md) · [持久化索引示例与十轮验证](docs/INDEX-SNAPSHOTS.md) · [外存校验与百万行实测](docs/EXTERNAL-VALIDATION.md) · [小数据内存索引](docs/FOREIGN-KEY-INDEX.md) · [符合性实测报告](docs/CONFORMANCE.md) · [规范覆盖范围](docs/COMPATIBILITY.md) · [Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.21.0)
 
 [持续集成](https://github.com/Kleinrat/MoonFriction/actions) · [测试记录](docs/TESTING-2026-11-29.md) · [版本更新](CHANGELOG.md)
 
-**Windows x64 用户**可以[下载便携版 ZIP](https://github.com/Kleinrat/MoonFriction/releases/download/v0.20.0/MoonFriction-0.20.0-windows-x64.zip)，解压后运行随包示例。包内含运行时，无需安装开发工具。[PowerShell 使用说明](docs/zh/windows.md)
+**Windows x64 用户**可以[下载便携版 ZIP](https://github.com/Kleinrat/MoonFriction/releases/download/v0.21.0/MoonFriction-0.21.0-windows-x64.zip)，解压后运行随包示例。包内含运行时，无需安装开发工具。[PowerShell 使用说明](docs/zh/windows.md)
 
 **规则改动会影响哪些数据？** 在 IANA 2025b 的 312 条时区记录上，将国家代码列限制为两个字符，会让原本通过的 34 条记录失败。`schema impact` 一次读取 CSV，给出新增失败、恢复通过的记录数和 CSV 行号。[三分钟复验及工程证据](docs/SCHEMA-IMPACT.md)
 
@@ -41,7 +41,7 @@
 
 ## 运行
 
-需要 MoonBit（`moonc >= 1.0.0-rc1`）和 Node.js 22+。持久化索引命令需要 Node.js 22.13 或更高版本。构建脚本和 CI 都会检查最低编译器版本。本地已用 `moonc 1.0.0-rc1` 通过构建、130 项 MoonBit 测试及跨工具验证。
+需要 MoonBit（`moonc >= 1.0.0-rc1`）和 Node.js 22+。持久化索引命令需要 Node.js 22.13 或更高版本。构建脚本和 CI 都会检查最低编译器版本。本地已用 `moonc 1.0.0-rc1` 通过构建、132 项 MoonBit 测试及跨工具验证。
 
 ```sh
 moon update
@@ -182,7 +182,7 @@ node scripts/infer.mjs examples/shop/products.csv
 
 ```sh
 moon update
-moon add Kleinrat/frictionless@0.20.0
+moon add Kleinrat/frictionless@0.21.0
 ```
 
 在调用包的 `moon.pkg` 中加入：

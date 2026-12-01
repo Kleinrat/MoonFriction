@@ -51,3 +51,29 @@ pub fn open_schema_impact_csv(
     }
   }
 }
+
+///|
+fn impact_json(
+  impact : @core.SchemaImpact,
+  summary : @core.ImpactSummary,
+) -> Json {
+  let payload = @json.to_json(summary)
+  if payload is Object(fields) {
+    for
+      (name, examples) in [
+        ("regressions", summary.regressions),
+        ("recoveries", summary.recoveries),
+      ] {
+      if fields.get(name) is Some(Array(encoded)) {
+        for i, example in examples {
+          if impact.first_occurrence_lines(example.diagnostic.row)
+            is Some(first) &&
+            encoded[i] is Object(obj) {
+            obj["first_occurrence_lines"] = @json.to_json(first)
+          }
+        }
+      }
+    }
+  }
+  payload
+}

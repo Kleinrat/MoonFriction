@@ -58,6 +58,37 @@ function showProblem(err) {
   get('result').hidden = true;
 }
 
+function ruleText(rule, value) {
+  if (rule === 'required') return value ? '必须填写' : '允许留空';
+  if (rule === 'unique') return value ? '值不能重复' : '允许重复';
+  return value == null ? '不限字符数' : '最多 ' + value + ' 个字符';
+}
+
+function lineSpan(lines) {
+  return lines[0] === lines[1] ? String(lines[0]) : lines.join('–');
+}
+
+function sourceDetail(lines, first) {
+  const detail = document.createElement('details');
+  const toggle = document.createElement('summary');
+  toggle.textContent = '查看原行';
+  detail.append(toggle);
+  detail.ontoggle = () => {
+    if (!detail.open || detail.childElementCount > 1) return;
+    data.physicalLines ??= data.csv.split(/\r\n|\r|\n/);
+    const entries = first ? [['首次出现', first], ['本次重复', lines]] : [['本条记录', lines]];
+    for (const [label, span] of entries) {
+      const caption = document.createElement('div');
+      caption.textContent = label + ' · CSV 第 ' + lineSpan(span) + ' 行';
+      const pre = document.createElement('pre');
+      const text = data.physicalLines.slice(span[0] - 1, span[1]).join('\n');
+      pre.textContent = text.length > 400 ? text.slice(0, 400) + '…（已截短）' : text;
+      detail.append(caption, pre);
+    }
+  };
+  return detail;
+}
+
 function compare(reversed = false) {
   const target = structuredClone(data.schema);
   const field = target.fields[get('field').selectedIndex];
@@ -74,6 +105,9 @@ function compare(reversed = false) {
   if (!report.complete) throw Error('比较未完成。请检查表头、分隔符和引号。' + (report.errors?.[0]?.message ?? ''));
   comparison = {summary: report.impact, reversed, after, rule};
   const s = report.impact;
+  const describe = schema => ruleText(rule, schema.fields[get('field').selectedIndex].constraints?.[rule]);
+  const oldRule = describe(before), newRule = describe(after);
+  get('rule-diff').textContent = field.name + ' · 旧规则「' + oldRule + '」 → 新规则「' + newRule + '」';
   get('summary').textContent = (reversed ? '已交换新旧规则。' : '') + '共比较 ' + s.rows + ' 条记录。';
   for (const [id, key] of [['newbad','newly_invalid'],['newgood','newly_valid'],['bothok','accepted_by_both'],['bothbad','invalid_in_both']]) {
     get(id).textContent = s[key];
@@ -87,7 +121,9 @@ function compare(reversed = false) {
   container.replaceChildren();
   const samples = [...s.regressions.map(e => ['新增失败',e]), ...s.recoveries.map(e => ['恢复通过',e])];
   if (!samples.length) {
-    container.textContent = '没有记录改变通过状态。';
+    container.textContent = oldRule === newRule
+      ? '两版对这个字段的设置相同。可以换一条规则再比较。'
+      : '这条规则改动没有改变任何记录的通过状态。';
   } else {
     get('examples-title').textContent = '受影响的记录（每类最多显示 5 条）';
     const table = document.createElement('table');
@@ -96,25 +132,18 @@ function compare(reversed = false) {
       const th = document.createElement('th'); th.scope = 'col'; th.textContent = label; headings.append(th);
     }
     const body = table.createTBody();
-    for (const [change,{diagnostic, lines}] of samples) {
+    for (const [change,{diagnostic, lines, first_occurrence_lines: first}] of samples) {
       const row = body.insertRow();
-      const span = lines[0] === lines[1] ? lines[0] : lines.join('–');
-      for (const cell of [change, span, diagnostic.field || '整行']) row.insertCell().textContent = cell;
+      for (const cell of [change, lineSpan(lines), diagnostic.field || '整行']) row.insertCell().textContent = cell;
       const reason = row.insertCell();
-      reason.textContent = (change === '恢复通过' ? '旧规则拒绝：' : '新规则拒绝：') +
-        (reasons[diagnostic.code] ?? diagnostic.code);
-      const detail = document.createElement('details');
-      const toggle = document.createElement('summary');
-      toggle.textContent = '查看原行';
-      const preview = document.createElement('pre');
-      detail.ontoggle = () => {
-        if (!detail.open || preview.hasChildNodes()) return;
-        data.physicalLines ??= data.csv.split(/\r\n|\r|\n/);
-        const original = data.physicalLines.slice(lines[0] - 1, lines[1]).join('\n');
-        preview.textContent = original.length > 400 ? original.slice(0, 400) + '…（已截短）' : original;
-      };
-      detail.append(toggle, preview);
-      reason.append(detail);
+      const verdict = change === '恢复通过' ? '旧规则拒绝，新规则通过' : '旧规则通过，新规则拒绝';
+      reason.textContent = verdict + '（' + (reasons[diagnostic.code] ?? diagnostic.code) + '）';
+      if (first) {
+        const origin = document.createElement('div');
+        origin.textContent = '首次出现于 CSV 第 ' + lineSpan(first) + ' 行';
+        reason.append(origin);
+      }
+      reason.append(sourceDetail(lines, first));
     }
     container.append(table);
   }

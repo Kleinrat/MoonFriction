@@ -23,14 +23,52 @@ fn ErrorSample::record(self : ErrorSample, error : Diagnostic) -> Unit {
 }
 
 ///|
+/// Ordinary validation needs membership only. Impact samples can also identify the
+/// first physical record for the same normalized value, without indexing it twice.
+priv enum SeenIndex[K] {
+  Membership(@hashset.HashSet[K])
+  Located(Map[K, (Int32, Int32)?])
+}
+
+///|
+fn[K : Eq + Hash] SeenIndex::new(located : Bool) -> SeenIndex[K] {
+  if located {
+    Located({})
+  } else {
+    Membership(@hashset.HashSet([]))
+  }
+}
+
+///|
+fn[K : Eq + Hash] SeenIndex::observe(
+  self : SeenIndex[K],
+  key : K,
+  lines : (Int32, Int32)?,
+) -> (Bool, (Int32, Int32)?) {
+  match self {
+    Membership(seen) => (!seen.add_and_check(key), None)
+    Located(seen) =>
+      match seen.get(key) {
+        Some(first) => (true, first)
+        None => {
+          seen[key] = lines
+          (false, None)
+        }
+      }
+  }
+}
+
+///|
 pub struct RowValidator {
   priv name : String
   priv fields : Array[Field]
   priv header : Array[String]
   priv missing : Array[String]
   priv positions : Array[Int32]
-  priv unique_seen : Array[@hashset.HashSet[Cell]?]
-  priv keys : @hashset.HashSet[Array[Cell]]
+  priv unique_seen : Array[SeenIndex[Cell]?]
+  priv keys : SeenIndex[Array[Cell]]
+  priv mut unique_origin : (Int32, Int32)?
+  priv mut key_origin : (Int32, Int32)?
   priv field_errors : ErrorSample
   priv key_errors : ErrorSample
   priv mut rows : Int32
@@ -44,6 +82,17 @@ pub fn RowValidator::new(
   schema : TableSchema,
   header : Array[String],
   max_errors~ : Int32 = 100,
+) -> Result[RowValidator, Array[Diagnostic]] {
+  RowValidator::create(name, schema, header, max_errors, false)
+}
+
+///|
+fn RowValidator::create(
+  name : String,
+  schema : TableSchema,
+  header : Array[String],
+  max_errors : Int32,
+  locate_duplicates : Bool,
 ) -> Result[RowValidator, Array[Diagnostic]] {
   let errors = []
   check_field_definitions(name, schema.fields, errors)
@@ -96,12 +145,14 @@ pub fn RowValidator::new(
     positions,
     unique_seen: fields.map(f => {
       if f.unique {
-        Some(@hashset.HashSet([]))
+        Some(SeenIndex::new(locate_duplicates))
       } else {
         None
       }
     }),
-    keys: @hashset.HashSet([]),
+    keys: SeenIndex::new(locate_duplicates),
+    unique_origin: None,
+    key_origin: None,
     field_errors: { limit: max_errors, latest: None, count: 0, errors: [], },
     key_errors: { limit: max_errors, latest: None, count: 0, errors: [], },
     rows: 0,
@@ -111,8 +162,17 @@ pub fn RowValidator::new(
 
 ///|
 pub fn RowValidator::feed(self : RowValidator, row : Array[String]) -> Unit {
+  self.feed_at(row, None)
+}
+
+///|
+fn RowValidator::feed_at(
+  self : RowValidator,
+  row : Array[String],
+  lines : (Int32, Int32)?,
+) -> Unit {
   self.rows += 1
-  self.consume(row.length(), "Row width differs from schema", (i, f) => {
+  self.consume(lines, row.length(), "Row width differs from schema", (i, f) => {
     cast_field_text(row[i], f, self.missing)
   })
 }
@@ -156,7 +216,7 @@ pub fn RowValidator::feed_json(self : RowValidator, row : Json) -> Unit {
     self.field_errors.record(e)
   }
   if values is Some(v) {
-    self.consume(v.length(), "JSON row width differs from schema", (i, f) => {
+    self.consume(None, v.length(), "JSON row width differs from schema", (i, f) => {
       cast_field_json(v[i], f, self.missing)
     })
   }
@@ -165,10 +225,13 @@ pub fn RowValidator::feed_json(self : RowValidator, row : Json) -> Unit {
 ///|
 fn RowValidator::consume(
   self : RowValidator,
+  lines : (Int32, Int32)?,
   width : Int32,
   width_message : String,
   cast : (Int32, Field) -> Result[Cell, String],
 ) -> Unit {
+  self.unique_origin = None
+  self.key_origin = None
   if width != self.fields.length() {
     self.field_errors.record(
       issue("row-width", self.name, self.rows, "", width_message),
@@ -189,7 +252,11 @@ fn RowValidator::consume(
           _ => value
         }
         let duplicate = if self.unique_seen[i] is Some(seen) && cell != Missing {
-          !seen.add_and_check(cell)
+          let (repeated, origin) = seen.observe(cell, lines)
+          if repeated {
+            self.unique_origin = origin
+          }
+          repeated
         } else {
           false
         }
@@ -214,7 +281,12 @@ fn RowValidator::consume(
           "Primary key contains a missing value",
         ),
       )
-    } else if !self.keys.add_and_check(key) {
+    } else {
+      let (duplicate, origin) = self.keys.observe(key, lines)
+      if !duplicate {
+        return
+      }
+      self.key_origin = origin
       self.key_errors.record(
         issue(
           "primary-key-duplicate",

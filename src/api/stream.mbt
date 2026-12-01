@@ -306,7 +306,7 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
       {
         "ok": summary.newly_invalid == 0,
         "complete": true,
-        "impact": @json.to_json(summary),
+        "impact": impact_json(impact, summary),
       } : Json).stringify()
   }
   if session.visit is Some(_) {

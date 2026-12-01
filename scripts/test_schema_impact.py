@@ -70,7 +70,36 @@ def fixtures(work):
     print("Multiline, split UTF-8, recovery, mixed outcomes and incomplete inputs passed.")
 
 
+
+def duplicate_lines(work):
+    before, after, data = (work / name for name in ("plain.json", "unique.json", "dupes.csv"))
+    fields = [{"name": "id", "type": "integer"}, {"name": "note"}]
+    before.write_text(json.dumps({"fields": fields}))
+    fields[0]["constraints"] = {"unique": True}
+    after.write_text(json.dumps({"fields": fields}))
+    data.write_bytes(b'id,note\r\n01,"a\r\nb"\r\n2,z\r\n1,x\r\n1,y\r\n2,w')
+    first, expected = {}, []
+    with data.open(newline="") as stream:
+        reader = csv.reader(stream)
+        next(reader)
+        previous_end = reader.line_num
+        for row in reader:
+            start = previous_end + 1
+            previous_end = reader.line_num
+            span = [start, reader.line_num]
+            key = int(row[0])
+            if key in first:
+                expected.append((span, first[key]))
+            else:
+                first[key] = span
+    for left, right, group, status in [(before, after, "regressions", 1), (after, before, "recoveries", 0)]:
+        examples = call(left, right, data, status=status)["impact"][group]
+        assert [(e["lines"], e["first_occurrence_lines"]) for e in examples] == expected
+    print("Duplicate locations match Python CSV physical lines in both schema directions.")
+
+
 if __name__ == "__main__":
     iana()
     with tempfile.TemporaryDirectory() as tmp:
         fixtures(Path(tmp))
+        duplicate_lines(Path(tmp))

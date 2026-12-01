@@ -366,6 +366,7 @@ pub struct SchemaImpact {
 }
 pub fn SchemaImpact::feed(Self, Array[String], lines? : (Int32, Int32)) -> Unit
 pub fn SchemaImpact::finish(Self) -> ImpactSummary
+pub fn SchemaImpact::first_occurrence_lines(Self, Int32) -> (Int32, Int32)?
 pub fn SchemaImpact::new(String, TableSchema, TableSchema, Array[String], max_examples? : Int32) -> Result[Self, Array[Diagnostic]]
 
 #derive(@debug.Debug)

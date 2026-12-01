@@ -33,11 +33,16 @@ try {
     await btn('运行时区样例').click();
     await page.getByText('共比较 312 条记录。', {exact:false}).waitFor();
     assert.equal(await page.locator('#newbad').textContent(),'34');
+    assert.match(await page.locator('#rule-diff').innerText(), /旧规则「不限字符数」 → 新规则「最多 2 个字符」/);
     await page.getByText('查看原行',{exact:true}).first().click();
     await page.getByText(/Asia\/Dubai,"AE,OM,RE,SC,TF"/).waitFor();
     await btn('交换新旧规则').click();
     assert.equal(await page.locator('#newgood').textContent(),'34');
     assert.match(await page.locator('tbody tr').first().innerText(), /旧规则拒绝/);
+    assert.match(await page.locator('#rule-diff').innerText(), /旧规则「最多 2 个字符」 → 新规则「不限字符数」/);
+    await page.getByLabel('新规则',{exact:true}).selectOption('required');
+    await btn('比较新旧规则').click();
+    await page.getByText(/两版对这个字段的设置相同/).waitFor();
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     assert.ok(await fits(), 'mobile horizontal overflow');
 
@@ -56,7 +61,10 @@ try {
     assert.equal(await page.locator('#newbad').textContent(),'1');
     const row = page.locator('tbody tr');
     assert.deepEqual(await row.locator('td').allTextContents().then(v=>v.slice(0,3)), ['新增失败','5','借阅编号']);
+    await row.getByText('首次出现于 CSV 第 2–3 行',{exact:true}).waitFor();
+    assert.match(await row.innerText(), /旧规则通过，新规则拒绝/);
     await row.getByText('查看原行').click();
+    assert.equal(await row.locator('pre').first().textContent(), '001,"第一行\n第二行"');
     await row.getByText('001,待核对',{exact:true}).waitFor();
     const download = async name => {
       const pending = page.waitForEvent('download');
@@ -70,10 +78,17 @@ try {
     const note = await download('下载试用记录');
     assert.match(note,/新增失败 1/);
     assert.doesNotMatch(note,/借阅编号|待核对|001|借阅表/);
+    await btn('交换新旧规则').click();
+    assert.match(await page.locator('#rule-diff').innerText(), /旧规则「值不能重复」 → 新规则「允许重复」/);
+    assert.match(await row.innerText(), /旧规则拒绝，新规则通过/);
+    await row.getByText('首次出现于 CSV 第 2–3 行',{exact:true}).waitFor();
+    assert.equal((JSON.parse(await download('下载当前目标规则')).fields[0].constraints ?? {}).unique, undefined);
+    assert.ok(await fits(), 'duplicate details overflow on mobile');
     await page.getByLabel('新规则',{exact:true}).selectOption('required');
     assert.ok(await page.locator('#result').isHidden(), 'outdated report stayed visible');
     await btn('比较新旧规则').click();
     assert.equal(await page.locator('#newbad').textContent(),'0');
+    await page.getByText(/这条规则改动没有改变任何记录的通过状态/).waitFor();
     await load('bad.csv',Buffer.from([0xff,0xfe,0xff]));
     await page.getByRole('status').filter({hasText:'UTF-8'}).waitFor();
     assert.ok(await page.locator('#result').isHidden());

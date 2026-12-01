@@ -83,7 +83,8 @@ fn compare_decimal(left : ExactDecimal, right : ExactDecimal) -> Int32 {
   let a = left.exponent + @bigint.BigInt::from_int(left.digits.length())
   let b = right.exponent + @bigint.BigInt::from_int(right.digits.length())
   let order = if a == b {
-    left.digits.compare(right.digits)
+    // Equal magnitude: compare significant digits from left to right (1.21 < 1.3).
+    left.digits.lexical_compare(right.digits)
   } else {
     a.compare(b)
   }

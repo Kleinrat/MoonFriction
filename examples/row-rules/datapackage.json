@@ -1,0 +1,8 @@
+{
+  "name": "row-rule-examples",
+  "resources": [
+    {"name": "cycles", "path": "cycles.csv", "schema": "cycles.schema.json"},
+    {"name": "inventory", "path": "inventory.csv", "schema": "inventory.schema.json"},
+    {"name": "temperatures", "path": "temperatures.csv", "schema": "temperatures.schema.json"}
+  ]
+}

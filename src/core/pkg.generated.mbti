@@ -65,7 +65,7 @@ pub fn validate_foreign_key(Table, Array[String], Table, Array[String]) -> Array
 
 pub fn validate_json_package(Descriptor, Array[JsonInputTable]) -> PackageReport
 
-pub fn validate_json_table(String, Array[Field], JsonInputTable, missing_values? : Array[String]) -> TableReport
+pub fn validate_json_table(String, Array[Field], JsonInputTable, missing_values? : Array[String], row_rules? : Array[RowRule]) -> TableReport
 
 pub fn validate_mixed_package(Descriptor, Array[TabularResourceInput], on_source? : (String, Int32, String, Int32, Int32) -> Unit, on_duplicate? : (String, Int32, Int32) -> Unit, on_relationships? : (ValidationPlan, RelationshipWork) -> Unit) -> PackageReport
 
@@ -73,7 +73,7 @@ pub fn validate_package(Descriptor, Array[InputTable]) -> PackageReport
 
 pub fn validate_primary_key(Table, Array[String], on_duplicate? : (String, Int32, Int32) -> Unit) -> Array[Diagnostic]
 
-pub fn validate_table(String, Array[Field], Array[String], Array[Array[String]], missing_values? : Array[String]) -> TableReport
+pub fn validate_table(String, Array[Field], Array[String], Array[Array[String]], missing_values? : Array[String], row_rules? : Array[RowRule]) -> TableReport
 
 pub fn validate_table_schema(String, TableSchema, Array[String], Array[Array[String]], missing_values? : Array[String]?) -> TableReport
 
@@ -372,6 +372,7 @@ pub(all) struct Resource {
   missing_values : Array[String]
   primary_key : Array[String]
   foreign_keys : Array[ForeignKey]
+  row_rules : Array[RowRule]
 }
 
 #derive(@debug.Debug)
@@ -385,6 +386,20 @@ pub(all) enum ResourceLocation {
   LocalPaths(Array[String])
   RemoteUrls(Array[String])
   InlineData(@json.Json)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RowRule {
+  left : String
+  op : RowRuleOp
+  right : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RowRuleOp {
+  Less
+  LessEqual
+  Equal
 }
 
 pub(all) struct RowSummary {
@@ -457,6 +472,7 @@ pub(all) struct TableSchema {
   missing_values : Array[String]
   primary_key : Array[String]
   foreign_keys : Array[ForeignKey]
+  row_rules : Array[RowRule]
 }
 pub fn TableSchema::validate(Self, String, Array[String], Array[Array[String]], missing_values? : Array[String]?) -> TableReport
 pub fn TableSchema::validate_json(Self, String, JsonInputTable) -> TableReport

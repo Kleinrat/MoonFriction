@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="@@POLICY@@">
 <title>CSV 规则试验台 · MoonFriction</title><style>@@STYLE@@</style></head>
 <body><header><div class="bar"><strong><span class="mark" aria-hidden="true"></span>MoonFriction</strong><span>v@@VERSION@@</span></div></header>
-<main><nav class="modes" aria-label="选择工具"><a href="#rules-view" id="mode-rules">单表规则</a><a href="#reconcile" id="mode-lookup">两表对账</a></nav><div id="single-pane"><h1>一条新规则，会影响哪些行？</h1>
+<main><nav class="modes" aria-label="选择工具"><a href="#rules-view" id="mode-rules">单表规则</a><a href="#reconcile" id="mode-lookup">两表对账</a><a href="#row-rules" id="mode-cycles">跨列校验</a></nav><div id="single-pane"><h1>一条新规则，会影响哪些行？</h1>
 <p class="intro">用样例看一次结果，或选取自己的 CSV。文件只在当前浏览器处理。</p>
 <section class="choices" aria-label="选择数据">
 <article><h2>IANA 时区样例</h2><p>把国家代码限制为两个字符，看看哪些时区会受影响。</p><button id="demo" type="button">运行时区样例</button></article>
@@ -51,6 +51,21 @@
 <p id="lookup-status" role="status" aria-live="polite"></p></section>
 <section id="lookup-result" class="panel" hidden><h2 id="lookup-result-title" tabindex="-1">对账结果</h2><p id="lookup-totals"></p><p id="lookup-policy-result" class="note"></p><div id="lookup-warning" hidden><p id="lookup-warning-text"></p><button id="lookup-remap" class="secondary" type="button">重新选择编号列</button> <button id="lookup-keep" class="secondary" type="button">保留当前选列</button></div>
 <div id="lookup-findings"></div><div class="actions"><button id="lookup-csv" type="button">下载全部问题 CSV</button><button id="lookup-save" class="secondary" type="button">下载 JSON 摘要</button></div></section>
+</section>
+<section id="cycles-pane" aria-labelledby="cycles-title" hidden>
+<h1 id="cycles-title" tabindex="-1">起点和终点相同，这条记录还有效吗？</h1>
+<p class="intro">MoonRainflow 的样例含七条循环记录。试着把第 4 行的终点从 5 改为 4，比较两种校验的结果。</p>
+<article class="panel"><h2>第 4 行的原始字段</h2>
+<pre>start_index,end_index,range,mean,half_units
+<output id="cycles-line"></output></pre>
+<div class="actions"><button type="button" id="cycles-break">把终点改成 4</button>
+<button type="button" class="secondary" id="cycles-restore">恢复终点 5</button></div></article>
+<section class="panel" aria-live="polite"><h2>校验结果</h2>
+<p>只检查各列的类型和取值　<strong id="cycles-fields"></strong></p>
+<p>同时要求 <code>start_index &lt; end_index</code>　<strong id="cycles-rules"></strong></p>
+<p id="cycles-diagnostic"></p>
+<details><summary>查看本次校验的完整 CSV</summary><pre id="cycles-raw"></pre></details></section>
+<p><a href="https://github.com/Kleinrat/MoonFriction/blob/v0.27.0/docs/ROW-RULES.md">查看数据来源、SQLite 复验和 CI 记录</a></p>
 </section></main>
 <footer><a href="https://github.com/Kleinrat/MoonFriction/issues/new?template=trial.yml" target="_blank" rel="noopener noreferrer">填写试用反馈</a>
 <a href="https://github.com/Kleinrat/MoonFriction" target="_blank" rel="noopener noreferrer">项目源码</a>

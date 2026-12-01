@@ -63,6 +63,7 @@ pub struct RowValidator {
   priv name : String
   priv fields : Array[Field]
   priv header : Array[String]
+  priv row_rules : Array[BoundRowRule]
   priv missing : Array[String]
   priv positions : Array[Int32]
   priv unique_seen : Array[SeenIndex[Cell]?]
@@ -96,6 +97,7 @@ fn RowValidator::create(
 ) -> Result[RowValidator, Array[Diagnostic]] {
   let errors = []
   check_field_definitions(name, schema.fields, errors)
+  let row_rules = bind_row_rules(name, schema.fields, schema.row_rules, errors)
   if header != schema.fields.map(f => f.name) {
     errors.push(
       issue("header", name, 0, "", "Header must match schema fields in order"),
@@ -141,6 +143,7 @@ fn RowValidator::create(
     name,
     fields,
     header: header.copy(),
+    row_rules,
     missing: schema.missing_values.copy(),
     positions,
     unique_seen: fields.map(f => {
@@ -265,6 +268,7 @@ fn RowValidator::consume(
       }
     }
   }
+  check_row_rules(self.name, self.rows, cells, self.row_rules, errors)
   for error in errors {
     self.field_errors.record(error)
   }

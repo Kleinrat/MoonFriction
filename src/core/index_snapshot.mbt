@@ -6,6 +6,7 @@ pub struct SnapshotPlan {
   target : Int32
   sources : Array[Int32]
   priv target_columns : Array[Int32]
+  priv row_rules : Array[Array[BoundRowRule]]
   priv probes : Array[Array[(String, Array[Int32])]]
 }
 
@@ -33,6 +34,9 @@ pub fn SnapshotPlan::new(
   let probes : Array[Array[(String, Array[Int32])]] = resources.map(_ => [])
   let sources = []
   let errors = []
+  let row_rules = resources.map(r => {
+    bind_row_rules(r.name, r.fields, r.row_rules, errors)
+  })
   for i, r in resources {
     for fk in r.foreign_keys {
       if fk.resource != target || fk.reference_fields != fields {
@@ -68,7 +72,14 @@ pub fn SnapshotPlan::new(
     }
   }
   if errors.is_empty() {
-    Ok({ resources, target: index, sources, target_columns: columns, probes, })
+    Ok({
+      resources,
+      target: index,
+      sources,
+      target_columns: columns,
+      probes,
+      row_rules,
+    })
   } else {
     Err(errors)
   }
@@ -103,10 +114,17 @@ pub fn SnapshotPlan::project(
     return
   }
   let mut invalid = false
-  guard cast_projection_row(self.resources[table], values, missing, row, e => {
-      invalid = true
-      diagnose(e)
-    })
+  guard cast_projection_row(
+      self.resources[table],
+      self.row_rules[table],
+      values,
+      missing,
+      row,
+      e => {
+        invalid = true
+        diagnose(e)
+      },
+    )
     is Some(cells) else {
     return
   }

@@ -163,6 +163,7 @@ test "an unrelated table error does not hide an otherwise checkable foreign key 
     missing_values: [""],
     primary_key: [],
     foreign_keys: [],
+    row_rules: [],
   }
   let descriptor = { ..d, resources: [d.resources[0], d.resources[1], extra], }
   let report = validate_package(descriptor, [

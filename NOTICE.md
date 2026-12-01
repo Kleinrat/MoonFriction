@@ -13,3 +13,5 @@
 - XML Schema regular expressions use data derived from Unicode Character Database 16.0.0. See [Unicode license](third_party/unicode/LICENSE) and [regeneration instructions](third_party/unicode/README.md).
 
 - Data Package license identifiers are sourced from the [Open Definition license registry](https://github.com/okfn/licenses/tree/086d0bfabce15ad0d587c7e0449c695dc0f66fcf/licenses). The project retains the identifiers only.
+
+The MoonRainflow example in `examples/row-rules/cycles.csv` is redistributed under Apache-2.0. [Original source and license](examples/row-rules/NOTICE.md)

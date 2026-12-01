@@ -1,2 +1,5 @@
 # The newline inside S02 is part of the expected cell value.
 examples/escaped-csv/readings.csv text eol=lf
+examples/row-rules/cycles.csv text eol=lf
+action/validator.mjs text eol=lf linguist-generated=true
+action/notices/* text eol=lf

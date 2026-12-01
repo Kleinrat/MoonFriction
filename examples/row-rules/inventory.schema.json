@@ -1,0 +1,12 @@
+{
+  "fields": [
+    {"name": "item", "type": "string"},
+    {"name": "reserved", "type": "integer", "constraints": {"minimum": 0}},
+    {"name": "on_hand", "type": "integer", "constraints": {"minimum": 0}},
+    {"name": "counted", "type": "number", "constraints": {"minimum": 0}}
+  ],
+  "x-moonfriction-rowRules": [
+    {"left": "reserved", "op": "<=", "right": "on_hand"},
+    {"left": "on_hand", "op": "=", "right": "counted"}
+  ]
+}

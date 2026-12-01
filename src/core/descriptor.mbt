@@ -15,6 +15,7 @@ pub(all) struct Resource {
   missing_values : Array[String]
   primary_key : Array[String]
   foreign_keys : Array[ForeignKey]
+  row_rules : Array[RowRule]
 }
 
 ///|
@@ -317,6 +318,7 @@ fn parse_tabular_descriptor_value(
       missing_values: schema.missing_values,
       primary_key: schema.primary_key,
       foreign_keys: schema.foreign_keys,
+      row_rules: schema.row_rules,
     }
     resources.push(resource)
     by_name[name] = resource

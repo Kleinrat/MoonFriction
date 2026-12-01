@@ -1,0 +1,12 @@
+{
+  "fields": [
+    {"name": "start_index", "type": "integer", "constraints": {"required": true, "minimum": 0}},
+    {"name": "end_index", "type": "integer", "constraints": {"required": true, "minimum": 0}},
+    {"name": "range", "type": "number", "constraints": {"required": true, "minimum": 0}},
+    {"name": "mean", "type": "number", "constraints": {"required": true}},
+    {"name": "half_units", "type": "integer", "constraints": {"required": true, "enum": [1, 2]}}
+  ],
+  "x-moonfriction-rowRules": [
+    {"left": "start_index", "op": "<", "right": "end_index"}
+  ]
+}

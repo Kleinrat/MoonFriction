@@ -96,6 +96,27 @@ jobs:
           python scripts/test_csv_signature.py --baseline-cli work/baseline-025/scripts/cli.mjs > csv-signature.json
           python examples/escaped-csv/readback.py
           cat csv-signature.json
+      - name: Check out the previous row validation baseline
+        uses: actions/checkout@v4
+        with:
+          repository: Kleinrat/MoonFriction
+          ref: 778e708f8af75e9d6b2e8e2488be0927dc9f0eff
+          path: work/baseline-026
+          persist-credentials: false
+      - name: Check out the source of the seven cycle records
+        uses: actions/checkout@v4
+        with:
+          repository: Mr-Shi123/MoonRainflow
+          ref: 8c22bca1c702183dfb978bae267b96ee71f2d4b1
+          path: work/moonrainflow
+          persist-credentials: false
+      - name: Compare row rules with SQLite and the previous release
+        run: |
+          (cd work/baseline-026 && moon update && sh scripts/build.sh)
+          (cd work/moonrainflow && moon build --target js --release cmd/bridge)
+          python scripts/test_index_rowrule_migration.py --baseline-cli work/baseline-026/scripts/cli.mjs
+          python scripts/test_row_rules.py --producer work/moonrainflow --baseline-cli work/baseline-026/scripts/cli.mjs --json > row-rules.json
+          cat row-rules.json
       - name: Verify the Chinook SQLite catalog across CSV encodings
         run: |
           curl -fsSL --retry 3 https://raw.githubusercontent.com/lerocha/chinook-database/4a944a942426e1f3263fe539155fb7ef92b04b4a/ChinookDatabase/DataSources/Chinook_Sqlite.sqlite -o "$RUNNER_TEMP/Chinook.sqlite"
@@ -116,9 +137,25 @@ jobs:
             chinook-exchange.json
             chinook-normalize.json
             csv-signature.json
+            row-rules.json
             foreign-key-benchmark.json
             relationship-plan.json
             external-*.json
+  action-bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Rebuild the shipped validator with the release compiler
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/install-moonbit.sh"
+          bash "$RUNNER_TEMP/install-moonbit.sh" '1.0.0-rc1+3c0520448'
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon update
+          python3 scripts/build_action.py --check
+          node scripts/test_action.mjs
   windows:
     runs-on: windows-2025
     defaults:
@@ -156,6 +193,8 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           python scripts/test_schema_impact.py
+          python scripts/test_row_rules.py
+          node scripts/test_action.mjs
           python scripts/test_reconcile.py
           python scripts/test_reconcile_sarif.py
           python scripts/test_csv_escape.py
@@ -177,7 +216,7 @@ jobs:
           if-no-files-found: error
   pages:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'Kleinrat/MoonFriction'
-    needs: [verify, windows]
+    needs: [verify, windows, action-bundle]
     runs-on: ubuntu-latest
     permissions:
       pages: write

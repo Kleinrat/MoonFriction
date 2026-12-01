@@ -203,7 +203,13 @@ pub fn infer_table_schema(
     )
   }
   {
-    schema: { fields, missing_values, primary_key: [], foreign_keys: [], },
+    schema: {
+      fields,
+      missing_values,
+      primary_key: [],
+      foreign_keys: [],
+      row_rules: [],
+    },
     sampled_rows: sampled,
     total_rows: rows.length(),
     hints,

@@ -111,3 +111,21 @@ pub(all) struct TableReport {
 pub fn TableReport::valid(self : TableReport) -> Bool {
   self.errors.is_empty()
 }
+
+///|
+fn logical_cell_json(c : Cell) -> Json {
+  match c {
+    TextValue(s) | TemporalValue(s) => Json::string(s)
+    IntegerValue(i) => Json::number(i.to_double(), repr=i.to_string())
+    BigIntegerValue(i) => big_integer_json(i)
+    NumberValue(n) => Json::number(n)
+    ExactNumberValue(n) => decimal_json(n)
+    SpecialNumber(s) => Json::string(s)
+    BooleanValue(b) => @json.to_json(b)
+    StructuredValue(raw) =>
+      @json.parse(raw, preserve_number_repr=true) catch {
+        _ => Json::string(raw)
+      }
+    Missing => Json::null()
+  }
+}

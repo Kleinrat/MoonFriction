@@ -1,0 +1,15 @@
+name: MoonFriction CSV validation
+description: Validate a checked-out CSV file against its Table Schema and annotate failing rows.
+inputs:
+  csv:
+    description: CSV file path relative to the checked-out repository
+    required: true
+  schema:
+    description: Table Schema JSON path relative to the checked-out repository
+    required: true
+  dialect:
+    description: Optional CSV Dialect JSON path relative to the checked-out repository
+    required: false
+runs:
+  using: node24
+  main: action/index.mjs

@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Kleinrat/frictionless/action/bridge"
+
+import {
+  "Kleinrat/frictionless/src/api",
+}
+
+// Values
+pub fn finish_csv(@api.CsvSession) -> String
+
+pub fn open_csv(String, String, String, Int32) -> @api.CsvSession
+
+pub fn push_csv(@api.CsvSession, String) -> Bool
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

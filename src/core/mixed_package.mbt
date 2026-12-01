@@ -315,6 +315,7 @@ pub fn validate_mixed_package(
               resource.fields,
               t,
               missing_values=resource.missing_values,
+              row_rules=resource.row_rules,
             )
           Err(message) => failure("input", message)
         }
@@ -344,6 +345,7 @@ pub fn validate_mixed_package(
               t.header,
               t.rows,
               missing_values=settings.missing_values(resource.missing_values),
+              row_rules=resource.row_rules,
             )
           Err(error) => { table, errors: [error], }
         }

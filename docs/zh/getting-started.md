@@ -56,6 +56,8 @@ node scripts/explain.mjs "$MOONFRICTION_DEMO/exported/datapackage.json"
 | primary-key-schema | 主键规则不合法 | 使用已定义字段，检查组合键是否为空或重复。 |
 | required | 必填字段缺失 | 补充有效值；不要直接删除记录。 |
 | resource-input | 资源输入缺失或重复 | 按描述文件为每个资源提供一次对应输入。 |
+| row-rule | 同一行的数值关系不成立 | 按提示核对这行的两个字段、各自的值和比较方向。 |
+| row-rule-schema | 跨列规则定义无效 | 检查左右字段名、数值类型及比较符。支持 <、<= 和 =。 |
 | row-width | 记录列数不匹配 | 检查分隔符、引号和缺少或多余的列。 |
 | schema | 字段规则不合法 | 检查字段名称、类型及约束是否适用和互相矛盾。 |
 | type | 字段类型不正确 | 按字段定义填写数字、文字或布尔值。 |

@@ -1,27 +1,28 @@
 # MoonFriction
 
-**[打开 CSV 规则试验台](https://kleinrat.github.io/MoonFriction/)**　用样例或自己的 CSV 比较规则，比较前后两版的判定。遇到重复编号可展开两条原始记录，核对首次出现的位置。浏览器本地计算，支持下载[离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.26.0/MoonFriction-0.26.0-trial.html)。[模拟试用记录](docs/TRIAL.md)
+MoonFriction 是 MoonBit 的表格数据校验库。它读取 Frictionless 数据包和 Table Schema，检查类型、字段约束、主键及表间引用，也支持单表内的数值比较。
 
-**[试用两表对账](https://kleinrat.github.io/MoonFriction/#reconcile)**　选择设备台账和借用明细，按一个编号或两列组合查出漏填、漏登记和重号。核对前可预览编号并选择是否忽略首尾空白。只有少量明细能在台账中找到时，页面会列出匹配条数，供你决定是否换列。读取失败会指出具体文件。核对完成后可下载含全部问题行号的 CSV。MoonBit 库与 Windows 命令行也能运行同一个检查。[用法与独立 SQL 对照](docs/RECONCILIATION.md)
+## 三分钟复验：七行都读进来了，数据就一定对吗？
 
+MoonRainflow 的样例含七条循环记录。第 4 行的起点是 `4`、终点是 `5`、幅度是 `4`。把终点改成 `4`，两个下标仍是合法整数，但已经指向同一个采样点。
 
-**把 CSV 交给 SQLite 时，曲名里的逗号会不会把一列拆成两列？** 用 `csv normalize` 转换后，SQLite 默认导入器读回的 3,503 首曲目、10,509 个字段与原始数据库逐格一致。可以先用三条测站记录试跑，再复核整份公开曲库。[原始数据、命令与复验结果](docs/CSV-NORMALIZE.md)
+| 用同一条规则检查 | 原始七行 | 临时改坏第 4 行 | 恢复原始值 |
+|---|---:|---:|---:|
+| 各字段的类型与范围 | 通过 | 通过 | 通过 |
+| 同时要求 `start_index < end_index` | 通过 | 第 4 行失败 | 通过 |
 
-**跨工具复核一份公开数据。** 423 条 IANA 时区归属记录全部匹配，另有两个国家编号未被引用。MoonFrame 从问题 CSV 中核出了 BV 和 HM，Microsoft 的 SARIF 阅读器分别定位到国家表第 35 和 97 行。[复现命令与结果](docs/RECONCILIATION-EXCHANGE.md)
+1. **[在浏览器里改一次终点](https://kleinrat.github.io/MoonFriction/#row-rules)**，观察 MoonBit 对同一文件的两次判定。原始数据始终可以恢复。
+2. **[核对原始 CSV、SQLite 查询与本地复跑命令](docs/ROW-RULES.md)**。可检查物理第 4 行的两个字段和值，也可把同一套规则用于库存与气温。
+3. **[查看独立仓库的 GitHub Actions 记录](docs/ROW-RULES-CI.md)**。在自己的仓库检出代码后，只需指定 CSV 和规则文件即可使用。
 
-第一次接触？先看[中文入门](docs/zh/getting-started.md)和[四种错误演示](docs/zh/errors-demo.md)。
+`x-moonfriction-rowRules` 是 MoonFriction 扩展。也可以从这里复核标准 CSV 的交换能力：SQLite 用默认 CSV 设置读回 Chinook 曲库的 3,503 条记录，编号、曲名和专辑共 10,509 个文本字段逐一与源库相符。[原始曲库与验证程序](docs/CSV-NORMALIZE.md)
 
-**使用 MoonBit 校验和交换 Frictionless 数据包及表格规则。**
+## 使用入口
 
-把 CSV、字段定义和表间关系放在一个标准数据包中：读取描述文件，转换字段类型，检查约束、主键和外键，再导出其他工具能够读取的数据包。
-
-多表规划器可以在读取数据前列出表间依赖、识别循环引用，并估算外键校验的工作量。普通包校验会自动合并可共用的索引和来源表遍历。[多表规划示例与 SQL 对照](docs/RELATIONSHIP-PLAN.md) · [持久化索引示例与十轮验证](docs/INDEX-SNAPSHOTS.md) · [外存校验与百万行实测](docs/EXTERNAL-VALIDATION.md) · [小数据内存索引](docs/FOREIGN-KEY-INDEX.md) · [符合性实测报告](docs/CONFORMANCE.md) · [规范覆盖范围](docs/COMPATIBILITY.md) · [Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.26.0)
-
-[持续集成](https://github.com/Kleinrat/MoonFriction/actions) · [测试记录](docs/TESTING-2026-11-29.md) · [版本更新](CHANGELOG.md)
-
-**Windows x64 用户**可以[下载便携版 ZIP](https://github.com/Kleinrat/MoonFriction/releases/download/v0.26.0/MoonFriction-0.26.0-windows-x64.zip)，解压后运行随包示例。包内含运行时，无需安装开发工具。[PowerShell 使用说明](docs/zh/windows.md)
-
-**规则改动会影响哪些数据？** 在 IANA 2025b 的 312 条时区记录上，将国家代码列限制为两个字符，会让原本通过的 34 条记录失败。`schema impact` 一次读取 CSV，给出新增失败、恢复通过的记录数和 CSV 行号。[三分钟复验及工程证据](docs/SCHEMA-IMPACT.md)
+- [Mooncakes 安装](https://mooncakes.io/docs/Kleinrat/frictionless@0.27.0) · [中文入门](docs/zh/getting-started.md) · [Windows x64 便携包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.27.0/MoonFriction-0.27.0-windows-x64.zip) · [Windows 用法](docs/zh/windows.md)
+- [单表规则试验台](https://kleinrat.github.io/MoonFriction/) · [两表编号对账](https://kleinrat.github.io/MoonFriction/#reconcile) · [离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.27.0/MoonFriction-0.27.0-trial.html) · [试用记录](docs/TRIAL.md)
+- [规范覆盖与边界](docs/COMPATIBILITY.md) · [符合性报告](docs/CONFORMANCE.md) · [规则变更影响分析](docs/SCHEMA-IMPACT.md) · [外存校验与基准](docs/EXTERNAL-VALIDATION.md) · [版本更新](CHANGELOG.md)
+- [多表依赖规划](docs/RELATIONSHIP-PLAN.md) · [持久化索引](docs/INDEX-SNAPSHOTS.md) · [内存外键索引](docs/FOREIGN-KEY-INDEX.md) · [IANA 对账与独立读回](docs/RECONCILIATION-EXCHANGE.md) · [持续集成](https://github.com/Kleinrat/MoonFriction/actions)
 
 ## 能做什么
 
@@ -193,7 +194,7 @@ node scripts/infer.mjs examples/shop/products.csv
 
 ```sh
 moon update
-moon add Kleinrat/frictionless@0.26.0
+moon add Kleinrat/frictionless@0.27.0
 ```
 
 在调用包的 `moon.pkg` 中加入：

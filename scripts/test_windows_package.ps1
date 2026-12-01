@@ -43,6 +43,15 @@ try {
         $digest = (Get-FileHash -LiteralPath $normalized).Hash
         $null = Run-Cli 2 $arguments
         Require ((Get-FileHash -LiteralPath $normalized).Hash -eq $digest) 'CSV normalization replaced an existing file'
+        $cycleDir = Join-Path $app 'examples/row-rules'
+        $rule = Join-Path $cycleDir 'cycles.schema.json'
+        $cycleFile = Join-Path $cycleDir 'cycles.csv'
+        $ok = Run-Cli 0 @('validate-stream', $rule, $cycleFile)
+        Require ($ok.ok -and $ok.rows -eq 7) 'Original cycle rows failed'
+        $badCycle = Join-Path $work '同点.csv'
+        [IO.File]::WriteAllText($badCycle, [IO.File]::ReadAllText($cycleFile).Replace('4,5,4,1,2','4,4,4,1,2'))
+        $failed = Run-Cli 1 @('validate-stream', $rule, $badCycle)
+        Require ($failed.error_count -eq 1 -and $failed.errors[0].code -eq 'row-rule' -and $failed.errors[0].source.startLine -eq 4) 'Cross-column failure lost its source row'
         $sarif = Run-Cli 0 @('reconcile', (Join-Path $app 'examples\iana-tzdb\countries.csv'), (Join-Path $app 'examples\iana-tzdb\memberships.csv'), '--key', 'country', 'country', '--format', 'sarif')
         Require ($sarif.version -eq '2.1.0' -and $sarif.runs[0].results.Count -eq 2) 'SARIF readback failed'
         $region = $sarif.runs[0].results[0].locations[0].physicalLocation.region

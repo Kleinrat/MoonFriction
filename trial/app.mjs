@@ -1,4 +1,4 @@
-import {open_lookup_csv, lookup_columns_json, lookup_preview_json, reconcile_csv_options, infer_json, open_schema_impact_csv, push_csv_chunk, finish_csv_stream} from '@@CORE@@';
+import {open_lookup_csv, lookup_columns_json, lookup_preview_json, reconcile_csv_options, infer_json, open_csv_stream_dialect, open_schema_impact_csv, push_csv_chunk, finish_csv_stream} from '@@CORE@@';
 
 const demo = @@DEMO@@;
 const version = '@@VERSION@@';

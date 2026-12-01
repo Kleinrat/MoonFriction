@@ -64,28 +64,10 @@ fn diff_bound(
 }
 
 ///|
-fn diff_cell(c : Cell) -> Json {
-  match c {
-    TextValue(s) | TemporalValue(s) => Json::string(s)
-    IntegerValue(i) => Json::number(i.to_double(), repr=i.to_string())
-    BigIntegerValue(i) => big_integer_json(i)
-    NumberValue(n) => Json::number(n)
-    ExactNumberValue(n) => decimal_json(n)
-    SpecialNumber(s) => Json::string(s)
-    BooleanValue(b) => @json.to_json(b)
-    StructuredValue(raw) =>
-      @json.parse(raw, preserve_number_repr=true) catch {
-        _ => Json::string(raw)
-      }
-    Missing => Json::null()
-  }
-}
-
-///|
 fn enum_json(values : Array[Cell]?) -> Json {
   match values {
     None => Json::null()
-    Some(xs) => Json::array(xs.map(diff_cell))
+    Some(xs) => Json::array(xs.map(logical_cell_json))
   }
 }
 
@@ -100,7 +82,7 @@ fn diff_enum(out : Array[SchemaChange], old : Field, current : Field) -> Unit {
       impact: direction(tighter),
       before: enum_json(a),
       after: enum_json(b),
-      members: delta.map(xs => xs.map(diff_cell)),
+      members: delta.map(xs => xs.map(logical_cell_json)),
     })
   }
   match (a, b) {
@@ -478,6 +460,33 @@ pub fn diff_table_schemas(
       @json.to_json(old.missing_values),
       @json.to_json(current.missing_values),
     )
+  }
+  for
+    (source, target, tighter) in [
+      (old.row_rules, current.row_rules, false),
+      (current.row_rules, old.row_rules, true),
+    ] {
+    for rule in source {
+      if !target.contains(rule) {
+        let value = rule.json()
+        out.push({
+          field: rule.left,
+          rule: "x-moonfriction-rowRules",
+          impact: direction(tighter),
+          before: if tighter {
+            Json::null()
+          } else {
+            value
+          },
+          after: if tighter {
+            value
+          } else {
+            Json::null()
+          },
+          members: None,
+        })
+      }
+    }
   }
   let old_keys = old.foreign_keys.map(fk_json)
   let new_keys = current.foreign_keys.map(fk_json)

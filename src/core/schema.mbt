@@ -8,6 +8,7 @@ pub(all) struct TableSchema {
   missing_values : Array[String]
   primary_key : Array[String]
   foreign_keys : Array[ForeignKey]
+  row_rules : Array[RowRule]
 }
 
 ///|
@@ -83,6 +84,7 @@ pub fn validate_table_schema(
     header,
     rows,
     missing_values=effective_missing_values,
+    row_rules=schema.row_rules,
   )
   finish_schema_report(name, schema, report)
 }
@@ -151,6 +153,7 @@ pub fn TableSchema::validate_json(
     self.fields,
     input,
     missing_values=self.missing_values,
+    row_rules=self.row_rules,
   )
   finish_schema_report(name, self, report)
 }
@@ -527,5 +530,7 @@ fn parse_schema_value(
         issue("descriptor", resource, 0, "", "foreignKeys must be an array"),
       )
   }
-  { fields, missing_values, primary_key, foreign_keys, }
+  let row_rules = parse_row_rules(schema, resource, errors)
+  bind_row_rules(resource, fields, row_rules, errors) |> ignore
+  { fields, missing_values, primary_key, foreign_keys, row_rules, }
 }

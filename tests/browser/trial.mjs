@@ -249,6 +249,17 @@ try {
     assert.ok(await fits());
     await page.getByRole('link',{name:'单表规则',exact:true}).click();
     await page.locator('#single-pane').waitFor({state:'visible'});
+    await page.getByRole('link', {name:'跨列校验'}).click();
+    assert.equal(await page.locator('#cycles-rules').textContent(), '7 条通过');
+    await btn('把终点改成 4').click();
+    assert.equal(await page.locator('#cycles-fields').textContent(), '7 条通过');
+    assert.equal(await page.locator('#cycles-rules').textContent(), '1 条错误');
+    assert.match(await page.locator('#cycles-diagnostic').textContent(), /文件第 4 行.*row-rule.*start_index.*end_index/);
+    assert.equal(await page.locator('#cycles-line').textContent(), '4,4,4,1,2');
+    assert.ok(await fits(), 'cross-column result fits mobile');
+    await btn('恢复终点 5').click();
+    assert.equal(await page.locator('#cycles-rules').textContent(), '7 条通过');
+    assert.equal(await page.locator('#cycles-line').textContent(), '4,5,4,1,2');
     assert.deepEqual(unexpected,[]);
     await context.close();
     console.log((offline ? 'Offline HTML' : 'HTTP site') + ': demo, reverse, custom CSV, duplicate evidence, two-table fixtures, composite-key correction, downloads and error recovery passed');

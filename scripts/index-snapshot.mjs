@@ -14,13 +14,22 @@ function contractJSON(value) {
   return value;
 }
 
+// A snapshot certifies every target row as well as storing its projected keys.
+// These schemas could admit different target rows in 0.26.0.
+function validationVersion(schema) {
+  const rowRules = schema['x-moonfriction-rowRules'];
+  const hasDecimalBounds = schema.fields.some(field => field.type === 'number' &&
+    (field.constraints?.minimum !== undefined || field.constraints?.maximum !== undefined));
+  return rowRules?.length || hasDecimalBounds ? 2 : 1;
+}
+
 function checkedPlan(bundle, target, fields) {
   const handle = open_snapshot_plan(bundle.text,target,JSON.stringify(fields));
   const info = JSON.parse(snapshot_plan_info(handle));
   if (!info.ok) throw Error(info.errors.map(e => e.message).join('; '));
   const item = bundle.descriptor.resources[info.target];
   const targetResource = bundle.manifest.resources[info.target];
-  const contract = sha(JSON.stringify(contractJSON([1,target,fields,item.schema,item.dialect ?? {},
+  const contract = sha(JSON.stringify(contractJSON([validationVersion(item.schema),target,fields,item.schema,item.dialect ?? {},
     targetResource.encoding ?? 'utf-8'])));
   return {...info,handle,contract};
 }
@@ -215,7 +224,7 @@ export async function indexCommand(action, args, prepare, contained) {
       const state = building ? {revision:0,target:rest[0],fields:rest.slice(1),paths:[]} : store.state();
       if (options.expected !== undefined && options.expected !== state.revision) throw Error('Snapshot revision conflict');
       const plan = checkedPlan(bundle,state.target,state.fields);
-      if (!building && state.contract !== plan.contract) throw Error('Stale snapshot schema or dialect; build a new index');
+      if (!building && state.contract !== plan.contract) throw Error('Stale snapshot schema, dialect or validation version; build a new index');
       state.contract = plan.contract;
       const ctx = {...bundle,plan,contained};
       const previous = new Map(store.shards().map(s => [s.path,s]));

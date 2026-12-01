@@ -127,10 +127,12 @@ pub fn validate_json_table(
   fields : Array[Field],
   input : JsonInputTable,
   missing_values~ : Array[String] = [""],
+  row_rules~ : Array[RowRule] = [],
 ) -> TableReport {
   let errors : Array[Diagnostic] = []
   let output : Array[Array[Cell]] = []
   check_field_definitions(name, fields, errors)
+  let bound = bind_row_rules(name, fields, row_rules, errors)
   if !errors.is_empty() {
     return { table: { name, fields, rows: output, }, errors, }
   }
@@ -172,6 +174,7 @@ pub fn validate_json_table(
       )
       logical.push(cell)
     }
+    check_row_rules(name, number, logical, bound, errors)
     output.push(logical)
   }
   { table: { name, fields, rows: output, }, errors, }

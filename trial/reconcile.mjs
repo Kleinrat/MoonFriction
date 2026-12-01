@@ -10,13 +10,18 @@ const sides = ['master', 'detail'];
 const tableLabels = {master:'台账', detail:'明细'};
 
 function selectMode(focus = false) {
-  const lookup = location.hash === '#reconcile';
-  get('single-pane').hidden = lookup;
-  get('lookup-pane').hidden = !lookup;
-  get('mode-rules').removeAttribute('aria-current');
-  get('mode-lookup').removeAttribute('aria-current');
-  get(lookup ? 'mode-lookup' : 'mode-rules').setAttribute('aria-current', 'page');
-  if (focus && lookup) get('lookup-title').focus();
+  const modes = [
+    ['#rules-view', 'single-pane', 'mode-rules', null],
+    ['#reconcile', 'lookup-pane', 'mode-lookup', 'lookup-title'],
+    ['#row-rules', 'cycles-pane', 'mode-cycles', 'cycles-title'],
+  ];
+  const current = modes.find(mode => mode[0] === location.hash) || modes[0];
+  for (const mode of modes) {
+    get(mode[1]).hidden = mode !== current;
+    if (mode === current) get(mode[2]).setAttribute('aria-current', 'page');
+    else get(mode[2]).removeAttribute('aria-current');
+  }
+  if (focus && current[3]) get(current[3]).focus();
 }
 window.addEventListener('hashchange', () => selectMode(true));
 selectMode();

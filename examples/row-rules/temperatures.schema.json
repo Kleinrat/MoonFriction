@@ -1,0 +1,10 @@
+{
+  "fields": [
+    {"name": "place", "type": "string"},
+    {"name": "low_c", "type": "number", "constraints": {"required": true}},
+    {"name": "high_c", "type": "number", "constraints": {"required": true}}
+  ],
+  "x-moonfriction-rowRules": [
+    {"left": "low_c", "op": "<=", "right": "high_c"}
+  ]
+}

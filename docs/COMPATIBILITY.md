@@ -46,6 +46,10 @@ JSON 的原始整数可精确解析。若调用方提供经过浮点解析且没
 
 CSV 诊断的 `row` 是逻辑数据记录号。CLI 附加的 `source` 指出 CSV 文件及物理起止行；内嵌 CSV 使用资源名。批量主键重复附带首次记录位置。JSON 行输入仍使用逻辑记录号。流式处理只保留抽样错误的物理位置。
 
+## MoonFriction 扩展
+
+Table Schema 顶层可声明 `x-moonfriction-rowRules`，逐行比较两个 integer 或 number 字段。每项包含 `left`、`op`、`right`，可选操作为 `<`、`<=`、`=`。缺失值和类型转换错误由字段规则处理。其他 Table Schema 消费者可能忽略此扩展；需要执行该约束的接收方应使用支持它的版本。[语义、反例与独立复验](ROW-RULES.md)
+
 ## 可复验的证据
 
 在源码目录运行 `sh scripts/build.sh` 和 `moon test --target js`。安装 `scripts/requirements-reference.txt` 中的依赖后，运行 `python scripts/test_reference.py`。安装 `xmllint` 可执行 XML Schema 对照。GitHub CI 运行这些步骤和 `node scripts/test_host.mjs`。

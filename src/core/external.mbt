@@ -21,6 +21,7 @@ pub struct ExternalPlan {
   resources : Array[Resource]
   rules : Array[ExternalRule]
   priv projections : Array[Array[Projection]]
+  priv row_rules : Array[Array[BoundRowRule]]
 }
 
 ///|
@@ -33,6 +34,9 @@ pub fn ExternalPlan::new(
   let rules : Array[ExternalRule] = []
   let targets : Map[(String, Array[String]), String] = Map([])
   let errors = []
+  let row_rules = resources.map(r => {
+    bind_row_rules(r.name, r.fields, r.row_rules, errors)
+  })
   let tables = resources.map(r => {
     ({ name: r.name, fields: r.fields, rows: [], } : Table)
   })
@@ -124,7 +128,7 @@ pub fn ExternalPlan::new(
     }
   }
   if errors.is_empty() {
-    Ok({ resources, rules, projections, })
+    Ok({ resources, rules, projections, row_rules, })
   } else {
     Err(errors)
   }
@@ -151,6 +155,7 @@ fn spill_component(cell : Cell) -> String {
 ///|
 fn cast_projection_row(
   r : Resource,
+  rules : Array[BoundRowRule],
   values : Array[String],
   missing : Array[String],
   row : Int32,
@@ -176,6 +181,7 @@ fn cast_projection_row(
       }
     }
   }
+  check_row_rules(r.name, row, cells, rules, errors)
   for e in errors {
     diagnose(e)
   }
@@ -252,7 +258,9 @@ pub fn ExternalPlan::feed(
     return
   }
   let r = self.resources[table]
-  guard cast_projection_row(r, values, missing, row, e => diagnose(-1, e))
+  guard cast_projection_row(r, self.row_rules[table], values, missing, row, e => {
+      diagnose(-1, e)
+    })
     is Some(cells) else {
     return
   }

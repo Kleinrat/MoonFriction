@@ -34,7 +34,7 @@ def build(out):
     core = Path(os.environ["MOON_HOME"]) / "lib/core"
     files = {name: ROOT / name for name in ("LICENSE", "NOTICE.md", "package.json", API)}
     files.update({f"scripts/{name}": ROOT / "scripts" / name for name in HOST})
-    for directory in ("examples/shop", "examples/broken-foreign-key", "examples/escaped-csv", "third_party"):
+    for directory in ("examples/shop", "examples/broken-foreign-key", "examples/escaped-csv", "examples/row-rules", "third_party"):
         for path in sorted((ROOT / directory).rglob("*")):
             if path.is_file():
                 files[path.relative_to(ROOT).as_posix()] = path

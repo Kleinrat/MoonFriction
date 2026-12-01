@@ -31,6 +31,7 @@ pub fn validate_package(
       input.header,
       input.rows,
       missing_values=resource.missing_values,
+      row_rules=resource.row_rules,
     )
   })
 }
@@ -47,6 +48,7 @@ pub fn validate_json_package(
       resource.fields,
       input,
       missing_values=resource.missing_values,
+      row_rules=resource.row_rules,
     )
   })
 }

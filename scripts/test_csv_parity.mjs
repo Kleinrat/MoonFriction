@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {mkdtemp, readFile, writeFile, rm} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
+import {appendFile, mkdtemp, readFile, writeFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {loadBundle, exportBundle, validateStream} from './cli.mjs';
@@ -34,6 +35,7 @@ try {
     }
   }
   await both(dialect,data,[]);
+  await both({...dialect,escapeChar:' '},'id|note\n1| |word\n',[]);
   await both(dialect,data+'2| "unterminated\\nline',[['csv',2,'']]);
   await both(dialect,data+'2| "closed"x',[['csv',2,'']]);
   await both(dialect,data+'01| again',[['primary-key-duplicate',2,'id']]);
@@ -65,6 +67,33 @@ try {
   await exportBundle(original,file('exported'));
   assert.equal(await readFile(file('exported/periods.csv'),'utf8'),periodData);
   assert.deepEqual((await loadBundle(file('exported/datapackage.json'))).report,original.report);
+
+  const key = [{name:'id'}];
+  await writeFile(descriptor, JSON.stringify({resources:[
+    {name:'catalog',path:'catalog.csv',dialect:{escapeChar:'\\'},schema:{fields:key}},
+    {name:'orders',path:'orders.csv',schema:{fields:key,foreignKeys:[
+      {fields:'id',reference:{resource:'catalog',fields:'id'}},
+    ]}},
+  ]}));
+  await writeFile(file('catalog.csv'), 'id\nfirst\\\n');
+  await writeFile(file('orders.csv'), 'id\n"first\n"\n');
+  function index(action, status, ...extra) {
+    const command = spawnSync(process.execPath, ['scripts/cli.mjs','index',action,
+      descriptor,file('keys.sqlite'),...extra], {encoding:'utf8'});
+    assert.equal(command.status,status,command.stderr || command.stdout);
+    return JSON.parse(command.stdout);
+  }
+  index('build',0,'catalog','id');
+  index('validate',0);
+  // An escaped LF at EOF leaves the previous key open to bytes appended later.
+  await appendFile(file('catalog.csv'),'continued\n');
+  assert.equal(index('update',0).stats.rebuiltShards,1);
+  await writeFile(file('orders.csv'),'id\n"first\n"\n"first\ncontinued"\n');
+  const updated = index('validate',1);
+  assert.deepEqual(updated.errors.map(e => [e.code,e.row]),[['foreign-key',1]]);
+  // After a terminating LF, the same dialect can use an incremental update.
+  await appendFile(file('catalog.csv'),'another\n');
+  assert.equal(index('update',0).stats.appendedShards,1);
   console.log('CSV batch/stream parity and physical source locations passed');
 } finally {
   await rm(dir,{recursive:true,force:true});

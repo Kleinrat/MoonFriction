@@ -94,6 +94,8 @@ async function projectFile(ctx, index, part, reference, offset, start, onKey, on
   const report = JSON.parse(finish_csv_stream(session));
   if (!report.complete) throw Error(part.path + ': ' + report.errors.map(e => e.message).join('; '));
   if (offset + report.rows > 2147483647) throw Error('Resource exceeds supported row count');
+  // An escaped final LF belongs to the last value. Appending can still change that key.
+  if (reference && !report.atRecordBoundary) part.lf = 0;
   return report.rows;
 }
 

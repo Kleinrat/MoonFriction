@@ -52,11 +52,7 @@ pub fn validate_json(text : String) -> String {
   }
   let tables : Array[@core.InputTable] = []
   for r in input.resources {
-    let parsed = match d.csv_dialect(r.name) {
-      Ok(dialect) => @core.input_from_csv(r.name, r.csv, dialect~)
-      // Package validation reports unexpected input names.
-      Err(_) => @core.input_from_csv(r.name, r.csv)
-    }
+    let parsed = d.csv_settings(r.name).bind(s => s.decode(r.name, r.csv))
     match parsed {
       Ok(t) => tables.push(t)
       Err(message) =>

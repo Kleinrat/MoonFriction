@@ -25,7 +25,8 @@ pub struct CsvSession {
   priv mut saw_header : Bool
   priv mut first_line : Int32
   priv mut line : Int32
-  priv mut quoted_cr : Bool
+  priv mut escaped : Bool
+  priv mut content_cr : Bool
   priv samples : Map[Int32, (Int32, Int32)]
   priv mut after_cr : Bool
   priv mut rows : Int32
@@ -110,7 +111,8 @@ fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
     saw_header: !settings.header,
     line: 1,
     first_line: 1,
-    quoted_cr: false,
+    escaped: false,
+    content_cr: false,
     samples: Map([]),
     after_cr: false,
     rows: 0,
@@ -181,12 +183,29 @@ fn CsvSession::end_record(self : CsvSession) -> Unit {
 }
 
 ///|
+fn CsvSession::write_content(self : CsvSession, c : Char) -> Unit {
+  self.field.write_char(c)
+  if c == '\r' {
+    self.content_cr = true
+  } else if c == '\n' {
+    self.line += 1
+  }
+}
+
+///|
 /// Text must already be decoded with a stateful UTF-8 decoder.
 pub fn push_csv_chunk(session : CsvSession, text : String) -> Bool {
   if !session.fatal.is_empty() {
     return false
   }
   for c in text.iter() {
+    // A CR in a field advances the line here unless an LF completes its CRLF.
+    if session.content_cr {
+      session.content_cr = false
+      if c != '\n' {
+        session.line += 1
+      }
+    }
     if session.after_cr {
       session.after_cr = false
       if c == '\n' {
@@ -210,27 +229,37 @@ pub fn push_csv_chunk(session : CsvSession, text : String) -> Bool {
         return false
       }
     }
+    if session.escaped {
+      session.escaped = false
+      session.write_content(c)
+      continue
+    }
     if session.position == Start {
       if session.record.is_empty() && session.settings.comment == Some(c) {
         session.in_comment = true
         continue
       }
-      if !session.record.is_empty() && session.settings.skip_space && c == ' ' {
+      if !session.record.is_empty() &&
+        session.settings.skip_space &&
+        c == ' ' &&
+        session.settings.escape != Some(c) {
         continue
       }
     }
-    if session.position == Quoted {
-      if c == '\r' || (c == '\n' && !session.quoted_cr) {
-        session.line += 1
+    if session.settings.escape == Some(c) && session.position != AfterQuote {
+      session.escaped = true
+      if session.position == Start {
+        session.position = Plain
       }
-      session.quoted_cr = c == '\r'
+    } else if session.position == Quoted {
       if c == session.settings.dialect.quote_char {
         session.position = AfterQuote
       } else {
-        session.field.write_char(c)
+        session.write_content(c)
       }
     } else if c == session.settings.dialect.quote_char &&
-      session.position == AfterQuote {
+      session.position == AfterQuote &&
+      session.settings.double_quote {
       session.field.write_char(c)
       session.position = Quoted
     } else if c == session.settings.dialect.delimiter {
@@ -260,8 +289,15 @@ pub fn push_csv_chunk(session : CsvSession, text : String) -> Bool {
 
 ///|
 pub fn finish_csv_stream(session : CsvSession) -> String {
+  let at_boundary = session.position == Start && session.record.is_empty()
   if session.fatal.is_empty() {
-    if session.position == Quoted {
+    if session.content_cr {
+      session.line += 1
+      session.content_cr = false
+    }
+    if session.escaped {
+      session.error("Dangling CSV escape character")
+    } else if session.position == Quoted {
       session.error("Unterminated quoted field")
     } else if !session.saw_header ||
       session.position != Start ||
@@ -311,8 +347,13 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
   }
   if session.visit is Some(_) {
     return (
-      { "ok": true, "complete": true, "rows": session.rows, "errors": [] } :
-      Json).stringify()
+      {
+        "ok": true,
+        "complete": true,
+        "rows": session.rows,
+        "errors": [],
+        "atRecordBoundary": at_boundary,
+      } : Json).stringify()
   }
   let summary = session.validator.unwrap().finish()
   (

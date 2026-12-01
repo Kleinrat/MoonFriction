@@ -52,17 +52,47 @@ fn parse_csv_dialect(value : Json) -> Result[CsvDialect, String] {
 }
 
 ///|
-/// Look up the resource's physical CSV format in the original descriptor.
-pub fn Descriptor::csv_dialect(
+fn local_csv_settings(value : Json) -> Result[TabularCsvSettings, String] {
+  if value is Object(options) {
+    for key, _ in options {
+      if !["delimiter", "quoteChar", "escapeChar", "doubleQuote"].contains(key) {
+        return Err("Unsupported CSV dialect option: " + key)
+      }
+    }
+  }
+  parse_tabular_csv_settings(value)
+}
+
+///|
+fn Descriptor::resource_dialect(
   self : Descriptor,
   name : String,
-) -> Result[CsvDialect, String] {
+) -> Result[Json, String] {
   if prop(self.original, "resources") is Array(items) {
     for item in items {
       if prop(item, "name") == Json::string(name) {
-        return parse_csv_dialect(prop(item, "dialect"))
+        return Ok(prop(item, "dialect"))
       }
     }
   }
   Err("Unknown CSV resource: " + name)
+}
+
+///|
+/// Look up the resource's delimiter and quote character. For extended dialects
+/// use csv_settings, which also retains escape and record-processing options.
+pub fn Descriptor::csv_dialect(
+  self : Descriptor,
+  name : String,
+) -> Result[CsvDialect, String] {
+  self.resource_dialect(name).bind(parse_csv_dialect)
+}
+
+///|
+/// Read all resolved dialect settings for a resource, including quote escaping.
+pub fn Descriptor::csv_settings(
+  self : Descriptor,
+  name : String,
+) -> Result[TabularCsvSettings, String] {
+  self.resource_dialect(name).bind(parse_tabular_csv_settings)
 }

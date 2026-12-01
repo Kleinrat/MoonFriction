@@ -9,6 +9,8 @@ pub(all) struct TabularResourceInput {
 ///|
 pub struct TabularCsvSettings {
   dialect : CsvDialect
+  escape : Char?
+  double_quote : Bool
   header : Bool
   null_sequence : String?
   comment : Char?
@@ -31,13 +33,17 @@ pub fn parse_tabular_csv_settings(
   let mut null_sequence = None
   let mut comment = None
   let mut skip_space = false
+  let mut double_quote = true
+  let mut escape = None
   for key, setting in fields {
     match (key, setting) {
       ("nullSequence", String(s)) => null_sequence = Some(s)
       ("header", True | False) => header = setting is True
       ("caseSensitiveHeader", True | False) => case_sensitive = setting is True
       ("lineTerminator", String("\n" | "\r\n")) => ()
-      ("doubleQuote", True) => ()
+      ("doubleQuote", True | False) => double_quote = setting is True
+      ("escapeChar", String(s)) if s.length() == 1 &&
+        csv_syntax_char(s.iter().next().unwrap()) => escape = s.iter().next()
       ("skipInitialSpace", True | False) => skip_space = setting is True
       ("commentChar", String(s)) if s.length() == 1 &&
         csv_syntax_char(s.iter().next().unwrap()) => comment = s.iter().next()
@@ -46,18 +52,48 @@ pub fn parse_tabular_csv_settings(
       _ => return Err("Unsupported CSV dialect option or value: " + key)
     }
   }
-  match parse_csv_dialect(Json::object(options)) {
-    Ok(dialect) =>
-      Ok({
-        dialect,
-        header,
-        case_sensitive,
-        null_sequence,
-        comment,
-        skip_space,
-      })
-    Err(message) => Err(message)
+  if escape is Some(_) && fields.contains("quoteChar") {
+    return Err("CSV escapeChar and explicit quoteChar are mutually exclusive")
   }
+  let dialect = match parse_csv_dialect(Json::object(options)) {
+    Ok(value) => value
+    Err(message) => return Err(message)
+  }
+  if escape is Some(c) &&
+    (c == dialect.delimiter || c == dialect.quote_char || comment == Some(c)) {
+    return Err(
+      "CSV escapeChar conflicts with the delimiter, quote, or comment character",
+    )
+  }
+  Ok({
+    dialect,
+    escape,
+    double_quote,
+    header,
+    case_sensitive,
+    null_sequence,
+    comment,
+    skip_space,
+  })
+}
+
+///|
+/// Decode physical CSV records, exposing the first record as InputTable.header.
+/// Package validation applies schema headers and headerless-resource policy.
+pub fn TabularCsvSettings::decode(
+  self : TabularCsvSettings,
+  name : String,
+  text : String,
+) -> Result[InputTable, String] {
+  csv_input(
+    name,
+    text,
+    self.dialect,
+    self.comment,
+    self.skip_space,
+    escape=self.escape,
+    double_quote=self.double_quote,
+  )
 }
 
 ///|
@@ -136,6 +172,8 @@ fn csv_table_from_parts(
         dialect,
         settings.comment,
         settings.skip_space,
+        escape=settings.escape,
+        double_quote=settings.double_quote,
         on_span~,
       ) {
       Ok(table) => table

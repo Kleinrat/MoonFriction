@@ -31,6 +31,8 @@ try {
     Copy-Item (Join-Path $app 'examples\shop') (Join-Path $work '订单 数据') -Recurse
     Push-Location $work
     try {
+        $escaped = Run-Cli 0 @('validate', (Join-Path $app 'examples\escaped-csv\datapackage.json'))
+        Require ($escaped.ok -and $escaped.resources[0].rows -eq 3) 'Escaped dialect failed in the offline package'
         $sarif = Run-Cli 0 @('reconcile', (Join-Path $app 'examples\iana-tzdb\countries.csv'), (Join-Path $app 'examples\iana-tzdb\memberships.csv'), '--key', 'country', 'country', '--format', 'sarif')
         Require ($sarif.version -eq '2.1.0' -and $sarif.runs[0].results.Count -eq 2) 'SARIF readback failed'
         $region = $sarif.runs[0].results[0].locations[0].physicalLocation.region

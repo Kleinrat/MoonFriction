@@ -58,10 +58,11 @@ CSV 诊断的 `row` 是逻辑数据记录号。CLI 附加的 `source` 指出 CSV
 | Table Schema v1 约束和键 | 对照 XML Schema 正则正反例，检查必填、枚举、单键和复合主键、跨资源外键。用分片末尾的 SKU 验证内嵌 JSON 引用，用重复键和无效引用验证错误位置。 |
 | Table Schema v1 地理字段 | 对照 Fiji 跨日期变更线的 GeoJSON 样例，核对边界外坐标的诊断。MoonBit 测试验证 TopoJSON 解码、弧段引用和边界框。 |
 | CSV Dialect 和元数据邮箱 | [测站样例](../examples/annotated-csv/datapackage.json)导出后用 Frictionless 读回字段值和带注释符的多行备注，重复 ID 报逻辑记录号 3。Frictionless Framework 5.21.0 的完整校验器会把此例的大写表头报为 `incorrect-label`，此处只对照读回的值。邮箱正反例用 Python jsonschema 的 Draft 4 格式检查器对照。 |
+| CSV Dialect 1.2 转义 | Python 写出的记录用普通包和分块入口逐字段核对。Chinook 曲名与专辑外键分别对照 SQLite，包含跨物理行诊断。[支持范围与复验](CSV-EXCHANGE.md) |
 | Data Package v1 描述符和 `created` | 以 RFC 3339 §5.8 的两个等价闰秒为正例，配对错误日期和错误偏移。数据包检查出口断言 `created` 错误字段。 |
 | Data Resource v1 路径与内嵌数据 | 交叉验证分片、本地文件、内嵌数据、远程引用的原样读回。宿主测试检查字节数、摘要和包目录边界。 |
 | Data Package v1 profiles | 用 Frictionless 验证内置表格 profile 的合法数据、缺失资源 profile、缺失 schema 和非法行。自定义 profile 对照 Python jsonschema，覆盖包级和资源级约束及导出。 |
 
-对于同一周期的非零偏移与 Z 的范围比较，本库使用 W3C 定义的周期起点。实测 xmllint 的部分年月 facet 与该算法有差异。XML 正则首尾锚点还有已知差异。逐例结果见[本版实测报告](CONFORMANCE.md)。CSV Dialect 仍需补齐多字符分隔符、自定义记录终止符、`escapeChar` 和 `doubleQuote: false`。历史闰秒表随 IERS 公告更新。表中的测试证据按当前实现范围维护。
+对于同一周期的非零偏移与 Z 的范围比较，本库使用 W3C 定义的周期起点。实测 xmllint 的部分年月 facet 与该算法有差异。XML 正则首尾锚点还有已知差异。逐例结果见[本版实测报告](CONFORMANCE.md)。CSV Dialect 仍需补齐多字符分隔符和自定义记录终止符。历史闰秒表随 IERS 公告更新。表中的测试证据按当前实现范围维护。
 
 规范依据为 [Table Schema v1](https://specs.frictionlessdata.io/table-schema/)、[Data Package v1](https://specs.frictionlessdata.io/data-package/)、[Data Resource v1](https://specs.frictionlessdata.io/data-resource/)、[Tabular Data Resource v1](https://specs.frictionlessdata.io/tabular-data-resource/)、[Profiles](https://specs.frictionlessdata.io/profiles/)、[RFC 7946 §5](https://www.rfc-editor.org/rfc/rfc7946#section-5) 及 [TopoJSON §3](https://github.com/topojson/topojson-specification#3-bounding-boxes)。

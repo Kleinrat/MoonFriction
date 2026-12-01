@@ -262,9 +262,9 @@ fn parse_tabular_descriptor_value(
     }
     let dialect = prop(item, "dialect")
     let dialect_check = if mixed {
-      parse_tabular_csv_settings(dialect).map(settings => settings.dialect)
+      parse_tabular_csv_settings(dialect)
     } else {
-      parse_csv_dialect(dialect)
+      local_csv_settings(dialect)
     }
     if dialect_check is Err(message) {
       errors.push(issue("unsupported", name, 0, "dialect", message))

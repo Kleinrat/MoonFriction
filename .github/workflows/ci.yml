@@ -31,7 +31,9 @@ jobs:
           moon test --target js
           moon run src/main --target js
           node scripts/test_host.mjs
+          node scripts/test_csv_framing.mjs --full
           node scripts/test_csv_parity.mjs
+          python scripts/test_csv_escape.py
           python scripts/test_relationship_plan.py > relationship-plan.json
           python scripts/test_index_rounds.py
           python scripts/test_index_recovery.py
@@ -79,6 +81,11 @@ jobs:
           name: iana-interoperability
           path: work/interop/
           if-no-files-found: error
+      - name: Verify the Chinook SQLite catalog across CSV encodings
+        run: |
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/lerocha/chinook-database/4a944a942426e1f3263fe539155fb7ef92b04b4a/ChinookDatabase/DataSources/Chinook_Sqlite.sqlite -o "$RUNNER_TEMP/Chinook.sqlite"
+          python scripts/test_chinook_exchange.py "$RUNNER_TEMP/Chinook.sqlite" > chinook-exchange.json
+          cat chinook-exchange.json
       - name: Full external validation and pinned MBTA data
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -90,6 +97,7 @@ jobs:
           name: conformance-report
           path: |
             docs/CONFORMANCE.md
+            chinook-exchange.json
             foreign-key-benchmark.json
             relationship-plan.json
             external-*.json
@@ -132,6 +140,7 @@ jobs:
           python scripts/test_schema_impact.py
           python scripts/test_reconcile.py
           python scripts/test_reconcile_sarif.py
+          python scripts/test_csv_escape.py
           python scripts/test_relationship_plan.py
           python scripts/test_index_rounds.py
           python scripts/test_index_recovery.py

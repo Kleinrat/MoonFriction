@@ -130,6 +130,7 @@ pub(all) struct Descriptor {
   resources : Array[Resource]
 }
 pub fn Descriptor::csv_dialect(Self, String) -> Result[CsvDialect, String]
+pub fn Descriptor::csv_settings(Self, String) -> Result[TabularCsvSettings, String]
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Diagnostic {
@@ -460,12 +461,15 @@ pub fn TableSchema::validate_json(Self, String, JsonInputTable) -> TableReport
 
 pub struct TabularCsvSettings {
   dialect : CsvDialect
+  escape : Char?
+  double_quote : Bool
   header : Bool
   null_sequence : String?
   comment : Char?
   skip_space : Bool
   case_sensitive : Bool
 }
+pub fn TabularCsvSettings::decode(Self, String, String) -> Result[InputTable, String]
 pub fn TabularCsvSettings::matches_header(Self, Array[String], Array[String]) -> Bool
 pub fn TabularCsvSettings::missing_values(Self, Array[String]) -> Array[String]
 

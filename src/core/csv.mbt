@@ -25,6 +25,8 @@ fn csv_input(
   dialect : CsvDialect,
   comment : Char?,
   skip_space : Bool,
+  escape~ : Char? = None,
+  double_quote~ : Bool = true,
   on_span? : (Int32, Int32) -> Unit,
 ) -> Result[InputTable, String] {
   if !dialect.supported() {
@@ -38,11 +40,16 @@ fn csv_input(
   let quote = dialect.quote_char.to_int()
   let separator = dialect.delimiter.to_int()
   let comment = comment.map(c => c.to_int())
+  let escape = escape.map(c => c.to_int())
   let mut state = Start
   let mut record_start = true
   let mut after_delimiter = false
   let mut i = 0
-  // Copy unchanged spans only when a comment or delimiter padding is removed.
+  // NyaCSV understands doubled quotes. Only rewrite fields containing escapes,
+  // record comments, and delimiter padding; source positions always use the input.
+  let mut field_start = 0
+  let mut wrap_plain = false
+  let mut split_crlf_at = -1
   let mut line = 1
   let mut first_line = 1
   let mut kept_from = 0
@@ -51,6 +58,11 @@ fn csv_input(
     let c = text.code_unit_at(i).to_int()
     if record_start && comment == Some(c) {
       kept.write_view(text[kept_from:i])
+      // A retained lone CR already terminates a record. Complete its CRLF in
+      // the normalized copy so it cannot absorb a blank LF beyond the comment.
+      if i > kept_from && text.code_unit_at(i - 1) == 13 {
+        kept.write_char('\n')
+      }
       while i < text.length() &&
             text.code_unit_at(i) != 10 &&
             text.code_unit_at(i) != 13 {
@@ -67,19 +79,68 @@ fn csv_input(
         first_line = line
       }
       kept_from = i
+      field_start = i
       continue
     }
-    if skip_space && after_delimiter && c == 32 {
+    if skip_space && after_delimiter && c == 32 && escape != Some(c) {
       kept.write_view(text[kept_from:i])
       while i < text.length() && text.code_unit_at(i) == 32 {
         i += 1
       }
       kept_from = i
+      field_start = i
       continue
+    }
+    if state != Closed && escape == Some(c) {
+      if i + 1 == text.length() {
+        if on_span is Some(emit) {
+          emit(first_line, line)
+        }
+        return Err("Dangling CSV escape character")
+      }
+      if state != Quoted && !wrap_plain {
+        kept.write_view(text[kept_from:field_start])
+        kept.write_char(dialect.quote_char)
+        kept_from = field_start
+        wrap_plain = true
+      }
+      kept.write_view(text[kept_from:i])
+      i += 1
+      kept_from = i
+      let literal = text.code_unit_at(i).to_int()
+      if literal == quote {
+        kept.write_char(dialect.quote_char)
+      }
+      // In a plain field, escaping CR in CRLF preserves CR as data. The
+      // unescaped LF ends the record on that same physical line.
+      if literal == 13 &&
+        state != Quoted &&
+        i + 1 < text.length() &&
+        text.code_unit_at(i + 1) == 10 {
+        split_crlf_at = i + 1
+      } else if literal == 10 || literal == 13 {
+        line += 1
+      }
+      if state == Start {
+        state = Unquoted
+      }
+      after_delimiter = false
+      record_start = false
+      i += 1
+      continue
+    }
+    if wrap_plain && (c == separator || c == 13 || c == 10) {
+      kept.write_view(text[kept_from:i])
+      kept.write_char(dialect.quote_char)
+      kept_from = i
+      wrap_plain = false
     }
     // Physical CRLF counts once, even inside a quoted logical record.
     let newline = c == 13 ||
-      (c == 10 && (i == 0 || text.code_unit_at(i - 1) != 13))
+      (
+        c == 10 &&
+        (i == 0 || i == split_crlf_at || text.code_unit_at(i - 1) != 13)
+      )
     if newline {
       if state != Quoted {
         if on_span is Some(emit) {
@@ -93,7 +154,9 @@ fn csv_input(
     after_delimiter = false
     if state == Quoted {
       if c == quote {
-        if i + 1 < text.length() && text.code_unit_at(i + 1).to_int() == quote {
+        if double_quote &&
+          i + 1 < text.length() &&
+          text.code_unit_at(i + 1).to_int() == quote {
           i += 1
         } else {
           state = Closed
@@ -102,9 +165,11 @@ fn csv_input(
     } else if c == separator {
       state = Start
       after_delimiter = true
+      field_start = i + 1
     } else if c == 10 || c == 13 {
       state = Start
       record_start = true
+      field_start = i + 1
     } else if c == quote {
       if state != Start {
         if on_span is Some(emit) {
@@ -134,6 +199,9 @@ fn csv_input(
     text
   } else {
     kept.write_view(text[kept_from:])
+    if wrap_plain {
+      kept.write_char(dialect.quote_char)
+    }
     kept.to_string()
   }
   let parsed = @csv.CSV::parse_string(text, options={

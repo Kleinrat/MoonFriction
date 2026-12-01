@@ -1,0 +1,2 @@
+# The newline inside S02 is part of the expected cell value.
+examples/escaped-csv/readings.csv text eol=lf

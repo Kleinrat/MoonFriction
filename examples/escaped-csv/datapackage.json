@@ -1,0 +1,17 @@
+{
+  "name": "escaped-instrument-readings",
+  "resources": [{
+    "name": "readings",
+    "path": "readings.csv",
+    "format": "csv",
+    "dialect": {"delimiter": "|", "doubleQuote": false, "escapeChar": "\\"},
+    "schema": {
+      "fields": [
+        {"name": "id", "type": "string", "constraints": {"required": true}},
+        {"name": "station", "type": "string"},
+        {"name": "note", "type": "string"}
+      ],
+      "primaryKey": "id"
+    }
+  }]
+}

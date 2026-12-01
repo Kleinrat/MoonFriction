@@ -1,6 +1,6 @@
 name = "Kleinrat/frictionless"
 
-version = "0.24.0"
+version = "0.25.0"
 
 readme = "README.md"
 
@@ -10,7 +10,7 @@ repository = "https://github.com/Kleinrat/MoonFriction"
 
 keywords = [ "frictionless", "datapackage", "table-schema", "csv" ]
 
-description = "Frictionless Frictionless Data Package and Table Schema tools for MoonBit"
+description = "Frictionless Data Package and Table Schema tools for MoonBit"
 
 preferred_target = "js"
 

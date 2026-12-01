@@ -1,6 +1,6 @@
 # MoonFriction
 
-**[打开 CSV 规则试验台](https://kleinrat.github.io/MoonFriction/)**　用样例或自己的 CSV 比较规则，比较前后两版的判定。遇到重复编号可展开两条原始记录，核对首次出现的位置。浏览器本地计算，支持下载[离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.24.0/MoonFriction-0.24.0-trial.html)。[模拟试用记录](docs/TRIAL.md)
+**[打开 CSV 规则试验台](https://kleinrat.github.io/MoonFriction/)**　用样例或自己的 CSV 比较规则，比较前后两版的判定。遇到重复编号可展开两条原始记录，核对首次出现的位置。浏览器本地计算，支持下载[离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.25.0/MoonFriction-0.25.0-trial.html)。[模拟试用记录](docs/TRIAL.md)
 
 **[试用两表对账](https://kleinrat.github.io/MoonFriction/#reconcile)**　选择设备台账和借用明细，按一个编号或两列组合查出漏填、漏登记和重号。核对前可预览编号并选择是否忽略首尾空白。只有少量明细能在台账中找到时，页面会列出匹配条数，供你决定是否换列。读取失败会指出具体文件。核对完成后可下载含全部问题行号的 CSV。MoonBit 库与 Windows 命令行也能运行同一个检查。[用法与独立 SQL 对照](docs/RECONCILIATION.md)
 
@@ -13,11 +13,11 @@
 
 把 CSV、字段定义和表间关系放在一个标准数据包中：读取描述文件，转换字段类型，检查约束、主键和外键，再导出其他工具能够读取的数据包。
 
-多表规划器可以在读取数据前列出表间依赖、识别循环引用，并估算外键校验的工作量。普通包校验会自动合并可共用的索引和来源表遍历。[多表规划示例与 SQL 对照](docs/RELATIONSHIP-PLAN.md) · [持久化索引示例与十轮验证](docs/INDEX-SNAPSHOTS.md) · [外存校验与百万行实测](docs/EXTERNAL-VALIDATION.md) · [小数据内存索引](docs/FOREIGN-KEY-INDEX.md) · [符合性实测报告](docs/CONFORMANCE.md) · [规范覆盖范围](docs/COMPATIBILITY.md) · [Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.24.0)
+多表规划器可以在读取数据前列出表间依赖、识别循环引用，并估算外键校验的工作量。普通包校验会自动合并可共用的索引和来源表遍历。[多表规划示例与 SQL 对照](docs/RELATIONSHIP-PLAN.md) · [持久化索引示例与十轮验证](docs/INDEX-SNAPSHOTS.md) · [外存校验与百万行实测](docs/EXTERNAL-VALIDATION.md) · [小数据内存索引](docs/FOREIGN-KEY-INDEX.md) · [符合性实测报告](docs/CONFORMANCE.md) · [规范覆盖范围](docs/COMPATIBILITY.md) · [Mooncakes 安装入口](https://mooncakes.io/docs/Kleinrat/frictionless@0.25.0)
 
 [持续集成](https://github.com/Kleinrat/MoonFriction/actions) · [测试记录](docs/TESTING-2026-11-29.md) · [版本更新](CHANGELOG.md)
 
-**Windows x64 用户**可以[下载便携版 ZIP](https://github.com/Kleinrat/MoonFriction/releases/download/v0.24.0/MoonFriction-0.24.0-windows-x64.zip)，解压后运行随包示例。包内含运行时，无需安装开发工具。[PowerShell 使用说明](docs/zh/windows.md)
+**Windows x64 用户**可以[下载便携版 ZIP](https://github.com/Kleinrat/MoonFriction/releases/download/v0.25.0/MoonFriction-0.25.0-windows-x64.zip)，解压后运行随包示例。包内含运行时，无需安装开发工具。[PowerShell 使用说明](docs/zh/windows.md)
 
 **规则改动会影响哪些数据？** 在 IANA 2025b 的 312 条时区记录上，将国家代码列限制为两个字符，会让原本通过的 34 条记录失败。`schema impact` 一次读取 CSV，给出新增失败、恢复通过的记录数和 CSV 行号。[三分钟复验及工程证据](docs/SCHEMA-IMPACT.md)
 
@@ -37,6 +37,8 @@
 公开数据接入示例使用 IANA tzdb 2025b 的 312 条时区记录，比较两版规则并定位受影响的 34 条记录。[可复现步骤与结果](examples/iana-tzdb/README.md)
 
 ## 按标准交换数据
+
+音乐目录中的引号、逗号和反斜杠可以通过 CSV 方言声明传递。Chinook 示例把 3,503 个曲名与 SQLite 原表逐条比对，改动两条输入后可定位三处关系错误。[三条测站记录的快速示例](examples/escaped-csv) · [曲库复验与支持范围](docs/CSV-EXCHANGE.md)
 
 [仓库发货示例](examples/standard-exchange/README.md)演示 Table Schema 的日期、数值、布尔和键规则，并用 Frictionless Framework 独立验证导出结果。该示例还提供通用 Data Package，包含本地文件分片、内嵌 JSON 和 HTTP(S) 引用。`validate` 可把前两种资源放在同一数据包校验跨表外键。要读取可信 HTTP(S) 资源或远程描述符，可在命令后加上 `--allow-remote`。`inspect-package` 和 `export-package` 提供通用包描述符检查及导出。
 
@@ -187,7 +189,7 @@ node scripts/infer.mjs examples/shop/products.csv
 
 ```sh
 moon update
-moon add Kleinrat/frictionless@0.24.0
+moon add Kleinrat/frictionless@0.25.0
 ```
 
 在调用包的 `moon.pkg` 中加入：
@@ -219,7 +221,8 @@ API 主入口：
 | `parse_data_package` / `DataResource::read` | 读取通用包描述符并通过宿主解析资源 |
 | `parse_descriptor` | 读取用于表格校验的数据包描述符 |
 | `parse_table_schema` / `validate_table_schema` | 不建数据包，直接解析并校验单表的 Table Schema |
-| `input_from_csv` | 将默认 CSV 方言转换成表输入 |
+| `input_from_csv` | 将常规 CSV 转换成表输入 |
+| `parse_tabular_csv_settings`、`TabularCsvSettings::decode` | 从方言描述读取使用转义符的表头和字段 |
 | `input_from_json` / `validate_json_table` | 批量 JSON 行输入与类型化校验 |
 | `infer_table_schema` | 从表头和样本生成保守的规则草稿 |
 | `cast_cell` | 在缺失值匹配之后转换逻辑类型 |

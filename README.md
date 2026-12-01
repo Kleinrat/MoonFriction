@@ -44,6 +44,8 @@
 
 ## 独立业务接入示例
 
+**MoonRainflow 的 CSV 导出。** 已向其原仓提交 CI 接入提案。fork 上用真实 CLI 输出验证了 7 条循环记录和仅有表头的空文件。将一个循环权重从 2 改为 3，校验器准确定位到第 4 行。[集成记录、上游 PR 和复跑命令](docs/MOONRAINFLOW-CI.md)
+
 [物资借用检查工具](examples/asset-loans/README.md)是独立 MoonBit 模块，从 Mooncakes 安装0.2.1，不导入本仓库源码。覆盖规则草稿、人工确认、关联数据检查、JSON申请字段检查和导出；属于合成业务演示，尚无真实试用反馈。
 
 ## 运行

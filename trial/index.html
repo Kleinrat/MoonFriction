@@ -49,7 +49,7 @@
 <label class="pair-toggle"><input type="checkbox" id="lookup-trim">忽略编号首尾空白</label>
 <p id="lookup-policy" class="note"></p><button type="submit">开始对账</button></form>
 <p id="lookup-status" role="status" aria-live="polite"></p></section>
-<section id="lookup-result" class="panel" hidden><h2 id="lookup-result-title" tabindex="-1">对账结果</h2><p id="lookup-totals"></p><p id="lookup-policy-result" class="note"></p><div id="lookup-warning" hidden><p>两列没有共同编号。请先核对所选列；如果确实没有交集，可继续使用这份结果。</p><button id="lookup-remap" class="secondary" type="button">重新选择编号列</button></div>
+<section id="lookup-result" class="panel" hidden><h2 id="lookup-result-title" tabindex="-1">对账结果</h2><p id="lookup-totals"></p><p id="lookup-policy-result" class="note"></p><div id="lookup-warning" hidden><p id="lookup-warning-text"></p><button id="lookup-remap" class="secondary" type="button">重新选择编号列</button> <button id="lookup-keep" class="secondary" type="button">保留当前选列</button></div>
 <div id="lookup-findings"></div><div class="actions"><button id="lookup-csv" type="button">下载全部问题 CSV</button><button id="lookup-save" class="secondary" type="button">下载 JSON 摘要</button></div></section>
 </section></main>
 <footer><a href="https://github.com/Kleinrat/MoonFriction/issues/new?template=trial.yml" target="_blank" rel="noopener noreferrer">填写试用反馈</a>

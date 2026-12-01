@@ -1,5 +1,6 @@
 const auditDemo = @@AUDIT@@;
 const ledger = {master:null, detail:null};
+const readFailures = {master:null, detail:null};
 const revisions = {master:0, detail:0};
 let latestAudit;
 const chosenPrimary = {master:null, detail:null};
@@ -23,7 +24,10 @@ selectMode();
 function clearAudit() {
   latestAudit = null;
   get('lookup-result').hidden = true;
-  get('lookup-status').textContent = '';
+  get('lookup-status').textContent = sides.flatMap(side => {
+    const failure = readFailures[side];
+    return failure ? [tableLabels[side] + '读取失败（' + failure.name + '）。' + failure.reason] : [];
+  }).join(' ');
 }
 
 function refreshPreview() {
@@ -55,7 +59,11 @@ function matchingColumn(columns, name) {
 
 function refreshFiles() {
   clearAudit();
-  for (const side of sides) get(side + '-name').textContent = ledger[side] ? tableLabels[side] + ' · ' + ledger[side].name : '';
+  for (const side of sides) {
+    const file = ledger[side] ?? readFailures[side];
+    const state = readFailures[side] ? '（读取失败）' : '';
+    get(side + '-name').textContent = file ? tableLabels[side] + ' · ' + file.name + state : '';
+  }
   get('lookup-form').hidden = !ledger.master || !ledger.detail;
   const check = get('lookup-composite');
   const singleColumn = sides.some(s => ledger[s] && ledger[s].columns.length < 2);
@@ -113,6 +121,7 @@ for (const side of sides) {
     if (!file) return;
     const revision = ++revisions[side];
     ledger[side] = null;
+    readFailures[side] = null;
     refreshFiles();
     try {
       if (!file.size) throw Error('CSV 是空的，请保留表头后重试。');
@@ -125,13 +134,19 @@ for (const side of sides) {
       if (!csv.trim()) throw Error('CSV 是空的，请保留表头后重试。');
       setLookupFile(side, file.name, csv);
     } catch (error) {
-      if (revision === revisions[side]) get('lookup-status').textContent = tableLabels[side] + '读取失败。' + error.message;
+      if (revision !== revisions[side]) return;
+      readFailures[side] = {name:file.name, reason:error instanceof DOMException ? '无法读取该文件，请重新选择。' : error.message};
+      refreshFiles();
     }
   };
   get(side + '-key').onchange = () => { chosenPrimary[side] = get(side + '-key').value; refreshPreview(); };
   get(side + '-extra').onchange = refreshPreview;
 }
 get('lookup-trim').onchange = refreshPreview;
+get('lookup-keep').onclick = () => {
+  get('lookup-warning').hidden = true;
+  get('lookup-result-title').focus();
+};
 get('lookup-remap').onclick = () => get('detail-key').focus();
 get('lookup-composite').onchange = () => { refreshFiles(); };
 
@@ -157,8 +172,15 @@ function showAudit() {
   const report = result.report;
   latestAudit = {version, master_columns:masterKeys, detail_columns:detailKeys, max_examples:5, trim_keys:trim, ...result};
   get('lookup-totals').textContent = '台账 ' + report.master_rows + ' 条，明细 ' + report.detail_rows + ' 条。其中 ' + report.matched + ' 条明细唯一匹配，' + (report.detail_rows-report.matched) + ' 条明细需要处理。';
-  get('lookup-warning').hidden = !(report.master_rows > report.empty_master.count && report.detail_rows > report.empty_reference.count &&
-    report.matched === 0 && report.ambiguous_reference.count === 0);
+  const comparable = report.detail_rows - report.empty_reference.count;
+  const overlap = report.matched + report.ambiguous_reference.count;
+  const warn = report.master_rows > report.empty_master.count && comparable > 0 && overlap * 3 <= comparable;
+  get('lookup-warning').hidden = !warn;
+  if (warn) {
+    const counts = comparable + ' 条已填编号的明细中，有 ' + overlap + ' 条能在台账中找到。';
+    const hint = overlap === 0 ? '两列没有共同编号。' : '只有少量明细编号出现在台账中。';
+    get('lookup-warning-text').textContent = hint + counts + '请核对所选列。如果台账确实缺少记录，可以保留当前选列。';
+  }
   const affected = preview.master.whitespace_rows + preview.detail.whitespace_rows;
   get('lookup-policy-result').textContent = trim ? '已忽略首尾空白，影响 ' + affected + ' 条记录。报告保留原始编号。' :
     (affected ? '严格匹配。有 ' + affected + ' 条记录的编号含首尾空白。' : '严格匹配。');
@@ -197,7 +219,7 @@ get('lookup-csv').onclick = () => {
   else get('lookup-status').textContent = out.message;
 };
 get('lookup-demo').onclick = () => {
-  for (const s of sides) { revisions[s]++; ledger[s] = null; chosenPrimary[s] = null; }
+  for (const s of sides) { revisions[s]++; ledger[s] = null; readFailures[s] = null; chosenPrimary[s] = null; }
   get('lookup-composite').checked = false;
   get('lookup-trim').checked = false;
   setLookupFile('master','设备台账（合成样例）',auditDemo.master);

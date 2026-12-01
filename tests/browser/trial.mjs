@@ -106,8 +106,8 @@ try {
     assert.equal(audit.report.unused_master_keys.examples[0].key[0],'003');
     assert.deepEqual(audit.report.ambiguous_reference.examples[0].master_lines,[[3,4],[5,5]]);
     assert.doesNotMatch(JSON.stringify(audit),/投影仪|设备台账（合成样例）/);
-    const upload = (side, csv) => page.locator('#'+side+'-file').setInputFiles({
-      name:side+'.csv', mimeType:'text/csv', buffer:Buffer.from(csv)
+    const upload = (side, csv, name = side+'.csv') => page.locator('#'+side+'-file').setInputFiles({
+      name, mimeType:'text/csv', buffer:Buffer.from(csv)
     });
     await upload('master','site,id\r\nA,01\r\nB,01');
     await page.getByText(/台账 · master.csv/).waitFor();
@@ -167,8 +167,57 @@ try {
     const csvReport = await download('下载全部问题 CSV');
     assert.ok(csvReport.startsWith('\uFEFF问题分类,所在表'));
     assert.match(csvReport,/明细找不到编号,明细,2,2/);
+    // Only the fourth value of this wrong column happens to match.
+    await prepared('detail','借用编号,设备号\nL1,001\nL2,002\nL3,009\n001,003');
+    await prepared('master','设备编号,名称\n001,投影仪\n002,测量仪\n003,相机');
+    await page.getByLabel('明细编号列').selectOption('借用编号');
+    await btn('开始对账').click();
+    const warning = page.locator('#lookup-warning');
+    assert.match(await warning.innerText(), /4 条已填编号的明细中，有 1 条能在台账中找到/);
+    const beforeKeep = await download('下载全部问题 CSV');
+    await btn('保留当前选列').click();
+    assert.ok(await warning.isHidden());
+    assert.equal(await download('下载全部问题 CSV'),beforeKeep);
+    assert.equal(await page.locator('#detail-key').inputValue(),'借用编号');
+    await btn('开始对账').click();
+    await btn('重新选择编号列').click();
+    await page.getByLabel('明细编号列').selectOption('设备号');
+    await btn('开始对账').click();
+    assert.ok(await warning.isHidden());
+    assert.match(await page.locator('#lookup-totals').innerText(), /3 条明细唯一匹配/);
+
+    // An ambiguous reference exists in the master. An unfilled reference is incomparable.
+    await prepared('master','编号,名称\nA,一\nA,二');
+    await prepared('detail','编号,名称\nA,一\nB,二\nC,三\n,四');
+    await btn('开始对账').click();
+    assert.match(await warning.innerText(), /3 条已填编号的明细中，有 1 条能在台账中找到/);
+    await prepared('detail','编号,名称\nA,一\nB,二\n,三\n,四');
+    await btn('开始对账').click();
+    assert.ok(await warning.isHidden());
+    await prepared('detail','编号,名称\n,一');
+    await btn('开始对账').click();
+    assert.ok(await warning.isHidden());
+
+    const fileStatus = page.locator('#lookup-status');
+    const failedMaster = '空台账 & 盘点.csv';
+    const failedDetail = '列数错误的明细.csv';
+    await upload('master','',failedMaster);
+    await fileStatus.getByText(/空台账 & 盘点\.csv.*CSV 是空的/).waitFor();
+    await upload('detail','id,名称\n001,一,多列',failedDetail);
+    await fileStatus.getByText(/列数错误的明细\.csv.*第 2 行/).waitFor();
+    assert.match(await fileStatus.innerText(), /空台账 & 盘点\.csv/);
+    assert.match(await page.locator('#master-name').innerText(), /空台账 & 盘点\.csv（读取失败）/);
+    assert.match(await page.locator('#detail-name').innerText(), /列数错误的明细\.csv（读取失败）/);
+    await prepared('master','编号\n001');
+    assert.doesNotMatch(await fileStatus.innerText(), /空台账/);
+    assert.match(await fileStatus.innerText(), /列数错误的明细/);
+    assert.ok(await page.locator('#lookup-form').isHidden());
+    await prepared('detail','编号\n001');
+    assert.equal(await fileStatus.innerText(),'');
+    await btn('开始对账').click();
+    assert.match(await page.locator('#lookup-totals').innerText(), /1 条明细唯一匹配/);
     await upload('master','');
-    await page.locator('#lookup-status').getByText(/CSV 是空的，请保留表头/).waitFor();
+    await fileStatus.getByText(/CSV 是空的，请保留表头/).waitFor();
     assert.ok(await page.locator('#lookup-result').isHidden());
     assert.ok(await fits());
     await page.getByRole('link',{name:'单表规则',exact:true}).click();

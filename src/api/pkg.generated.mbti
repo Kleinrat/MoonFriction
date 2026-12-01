@@ -36,6 +36,8 @@ pub fn open_disk_csv(DiskPlan, Int32, Int32, Int32, String, Int32, (String) -> U
 
 pub fn open_disk_plan(String) -> DiskPlan
 
+pub fn open_schema_impact_csv(String, String, String, String, Int32) -> CsvSession
+
 pub fn open_snapshot_csv(SnapshotHandle, Int32, Bool, Int32, String, (String, String, Int32, Int32, Int32) -> Unit, (String, Int32, Int32) -> Unit) -> CsvSession
 
 pub fn open_snapshot_plan(String, String, String) -> SnapshotHandle

@@ -16,6 +16,8 @@ node scripts/cli.mjs validate-stream "$d/single-country.schema.json" "$d/zones.c
 
 第一条校验通过全部 312 条记录，包括时区标识主键检查。比较结果显示 country_codes 的 maxLength 从未设置变为 2。最后一条命令完成扫描、报告 34 个 maxLength 错误并退出 1。第 85 条 Europe/Zurich 的原值是 `CH,DE,LI`。源表允许一个时区对应多个国家代码，导入这份数据时应保留完整列表。独立参考工具 Frictionless Framework 5.21.0 给出了相同的 34 条受影响记录；该对照已加入仓库参考测试。
 
+要直接区分新增错误与既有错误，可运行 `node scripts/cli.mjs schema impact examples/iana-tzdb/schema.json examples/iana-tzdb/single-country.schema.json examples/iana-tzdb/zones.csv`。报告按记录归类，并定位到原 CSV。[双向对照与退出码](../../docs/SCHEMA-IMPACT.md)
+
 ## 来源及转换
 
 归档固定为 tzdata2025b，源文件为 zone1970.tab。文件头声明其属于公有领域。这里只跳过注释和空行，保留每条数据记录，将第三列时区标识移至首列，为缺省的第四列备注补空字符串，并使用标准 CSV 引号保留值中的逗号。坐标保留上游原文。[源表说明](https://github.com/eggert/tz/blob/2025b/zone1970.tab) · [上游许可](https://github.com/eggert/tz/blob/2025b/LICENSE)

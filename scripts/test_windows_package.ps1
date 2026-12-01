@@ -37,6 +37,9 @@ try {
         [IO.File]::WriteAllText($csv, ("id,title","1,笔记本","2,钢笔","" -join [Environment]::NewLine), $unicode)
         $valid = Run-Cli 0 @('validate', $manifest)
         Require ($valid.ok -and $valid.resources[0].rows -eq 2) 'UTF-8 BOM/CRLF sample failed'
+        $iana = Join-Path $app 'examples/iana-tzdb'
+        $change = Run-Cli 1 @('schema', 'impact', "$iana/schema.json", "$iana/single-country.schema.json", "$iana/zones.csv", '--max-examples', '1')
+        Require ($change.complete -and $change.impact.newly_invalid -eq 34 -and $change.impact.regressions.Count -eq 1) 'Schema impact mismatch'
         $plan = Run-Cli 0 @('plan', $manifest, '--analyze')
         Require ($plan.relationships.plan.relationshipCount -eq 1) 'Missing relationship'
         $bad = Run-Cli 1 @('validate', '.\MoonFriction\examples\broken-foreign-key\datapackage.json')

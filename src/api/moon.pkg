@@ -19,6 +19,7 @@ options(
         "merge_disk_runs",
         "new_disk_cursor",
         "scan_disk_line",
+        "open_schema_impact_csv",
         "open_csv_stream",
         "open_csv_stream_dialect",
         "push_csv_chunk",

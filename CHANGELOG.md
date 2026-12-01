@@ -1,5 +1,10 @@
 # 更新记录
 
+## 0.19.0 — 2026-12-01
+
+- 新增可嵌入的 MoonBit `SchemaImpact` 和 `schema impact` 命令。一次读取 CSV，对比两版规则的逐行结果，提供限量样例和物理行号。可按退出码在 CI 中拦截新引入的数据错误。
+- 增加 IANA 时区记录与 SQLite 逐行对照、主键诊断优先级回归、独立消费者与 Windows 便携包测试。[使用与复验](docs/SCHEMA-IMPACT.md)
+
 ## 0.18.0 — 2026-11-30
 
 - 提供 Windows x64 便携 CLI、内置 Node.js 运行时和两个离线数据包示例。解压后可从 PowerShell 或命令提示符运行。

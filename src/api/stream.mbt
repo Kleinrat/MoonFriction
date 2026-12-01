@@ -13,6 +13,7 @@ pub struct CsvSession {
   priv record_limit : Int32
   priv mut record_size : Int32
   priv visit : ((Array[String], Int32, Int32, Int32) -> Unit)?
+  priv impact : @core.SchemaImpact?
   priv validator : @core.RowValidator?
   priv header : Array[String]
   priv name : String
@@ -98,6 +99,7 @@ fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
     record_limit: 0,
     record_size: 0,
     validator: None,
+    impact: None,
     header: [],
     name,
     settings,
@@ -296,6 +298,15 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
             )
           }),
         ),
+      } : Json).stringify()
+  }
+  if session.impact is Some(impact) {
+    let summary = impact.finish()
+    return (
+      {
+        "ok": summary.newly_invalid == 0,
+        "complete": true,
+        "impact": @json.to_json(summary),
       } : Json).stringify()
   }
   if session.visit is Some(_) {

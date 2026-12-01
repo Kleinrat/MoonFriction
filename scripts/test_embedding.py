@@ -10,6 +10,7 @@ with tempfile.TemporaryDirectory(prefix='moonfriction-embedding-') as temporary:
     for directory, source in [
         ('consumer', ROOT / 'src/main/main.mbt'),
         ('standalone', ROOT / 'examples/standalone-consumer/main.mbt'),
+        ('impact', ROOT / 'examples/impact-consumer/main.mbt'),
         ('rows', ROOT / 'examples/row-consumer/main.mbt'),
         ('relationships', ROOT / 'examples/relationship-consumer/main.mbt'),
         ('snapshot', ROOT / 'examples/snapshot-consumer/main.mbt'),
@@ -34,6 +35,8 @@ with tempfile.TemporaryDirectory(prefix='moonfriction-embedding-') as temporary:
         elif consumer.name == 'standalone':
             assert 'Standalone valid: false' in result.stdout, result.stdout
             assert 'First code: primary-key-duplicate' in result.stdout, result.stdout
+        elif consumer.name == 'impact':
+            assert result.stdout.splitlines() == ['new failures: 1, recoveries: 1', 'first affected row: 1']
         elif consumer.name == 'relationships':
             assert result.stdout.splitlines() == ['first batch: 0 errors, 2 planned indexes', 'teams row 1: lead foreign-key']
         elif consumer.name == 'snapshot':

@@ -239,6 +239,23 @@ pub struct ForeignKeyIndex {
 pub fn ForeignKeyIndex::new(Table, Array[String]) -> Result[Self, Diagnostic]
 pub fn ForeignKeyIndex::validate(Self, Table, Array[String]) -> Array[Diagnostic]
 
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ImpactExample {
+  diagnostic : Diagnostic
+  lines : (Int32, Int32)?
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ImpactSummary {
+  rows : Int32
+  accepted_by_both : Int32
+  invalid_in_both : Int32
+  newly_invalid : Int32
+  newly_valid : Int32
+  regressions : Array[ImpactExample]
+  recoveries : Array[ImpactExample]
+}
+
 #derive(@debug.Debug, @json.ToJson)
 pub(all) struct InferenceHint {
   field : String
@@ -343,6 +360,13 @@ pub(all) struct SchemaChange {
   after : @json.Json
   members : Array[@json.Json]?
 }
+
+pub struct SchemaImpact {
+  // private fields
+}
+pub fn SchemaImpact::feed(Self, Array[String], lines? : (Int32, Int32)) -> Unit
+pub fn SchemaImpact::finish(Self) -> ImpactSummary
+pub fn SchemaImpact::new(String, TableSchema, TableSchema, Array[String], max_examples? : Int32) -> Result[Self, Array[Diagnostic]]
 
 #derive(@debug.Debug)
 pub(all) struct SchemaInference {

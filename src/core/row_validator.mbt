@@ -8,6 +8,7 @@ pub(all) struct RowSummary {
 ///|
 struct ErrorSample {
   limit : Int32
+  mut latest : Diagnostic?
   mut count : Int64
   errors : Array[Diagnostic]
 }
@@ -15,6 +16,7 @@ struct ErrorSample {
 ///|
 fn ErrorSample::record(self : ErrorSample, error : Diagnostic) -> Unit {
   self.count += 1
+  self.latest = Some(error)
   if self.errors.length() < self.limit {
     self.errors.push(error)
   }
@@ -100,8 +102,8 @@ pub fn RowValidator::new(
       }
     }),
     keys: @hashset.HashSet([]),
-    field_errors: { limit: max_errors, count: 0, errors: [], },
-    key_errors: { limit: max_errors, count: 0, errors: [], },
+    field_errors: { limit: max_errors, latest: None, count: 0, errors: [], },
+    key_errors: { limit: max_errors, latest: None, count: 0, errors: [], },
     rows: 0,
     json_mode: None,
   })

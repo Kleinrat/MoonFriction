@@ -4,7 +4,7 @@ import {createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_csv_stream_dialect,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
+import {relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
 const packageFileLimit = 16 * 1024 * 1024;
 const decode = (bytes, encoding = 'utf-8') => new TextDecoder(encoding, {fatal: true}).decode(bytes);
 const isRemote = value => /^https?:\/\//i.test(value);
@@ -320,15 +320,21 @@ export async function checkJsonFiles(descriptorPath, mappings) {
 }
 // Node owns file handles and UTF-8 decoder state; MoonBit owns CSV and validation.
 export async function validateStream(schemaPath, csvPath, args = [], highWaterMark = 65536) {
+  const {dialect, limit} = await streamOptions(args, '--max-errors');
+  const session = open_csv_stream_dialect(decode(await readFile(schemaPath)), path.basename(csvPath), dialect, limit);
+  return readCsvSession(session, csvPath, highWaterMark);
+}
+
+async function streamOptions(args, limitFlag) {
   const options = new Map();
   for (let i = 0; i < args.length; i += 2) {
     const flag = args[i];
-    if (!['--max-errors', '--delimiter', '--quote', '--dialect'].includes(flag) ||
+    if (![limitFlag, '--delimiter', '--quote', '--dialect'].includes(flag) ||
         i + 1 >= args.length || options.has(flag)) throw Error('Invalid stream option: ' + flag);
     options.set(flag, args[i + 1]);
   }
-  const max = options.get('--max-errors') ?? '10';
-  if (!/^\d+$/.test(max) || Number(max) > 2147483647) throw Error('Invalid --max-errors');
+  const max = options.get(limitFlag) ?? '10';
+  if (!/^\d+$/.test(max) || Number(max) > 2147483647) throw Error('Invalid ' + limitFlag);
   const delimiter = options.get('--delimiter') ?? ',';
   const quote = options.get('--quote') ?? '"';
   if (options.has('--dialect') && (options.has('--delimiter') || options.has('--quote'))) {
@@ -336,8 +342,17 @@ export async function validateStream(schemaPath, csvPath, args = [], highWaterMa
   }
   const dialect = options.has('--dialect') ? decode(await readFile(options.get('--dialect'))) :
     JSON.stringify({delimiter: delimiter === 'tab' ? '\t' : delimiter, quoteChar: quote});
-  const session = open_csv_stream_dialect(decode(await readFile(schemaPath)), path.basename(csvPath),
-    dialect, Number(max));
+  return {dialect, limit: Number(max)};
+}
+
+export async function schemaImpact(oldPath, newPath, csvPath, args = [], highWaterMark = 65536) {
+  const {dialect, limit} = await streamOptions(args, '--max-examples');
+  const [before, after] = await Promise.all([oldPath, newPath].map(async file => decode(await readFile(file))));
+  const session = open_schema_impact_csv(before, after, path.basename(csvPath), dialect, limit);
+  return readCsvSession(session, csvPath, highWaterMark);
+}
+
+async function readCsvSession(session, csvPath, highWaterMark) {
   if (push_csv_chunk(session, '')) {
     const decoder = new TextDecoder('utf-8', {fatal:true});
     for await (const bytes of createReadStream(csvPath, {highWaterMark})) {
@@ -385,6 +400,16 @@ if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLT
       process.exitCode = JSON.parse(result).ok ? 0 : 1;
     } catch (error) {
       console.error(JSON.stringify({ok:false,error:error.message}));
+      process.exitCode = 2;
+    }
+  } else if (command === 'schema' && file === 'impact' && args.length >= 3) {
+    try {
+      const [before, after, csv, ...options] = args;
+      const report = await schemaImpact(before, after, csv, options);
+      console.log(JSON.stringify(report, null, 2));
+      process.exitCode = report.complete ? (report.ok ? 0 : 1) : 2;
+    } catch (error) {
+      console.error(JSON.stringify({ok: false, complete: false, error: error.message}));
       process.exitCode = 2;
     }
   } else if (command === 'plan' && file) {
@@ -447,7 +472,7 @@ if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLT
       process.exitCode = 2;
     }
   } else if(!['inspect','validate','export','validate-json','validate-stream'].includes(command)||!file||((command==='export'||command==='validate-json'||command==='validate-stream')&&!destination)){
-    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
+    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs schema impact OLD.json NEW.json DATA.csv [--max-examples N] [--dialect FILE]\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
   }else{
     try{
       let bundle;

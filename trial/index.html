@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="@@POLICY@@">
+<title>CSV 规则试验台 · MoonFriction</title><style>@@STYLE@@</style></head>
+<body><header><div class="bar"><strong><span class="mark" aria-hidden="true"></span>MoonFriction</strong><span>v@@VERSION@@</span></div></header>
+<main><h1>一条新规则，会影响哪些行？</h1>
+<p class="intro">用样例看一次结果，或选取自己的 CSV。文件只在当前浏览器处理。</p>
+<section class="choices" aria-label="选择数据">
+<article><h2>IANA 时区样例</h2><p>把国家代码限制为两个字符，看看哪些时区会受影响。</p><button id="demo" type="button">运行时区样例</button></article>
+<article><h2>自己的 CSV</h2><p>选一列，试试必填、唯一或长度规则。支持带表头的 UTF-8 逗号分隔文件，上限 1 MiB。</p><button class="secondary" type="button" id="choose">选择 CSV 文件</button><input id="file" type="file" accept=".csv,text/csv" hidden></article>
+</section>
+<noscript>此试验台需要启用 JavaScript 才能在本机分析文件。</noscript>
+<p id="status" role="status" aria-live="polite"></p>
+<section id="editor" class="panel" aria-labelledby="rules-title" hidden>
+<h2 id="rules-title" tabindex="-1">试改一条规则</h2><p id="dataset"></p>
+<form id="rules"><div class="controls">
+<label><span id="field-label">字段</span><select id="field" aria-labelledby="field-label"></select></label>
+<label><span id="rule-label">新规则</span><select id="rule" aria-labelledby="rule-label"></select></label>
+<label id="bound-label" hidden>最多字符数<input id="bound" type="number" min="0" max="2147483647" step="1" value="2"></label>
+</div><p id="baseline" class="note"></p><button type="submit">比较新旧规则</button></form>
+</section>
+<section id="result" class="panel" aria-labelledby="result-title" hidden>
+<h2 id="result-title" tabindex="-1">比较结果</h2><p id="summary"></p>
+<div class="metrics">
+<div><strong id="newbad"></strong><span>新增失败</span></div>
+<div><strong id="newgood"></strong><span>恢复通过</span></div>
+<div><strong id="bothok"></strong><span>始终通过</span></div>
+<div><strong id="bothbad"></strong><span>两版均失败</span></div></div>
+<h3 id="examples-title">受影响的记录</h3><div id="examples"></div>
+<div class="actions"><button class="secondary" type="button" id="swap">交换新旧规则</button>
+<button class="secondary" type="button" id="save">下载当前目标规则</button>
+<button class="secondary" type="button" id="record">下载试用记录</button></div>
+<p class="note">记录只含版本、规则种类和汇总数。下载后可补充你的预期、实际结果和建议。</p>
+</section></main>
+<footer><a href="https://github.com/Kleinrat/MoonFriction/issues/new?template=trial.yml" target="_blank" rel="noopener noreferrer">填写试用反馈</a>
+<a href="https://github.com/Kleinrat/MoonFriction" target="_blank" rel="noopener noreferrer">项目源码</a>
+<details><summary>许可证与数据来源</summary><pre>@@NOTICES@@</pre></details></footer>
+<script type="module">@@APP@@</script></body></html>

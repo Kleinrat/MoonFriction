@@ -1,0 +1,33 @@
+name: CSV 试用反馈
+description: 记录一次规则变更试用的预期、结果或卡住的步骤
+title: "[试用反馈] "
+body:
+  - type: markdown
+    attributes:
+      value: "此反馈公开可见。请用概括或脱敏例子描述，原始 CSV、文件路径和个人信息请保留在本机。"
+  - type: dropdown
+    id: data
+    attributes:
+      label: 使用了哪种数据？
+      options: ["自己的 CSV", "内置 IANA 样例", "两者都试过"]
+    validations:
+      required: true
+  - type: textarea
+    id: intention
+    attributes:
+      label: 打算检查什么，预期会发生什么？
+      placeholder: 例如，借用记录里每个单号都应当唯一。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 实际看到了什么，接下来如何处理？
+      description: 可粘贴网页下载的试用记录摘要；如果没跑通，请写到哪一步卡住了。
+    validations:
+      required: true
+  - type: textarea
+    id: friction
+    attributes:
+      label: 哪个步骤可以改进？
+      placeholder: 可附浏览器和项目版本。

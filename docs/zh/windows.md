@@ -1,6 +1,6 @@
 # 在 Windows 上使用 MoonFriction
 
-从 [0.19.0 发布页](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.19.0) 下载 `MoonFriction-0.19.0-windows-x64.zip`。右键选择「全部解压」，进入含有 `moonfriction.cmd` 的 `MoonFriction` 文件夹，在资源管理器地址栏输入 `powershell` 并回车。便携包包含 Node.js 24 的 x64 运行时、编译后的 MoonBit 核心、订单样例和 IANA 时区样例，首次运行即可离线使用。
+从 [0.20.0 发布页](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.20.0) 下载 `MoonFriction-0.20.0-windows-x64.zip`。右键选择「全部解压」，进入含有 `moonfriction.cmd` 的 `MoonFriction` 文件夹，在资源管理器地址栏输入 `powershell` 并回车。便携包包含 Node.js 24 的 x64 运行时、编译后的 MoonBit 核心、订单样例和 IANA 时区样例，首次运行即可离线使用。
 
 ## 验证第一张订单
 
@@ -25,7 +25,7 @@ $d = '.\examples\iana-tzdb'
 .\moonfriction.cmd schema impact "$d\schema.json" "$d\single-country.schema.json" "$d\zones.csv" --max-examples 3
 ```
 
-312 条时区记录中有 34 条因新规则而失败。命令返回 1，并给出前三条新增失败的记录及其 CSV 行号。交换两个规则文件后，报告 34 条恢复通过。[完整说明与对照实验](https://github.com/Kleinrat/MoonFriction/blob/v0.19.0/docs/SCHEMA-IMPACT.md)
+312 条时区记录中有 34 条因新规则而失败。命令返回 1，并给出前三条新增失败的记录及其 CSV 行号。交换两个规则文件后，报告 34 条恢复通过。[完整说明与对照实验](https://github.com/Kleinrat/MoonFriction/blob/v0.20.0/docs/SCHEMA-IMPACT.md)
 
 ## 检查自己的数据
 
@@ -46,7 +46,7 @@ $package = '.\examples\shop\datapackage.json'
 .\moonfriction.cmd index validate $package '.\商品.sqlite'
 ```
 
-首次导出使用一个新目录。索引文件请放在支持硬链接的本地 NTFS 卷；首次创建使用新文件名。更新数据后用 `index update` 刷新索引。若要校验下载完整性，可在解压前执行 `Get-FileHash .\MoonFriction-0.19.0-windows-x64.zip -Algorithm SHA256`，与同一发布页的校验值核对。
+首次导出使用一个新目录。索引文件请放在支持硬链接的本地 NTFS 卷；首次创建使用新文件名。更新数据后用 `index update` 刷新索引。若要校验下载完整性，可在解压前执行 `Get-FileHash .\MoonFriction-0.20.0-windows-x64.zip -Algorithm SHA256`，与同一发布页的校验值核对。
 
 ## 从源码构建
 

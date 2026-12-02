@@ -26,4 +26,12 @@ Action 使用 GitHub runner 的 Node.js 24 和随版本提交的 MoonBit 编译�
 
 验证使用项目作者的 MoonRainflow fork 和专用分支。七行样本来自上游公开的计算结果。只在接收方副本中改变第 4 行的终点，恢复时也只改这个值。原仓 PR 的采纳状态可单独查看。[接收方工作流与提交](https://github.com/Kleinrat/MoonRainflow/tree/verification/row-rules-action) · [运行列表](https://github.com/Kleinrat/MoonRainflow/actions/workflows/cycle-csv-contract.yml?query=branch%3Averification%2Frow-rules-action) · [上游 PR](https://github.com/Mr-Shi123/MoonRainflow/pull/1)
 
+三次公开运行使用相同的规则和同一份 Action（提交 `26e23cb`）。
+
+| 接收方 CSV 第 4 行的起点、终点 | GitHub 检查 |
+|---|---|
+| 原始 `4,5` | [通过，7 条记录](https://github.com/Kleinrat/MoonRainflow/actions/runs/46702273638) |
+| 改为 `4,4` | [失败，第 4 行两个值均为 4](https://github.com/Kleinrat/MoonRainflow/actions/runs/46702321079/job/142838925811) |
+| 恢复 `4,5` | [再次通过，7 条记录](https://github.com/Kleinrat/MoonRainflow/actions/runs/46702365553) |
+
 [在网页上进行相同操作](https://kleinrat.github.io/MoonFriction/#row-rules) · [本机 SQLite 复验](ROW-RULES.md)

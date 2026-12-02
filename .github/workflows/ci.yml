@@ -142,7 +142,7 @@ jobs:
             relationship-plan.json
             external-*.json
   action-bundle:
-    runs-on: ubuntu-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -154,8 +154,14 @@ jobs:
           bash "$RUNNER_TEMP/install-moonbit.sh" '1.0.0-rc1+3c0520448'
           export PATH="$HOME/.moon/bin:$PATH"
           moon update
+          moon version --all
           python3 scripts/build_action.py --check
           node scripts/test_action.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: rebuilt-action
+          path: _build/js/release/build/action/bridge/bridge.js
   windows:
     runs-on: windows-2025
     defaults:

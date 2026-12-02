@@ -1,4 +1,77 @@
 ///|
+/// Recognize the versioned profile documents published by the Data Package
+/// standard. URLs belonging to custom profiles or JSON Schema drafts retain
+/// their existing handling. Query strings and fragments do not change version.
+fn standard_profile_version(value : Json) -> String? {
+  guard prop(value, "$schema") is String(url) else { return None }
+  let path = url.split_once("#").map(pair => pair.0).unwrap_or(url[:])
+  let path = path.split_once("?").map(pair => pair.0).unwrap_or(path)
+  guard path.split("/").collect()
+    is [scheme, "", host, "profiles", version, kind] &&
+    ["https:", "http:"].contains(scheme.to_owned().to_lower()) &&
+    host.to_owned().to_lower() == "datapackage.org" &&
+    [
+      "datapackage.json", "dataresource.json", "tableschema.json", "tabledialect.json",
+    ].contains(kind.to_owned()) &&
+    version
+    .split(".")
+    .all(part => !part.is_empty() && part.iter().all(ascii_digit)) else {
+    return None
+  }
+  Some(version.to_owned())
+}
+
+///|
+fn unsupported_standard(
+  value : Json,
+  owner : String,
+  field : String,
+) -> Diagnostic? {
+  guard standard_profile_version(value) is Some(version) && version != "1.0" else {
+    return None
+  }
+  Some(
+    issue(
+      "unsupported",
+      owner,
+      0,
+      field,
+      "Declared Frictionless standard version " +
+      version +
+      " is unsupported; this validator implements v1.0 rules",
+    ),
+  )
+}
+
+///|
+/// Inspect only descriptor objects. A data row or extension value may contain a
+/// property named $schema and is not itself a Frictionless descriptor.
+fn unsupported_package_standard(value : Json) -> Diagnostic? {
+  if unsupported_standard(value, "", "$schema") is Some(error) {
+    return Some(error)
+  }
+  if prop(value, "resources") is Array(resources) {
+    for resource in resources {
+      let owner = json_text(prop(resource, "name")).unwrap_or("")
+      if unsupported_standard(resource, owner, "$schema") is Some(error) {
+        return Some(error)
+      }
+      for field in ["schema", "dialect"] {
+        if unsupported_standard(
+            prop(resource, field),
+            owner,
+            field + ".$schema",
+          )
+          is Some(error) {
+          return Some(error)
+        }
+      }
+    }
+  }
+  None
+}
+
+///|
 fn custom_profile(value : Json, resource : Bool) -> String? {
   guard prop(value, "profile") is String(identifier) else { return None }
   let built_in = if resource {

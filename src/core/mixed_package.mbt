@@ -22,6 +22,9 @@ pub struct TabularCsvSettings {
 pub fn parse_tabular_csv_settings(
   value : Json,
 ) -> Result[TabularCsvSettings, String] {
+  if unsupported_standard(value, "", "$schema") is Some(error) {
+    return Err(error.message)
+  }
   let fields = match value {
     Null => Map([])
     Object(fields) => fields

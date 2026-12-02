@@ -232,6 +232,9 @@ pub fn parse_data_package(
   let original = @json.parse(text, preserve_number_repr=true) catch {
     _ => return Err([issue("json", "", 0, "", "Invalid JSON descriptor")])
   }
+  if unsupported_package_standard(original) is Some(error) {
+    return Err([error])
+  }
   guard original is Object(package_fields) else {
     return Err([issue("descriptor", "", 0, "", "Expected a package object")])
   }

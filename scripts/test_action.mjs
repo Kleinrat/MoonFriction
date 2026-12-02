@@ -45,6 +45,10 @@ try {
   await writeFile(file('schema-bad.json'), JSON.stringify({...rules,
     'x-moonfriction-rowRules': [{left: 'unknown', op: '<', right: 'i_end'}]}));
   assert.match(run(2, 'cycles.csv', 'schema-bad.json'), /row-rule-schema,file=schema-bad\.json/);
+  await writeFile(file('v2.json'), JSON.stringify({...rules,
+    $schema: 'https://datapackage.org/profiles/2.0/tableschema.json',
+    uniqueKeys: [['i_start', 'i_end']]}));
+  assert.match(run(2, 'cycles.csv', 'v2.json'), /unsupported,file=v2\.json.*version 2\.0/);
   await writeFile(file('bad-dialect.json'), '{"delimiter":"::"}');
   assert.match(run(2, 'cycles.csv', 'rules.json', 'bad-dialect.json'), /file=bad-dialect\.json/);
   await writeFile(file('bad-utf8.csv'), Buffer.from([0xc3]));

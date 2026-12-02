@@ -22,3 +22,17 @@ test "root import reports invalid descriptors and malformed CSV separately" {
   let errors = @frictionless.check_csv(schema, "label\n\"unfinished")
   assert_eq(errors.map(e => (e.resource, e.row, e.code)), [("table", 0, "csv")])
 }
+
+///|
+test "explicit v2 composite uniqueness cannot pass as a v1 check" {
+  let schema =
+    #|{"$schema":"https://datapackage.org/profiles/2.0/tableschema.json","fields":[{"name":"trip_id"},{"name":"stop_sequence","type":"integer"}],"uniqueKeys":[["trip_id","stop_sequence"]]}
+  let errors = @frictionless.check_csv(
+    schema,
+    "trip_id,stop_sequence\nA,1\nB,1\nA,1",
+    resource="stops",
+  )
+  assert_eq(errors.map(error => (error.code, error.field, error.resource)), [
+    ("unsupported", "$schema", "stops"),
+  ])
+}

@@ -29,6 +29,9 @@ pub fn parse_table_schema(
       issue("schema", "", 0, "", "Table Schema must be a JSON object"),
     ])
   }
+  if unsupported_standard(original, "", "$schema") is Some(error) {
+    return Err([error])
+  }
   let errors : Array[Diagnostic] = []
   let schema = parse_schema_value(original, "", false, errors)
   let table : Table = { name: "", fields: schema.fields, rows: [], }

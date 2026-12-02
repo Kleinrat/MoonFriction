@@ -2,6 +2,8 @@
 
 开发目标是完整实现 **Table Schema v1** 和 **Data Package v1**。本页记录当前源码已验证的行为及后续验收仍需补齐的条目。公开安装版本的范围见相应的 Git 标签。
 
+显式声明官方 v2（或其他尚未支持的数字版本）时，返回字段指向 `$schema` 的 `unsupported` 诊断。例如 v2 的组合唯一规则 `uniqueKeys` 应交给支持 v2 的验证器。
+
 ## Table Schema v1
 
 | 规范条目 | 当前行为和验证 |

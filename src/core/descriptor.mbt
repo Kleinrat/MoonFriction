@@ -206,6 +206,9 @@ fn parse_tabular_descriptor_value(
   original : Json,
   mixed~ : Bool,
 ) -> Result[Descriptor, Array[Diagnostic]] {
+  if unsupported_package_standard(original) is Some(error) {
+    return Err([error])
+  }
   let errors : Array[Diagnostic] = []
   let resources : Array[Resource] = []
   let items = match prop(original, "resources") {

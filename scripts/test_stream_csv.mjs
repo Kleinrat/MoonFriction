@@ -14,6 +14,19 @@ try {
   const run = (...args) => spawnSync(process.execPath,
     ['--max-old-space-size=32', 'scripts/cli.mjs', 'validate-stream', schema, csv, ...args],
     {encoding:'utf8'});
+  await writeFile(schema, JSON.stringify({
+    $schema: 'https://datapackage.org/profiles/2.0/tableschema.json',
+    fields: [{name:'trip_id'}, {name:'stop_sequence', type:'integer'}],
+    uniqueKeys: [['trip_id','stop_sequence']],
+  }));
+  await writeFile(csv, 'trip_id,stop_sequence\nA,1\nB,1\nA,1\n');
+  const unsupported = run();
+  assert.equal(unsupported.status, 1, unsupported.stderr);
+  const blocked = JSON.parse(unsupported.stdout);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.complete, false);
+  assert.equal(blocked.rows, 0);
+  assert.deepEqual(blocked.errors.map(e => [e.code,e.field]), [['unsupported','$schema']]);
   const allowed = '茶🙂;a\r\nb\'c';
   await writeFile(schema, JSON.stringify({fields:[
     {name:'title', constraints:{enum:[allowed]}}, {name:'id', type:'integer'},

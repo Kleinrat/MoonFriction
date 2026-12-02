@@ -40,10 +40,15 @@ jobs:
           python scripts/fetch_transit_replay.py --cache work/transit-replay
           python scripts/replay_transit.py work/transit-replay/202501*.zip > transit-replay.json
           python scripts/compare_transit_replay.py docs/benchmarks/transit-replay-0.28.0.json transit-replay.json
+      - name: Compare two published stop directories with csv-diff
+        run: |
+          python -m pip install csv-diff==1.2
+          python scripts/test_csv_versions.py --archives work/transit-replay --peer "$(command -v csv-diff)" > version-comparison.json
       - uses: actions/upload-artifact@v4
         with:
           name: public-transit-replay
           path: |
             transit-replay.json
+            version-comparison.json
             work/transit-replay-kit.zip
           if-no-files-found: error

@@ -9,7 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = "Kleinrat/frictionless"
-CASES = {
+HISTORICAL_CASES = {
     "src/main": ["Table valid: true", "Primary key errors: 0"],
     "examples/standalone-consumer": ["Standalone valid: false", "First code: primary-key-duplicate"],
     "examples/impact-consumer": ["new failures: 1, recoveries: 1", "first affected row: 1"],
@@ -20,6 +20,10 @@ CASES = {
     "examples/index-consumer": ["orders 2 sku foreign-key", "shipments 2 sku foreign-key"],
     "examples/json-consumer": ["JSON array rows valid: true", "JSON object rows valid: true",
                                "Extra property code: extra-property", "Missing product: foreign-key"],
+}
+CURRENT_CASES = {
+    **HISTORICAL_CASES,
+    "examples/version-consumer": ["catalog: 1 changed, 1 removed", "order A: target_removed"],
 }
 
 
@@ -35,10 +39,10 @@ def moon(consumer, *args):
     return result.stdout
 
 
-def exercise(work, version, *, local=False, sources=None):
+def exercise(work, version, cases, *, local=False, historical_sources=None):
     work.mkdir()
     consumers = {}
-    for case in CASES:
+    for case in cases:
         name = Path(case).name
         consumer = work / name
         consumer.mkdir()
@@ -53,25 +57,25 @@ def exercise(work, version, *, local=False, sources=None):
         members.append(str(ROOT))
     (work / "moon.work").write_text("members = " + json.dumps(members) + "\n", encoding="utf-8")
 
+    package = ROOT
     if not local:
         # Materialize the registry dependency before extracting the frozen consumer programs.
         first = next(iter(consumers.values()))
         (first / "main.mbt").write_text("fn main {}\n", encoding="utf-8")
         moon(first, "check", ".", "--target", "js")
-        installed = work / ".mooncakes" / MODULE
-        if version_of(installed) != version:
-            raise RuntimeError(f"Expected registry {MODULE}@{version}, found {version_of(installed)}")
-        if sources is None:
-            sources = installed
+        package = work / ".mooncakes" / MODULE
+        if version_of(package) != version:
+            raise RuntimeError(f"Expected registry {MODULE}@{version}, found {version_of(package)}")
 
     for case, consumer in consumers.items():
+        sources = historical_sources if historical_sources and case in HISTORICAL_CASES else package
         shutil.copyfile(sources / case / "main.mbt", consumer / "main.mbt")
         output = moon(consumer, "run", ".", "--target", "js").splitlines()
-        if output != CASES[case]:
-            raise ValueError(f"{case} with {MODULE}@{version}: expected {CASES[case]}, got {output}")
+        if output != cases[case]:
+            raise ValueError(f"{case} with {MODULE}@{version}: expected {cases[case]}, got {output}")
     origin = "checkout" if local else "registry"
-    print(f"{len(CASES)} independent consumer programs passed with {MODULE}@{version} ({origin}).")
-    return sources
+    print(f"{len(cases)} independent consumer programs passed with {MODULE}@{version} ({origin}).")
+    return package
 
 
 def main():
@@ -83,10 +87,11 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="moonfriction-consumers-") as temp:
         work = Path(temp)
-        sources = ROOT
+        historical_sources = None
         if args.upgrade_from:
-            sources = exercise(work / "baseline", args.upgrade_from)
-        exercise(work / "candidate", version_of(ROOT), local=not args.published, sources=sources)
+            historical_sources = exercise(work / "baseline", args.upgrade_from, HISTORICAL_CASES)
+        exercise(work / "candidate", version_of(ROOT), CURRENT_CASES, local=not args.published,
+                 historical_sources=historical_sources)
 
 
 if __name__ == "__main__":

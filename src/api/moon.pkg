@@ -9,6 +9,8 @@ options(
       "exports": [
         "open_lookup_csv",
         "lookup_columns_json",
+        "compare_versions_json",
+        "reference_impact_json",
         "lookup_preview_json",
         "reconcile_csv_options",
         "write_reconcile_csv_sarif",

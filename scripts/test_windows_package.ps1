@@ -43,6 +43,16 @@ try {
         $digest = (Get-FileHash -LiteralPath $normalized).Hash
         $null = Run-Cli 2 $arguments
         Require ((Get-FileHash -LiteralPath $normalized).Hash -eq $digest) 'CSV normalization replaced an existing file'
+        $snapshots = Join-Path $app 'examples/csv-versions'
+        $oldProducts = Join-Path $snapshots 'old-products.csv'
+        $newProducts = Join-Path $snapshots 'new-products.csv'
+        $diff = Run-Cli 0 @('csv', 'diff', $oldProducts, $newProducts, '--key', 'sku')
+        Require ($diff.report.removed[0].key[0] -ceq '001' -and $diff.report.changed[0].key[0] -ceq '1') 'CSV diff lost a textual key'
+        $change = $diff.report.changed[0]
+        Require ($change.fields[0].after -ceq "Blue`npen" -and ($change.new_lines -join ',') -ceq '2,3') 'CSV diff lost the multiline field or its location'
+        $impact = Run-Cli 1 @('csv', 'impact', $oldProducts, $newProducts, (Join-Path $snapshots 'old-orders.csv'), (Join-Path $snapshots 'new-orders.csv'), '--parent-key', 'sku', '--child-key', 'order_id', '--ref', 'product')
+        $affected = @($impact.report.findings | Where-Object { $_.reason -eq 'target_removed' })
+        Require ($affected.Count -eq 1 -and $affected[0].key[0] -ceq 'A') 'CSV impact should attribute only order A to the removed product'
         $cycleDir = Join-Path $app 'examples/row-rules'
         $rule = Join-Path $cycleDir 'cycles.schema.json'
         $cycleFile = Join-Path $cycleDir 'cycles.csv'

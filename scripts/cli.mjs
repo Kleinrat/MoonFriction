@@ -6,7 +6,7 @@ import {pipeline} from 'node:stream/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {open_lookup_csv,reconcile_csv_options,write_reconcile_csv_sarif,relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,open_csv_normalizer,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
+import {compare_versions_json,reference_impact_json,open_lookup_csv,reconcile_csv_options,write_reconcile_csv_sarif,relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,open_csv_normalizer,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
 const packageFileLimit = 16 * 1024 * 1024;
 const decode = (bytes, encoding = 'utf-8') => new TextDecoder(encoding, {fatal: true}).decode(bytes);
 // Batch table parsers consume one leading signature themselves.
@@ -430,6 +430,38 @@ async function writeReconciliationSarif(handles, keys, trimKeys, master, detail)
   }
 }
 
+async function loadLookupCsv(file) {
+  const full = await realpath(file);
+  const bytes = await readPackageFile(path.dirname(full), path.basename(full));
+  return open_lookup_csv(path.basename(file), decodeTable(bytes));
+}
+
+async function compareCsvFiles(operation, args) {
+  const impact = operation === 'impact';
+  const count = impact ? 4 : 2;
+  const flags = impact ? ['--parent-key', '--child-key', '--ref'] : ['--key'];
+  const files = args.slice(0, count);
+  if (files.length !== count || files.some(file => file.startsWith('--'))) {
+    throw Error(impact ? 'Expected OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD CSV files' :
+      'Expected OLD.csv and NEW.csv');
+  }
+  const columns = new Map(flags.map(flag => [flag, []]));
+  for (let i = count; i < args.length; i += 2) {
+    const key = args[i], value = args[i + 1];
+    if (!columns.has(key) || !value || value.startsWith('--')) {
+      throw Error('Expected a column name after ' + flags.join(' or '));
+    }
+    columns.get(key).push(value);
+  }
+  for (const [flag, names] of columns) {
+    if (!names.length) throw Error('Missing required option ' + flag);
+  }
+  const handles = await Promise.all(files.map(loadLookupCsv));
+  const keys = Array.from(columns.values(), names => JSON.stringify(names));
+  const json = impact ? reference_impact_json(...handles, ...keys) : compare_versions_json(...handles, ...keys);
+  return JSON.parse(json);
+}
+
 async function reconcileFiles(master, detail, options) {
   const masterKeys = [], detailKeys = [];
   let limit, format;
@@ -451,11 +483,7 @@ async function reconcileFiles(master, detail, options) {
     }
   }
   if (!masterKeys.length) throw Error('Select at least one pair with --key MASTER_COLUMN DETAIL_COLUMN');
-  const handles = await Promise.all([master, detail].map(async file => {
-    const full = await realpath(file);
-    const bytes = await readPackageFile(path.dirname(full), path.basename(full));
-    return open_lookup_csv(path.basename(file), decodeTable(bytes));
-  }));
+  const handles = await Promise.all([master, detail].map(loadLookupCsv));
   const keys = [JSON.stringify(masterKeys), JSON.stringify(detailKeys)];
   if (format === 'sarif') {
     return writeReconciliationSarif(handles, keys, trimKeys, master, detail);
@@ -513,7 +541,17 @@ function packageOptions(options, planning = false) {
 if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLToPath(import.meta.url)){
   const [command,file,...args]=process.argv.slice(2);
   const [destination] = args;
-  if (command === 'csv' && file === 'normalize') {
+  if (command === 'csv' && (file === 'diff' || file === 'impact')) {
+    try {
+      const report = await compareCsvFiles(file, args);
+      if (!report.complete) throw Error(report.message);
+      console.log(JSON.stringify(report, null, 2));
+      process.exitCode = report.ok ? 0 : 1;
+    } catch (error) {
+      console.error(JSON.stringify({ok: false, complete: false, message: error.message}));
+      process.exitCode = 2;
+    }
+  } else if (command === 'csv' && file === 'normalize') {
     try {
       const [input, output, ...options] = args;
       const report = await normalizeCsv(input, output, options);
@@ -611,7 +649,7 @@ if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLT
       process.exitCode = 2;
     }
   } else if(!['inspect','validate','export','validate-json','validate-stream'].includes(command)||!file||((command==='export'||command==='validate-json'||command==='validate-stream')&&!destination)){
-    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs csv normalize INPUT.csv OUTPUT.csv [--dialect FILE]\n       node scripts/cli.mjs reconcile MASTER.csv DETAIL.csv --key MASTER_COLUMN DETAIL_COLUMN [--max-examples N] [--trim-keys] [--format json|csv|sarif]\n       node scripts/cli.mjs schema impact OLD.json NEW.json DATA.csv [--max-examples N] [--dialect FILE]\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
+    console.error('Usage: node scripts/cli.mjs csv diff OLD.csv NEW.csv --key COLUMN [--key COLUMN ...]\n       node scripts/cli.mjs csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key COLUMN --child-key COLUMN --ref COLUMN\n       node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs csv normalize INPUT.csv OUTPUT.csv [--dialect FILE]\n       node scripts/cli.mjs reconcile MASTER.csv DETAIL.csv --key MASTER_COLUMN DETAIL_COLUMN [--max-examples N] [--trim-keys] [--format json|csv|sarif]\n       node scripts/cli.mjs schema impact OLD.json NEW.json DATA.csv [--max-examples N] [--dialect FILE]\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
   }else{
     try{
       let bundle;

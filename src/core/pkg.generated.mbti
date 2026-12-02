@@ -13,6 +13,10 @@ pub fn cast_cell(String, FieldType, Array[String]) -> Result[Cell, String]
 
 pub fn cast_json_cell(@json.Json, FieldType, Array[String]) -> Result[Cell, String]
 
+pub fn compare_csv_versions(LookupTable, LookupTable, Array[String]) -> Result[CsvVersionDiff, String]
+
+pub fn compare_reference_impact(LookupTable, LookupTable, LookupTable, LookupTable, Array[String], Array[String], Array[String]) -> Result[ReferenceImpact, String]
+
 pub fn compare_temporal(String, String, String) -> Int32
 
 pub fn compile_field_pattern(String) -> Result[FieldPattern, String]
@@ -102,12 +106,56 @@ pub(all) enum Cell {
   TemporalValue(String)
 }
 
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct CsvChangedRow {
+  key : Array[String]
+  old_lines : (Int32, Int32)
+  new_lines : (Int32, Int32)
+  fields : Array[CsvFieldChange]
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) struct CsvDialect {
   delimiter : Char
   quote_char : Char
 }
 pub fn CsvDialect::supported(Self) -> Bool
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct CsvFieldChange {
+  field : String
+  before : String
+  after : String
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct CsvKeyConflict {
+  key : Array[String]
+  reason : String
+  old_lines : Array[(Int32, Int32)]
+  new_lines : Array[(Int32, Int32)]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct CsvSnapshotRow {
+  key : Array[String]
+  lines : (Int32, Int32)
+  values : Map[String, String]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct CsvVersionDiff {
+  old_rows : Int32
+  new_rows : Int32
+  columns_added : Array[String]
+  columns_removed : Array[String]
+  added : Array[CsvSnapshotRow]
+  removed : Array[CsvSnapshotRow]
+  changed : Array[CsvChangedRow]
+  unchanged : Int32
+  conflicts : Array[CsvKeyConflict]
+}
+pub fn CsvVersionDiff::is_clean(Self) -> Bool
 
 #derive(@debug.Debug)
 pub(all) struct DataPackage {
@@ -348,6 +396,28 @@ pub(all) struct PackageReport {
 pub fn PackageReport::valid(Self) -> Bool
 
 type Projection
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ReferenceChange {
+  key : Array[String]
+  reason : String
+  old_reference : Array[String]?
+  new_reference : Array[String]?
+  old_child_lines : (Int32, Int32)?
+  new_child_lines : (Int32, Int32)?
+  old_parent_lines : Array[(Int32, Int32)]
+  new_parent_lines : Array[(Int32, Int32)]
+  old_status : String
+  new_status : String
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ReferenceImpact {
+  findings : Array[ReferenceChange]
+  child_conflicts : Array[CsvKeyConflict]
+  parent_conflicts : Array[CsvKeyConflict]
+}
+pub fn ReferenceImpact::is_clean(Self) -> Bool
 
 pub(all) struct RelationshipReport {
   errors : Array[Diagnostic]

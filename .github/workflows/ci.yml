@@ -30,6 +30,8 @@ jobs:
           sh scripts/build.sh
           moon test --target js
           moon run src/main --target js
+          moon test . --target wasm-gc
+          test "$(moon run examples/check-csv --target js)" = "stock row 3: sku (primary-key-duplicate)"
           node scripts/test_host.mjs
           node scripts/test_csv_framing.mjs --full
           node scripts/test_csv_parity.mjs
@@ -51,6 +53,7 @@ jobs:
           node scripts/check_diagnostics.mjs
           node scripts/test_tutorial.mjs
           python scripts/test_embedding.py
+          python scripts/test_embedding.py --upgrade-from 0.28.0
           python scripts/test_foreign_key_mutation.py
           python scripts/benchmark_foreign_keys.py --sizes 1000 4000 8000 --repeat 3 > foreign-key-benchmark.json
       - name: Build and test the shareable CSV trial
@@ -97,6 +100,17 @@ jobs:
           python scripts/test_csv_signature.py --baseline-cli work/baseline-025/scripts/cli.mjs > csv-signature.json
           python examples/escaped-csv/readback.py
           cat csv-signature.json
+      - name: Check out the last pre-1.0 release
+        uses: actions/checkout@v4
+        with:
+          repository: Kleinrat/MoonFriction
+          ref: 7bf22b2ca0d2e048fb5f1345a343167d1395b865
+          path: work/baseline-028
+          persist-credentials: false
+      - name: Reopen and update an index written by 0.28.0
+        run: |
+          (cd work/baseline-028 && moon update && sh scripts/build.sh)
+          python scripts/test_stable_snapshot.py --baseline-cli work/baseline-028/scripts/cli.mjs
       - name: Check out the previous row validation baseline
         uses: actions/checkout@v4
         with:
@@ -156,6 +170,8 @@ jobs:
           export PATH="$HOME/.moon/bin:$PATH"
           moon update
           moon version --all
+          moon info . src/core src/api
+          git diff --exit-code -- pkg.generated.mbti src/core/pkg.generated.mbti src/api/pkg.generated.mbti
           python3 scripts/build_action.py --check
           node scripts/test_action.mjs
       - uses: actions/upload-artifact@v4

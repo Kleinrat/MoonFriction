@@ -1,56 +1,93 @@
-"""Compile and run separate MoonBit consumers against the public library API."""
+"""Compile independent MoonBit consumers; optionally replay the previous release's exact sources."""
+import argparse
+import json
 from pathlib import Path
-import json, re, subprocess, tempfile
+import re
+import shutil
+import subprocess
+import tempfile
 
-ROOT = Path(__file__).resolve().parent.parent
-VERSION = re.search(r'^version\s*=\s*"([^"]+)"', (ROOT / 'moon.mod').read_text(), re.M).group(1)
-with tempfile.TemporaryDirectory(prefix='moonfriction-embedding-') as temporary:
-    work = Path(temporary)
-    consumers = []
-    for directory, source in [
-        ('consumer', ROOT / 'src/main/main.mbt'),
-        ('standalone', ROOT / 'examples/standalone-consumer/main.mbt'),
-        ('impact', ROOT / 'examples/impact-consumer/main.mbt'),
-        ('rows', ROOT / 'examples/row-consumer/main.mbt'),
-        ('relationships', ROOT / 'examples/relationship-consumer/main.mbt'),
-        ('snapshot', ROOT / 'examples/snapshot-consumer/main.mbt'),
-        ('external', ROOT / 'examples/external-consumer/main.mbt'),
-        ('index', ROOT / 'examples/index-consumer/main.mbt'),
-        ('json', ROOT / 'examples/json-consumer/main.mbt'),
-    ]:
-        consumer = work / directory
+ROOT = Path(__file__).resolve().parents[1]
+MODULE = "Kleinrat/frictionless"
+CASES = {
+    "src/main": ["Table valid: true", "Primary key errors: 0"],
+    "examples/standalone-consumer": ["Standalone valid: false", "First code: primary-key-duplicate"],
+    "examples/impact-consumer": ["new failures: 1, recoveries: 1", "first affected row: 1"],
+    "examples/row-consumer": ["Rows: 100001, errors: 1", "events 100001 id minimum"],
+    "examples/relationship-consumer": ["first batch: 0 errors, 2 planned indexes", "teams row 1: lead foreign-key"],
+    "examples/snapshot-consumer": ["orders row 2: missing sku"],
+    "examples/external-consumer": ["visits row 2, CSV line 3: foreign-key"],
+    "examples/index-consumer": ["orders 2 sku foreign-key", "shipments 2 sku foreign-key"],
+    "examples/json-consumer": ["JSON array rows valid: true", "JSON object rows valid: true",
+                               "Extra property code: extra-property", "Missing product: foreign-key"],
+}
+
+
+def version_of(package):
+    manifest = (package / "moon.mod").read_text(encoding="utf-8")
+    return re.search(r'^version\s*=\s*"([^"]+)"', manifest, re.M)[1]
+
+
+def moon(consumer, *args):
+    result = subprocess.run(["moon", *args], cwd=consumer, capture_output=True, text=True, encoding="utf-8")
+    if result.returncode:
+        raise RuntimeError(f"{consumer.name}: moon {' '.join(args)} failed\n{result.stdout}{result.stderr}")
+    return result.stdout
+
+
+def exercise(work, version, *, local=False, sources=None):
+    work.mkdir()
+    consumers = {}
+    for case in CASES:
+        name = Path(case).name
+        consumer = work / name
         consumer.mkdir()
-        (consumer / 'moon.mod').write_text(
-            f'name = "example/frictionless-{directory}"\nversion = "0.0.1"\npreferred_target = "js"\nimport {{ "Kleinrat/frictionless@{VERSION}" }}\n'
-        )
-        (consumer / 'moon.pkg').write_text('import { "Kleinrat/frictionless/src/core" }\noptions(is_main: true)\n')
-        (consumer / 'main.mbt').write_text(source.read_text())
-        consumers.append(consumer)
-    (work / 'moon.work').write_text('members = ' + json.dumps([str(ROOT)] + [str(c) for c in consumers], ensure_ascii=False) + '\n')
-    for consumer in consumers:
-        result = subprocess.run(['moon', '-C', str(consumer), 'run', '.', '--target', 'js'], capture_output=True, text=True, check=True)
-        if consumer.name == 'consumer':
-            assert 'Table valid: true' in result.stdout, result.stdout
-            assert 'Primary key errors: 0' in result.stdout, result.stdout
-        elif consumer.name == 'standalone':
-            assert 'Standalone valid: false' in result.stdout, result.stdout
-            assert 'First code: primary-key-duplicate' in result.stdout, result.stdout
-        elif consumer.name == 'impact':
-            assert result.stdout.splitlines() == ['new failures: 1, recoveries: 1', 'first affected row: 1']
-        elif consumer.name == 'relationships':
-            assert result.stdout.splitlines() == ['first batch: 0 errors, 2 planned indexes', 'teams row 1: lead foreign-key']
-        elif consumer.name == 'snapshot':
-            assert result.stdout.splitlines() == ['orders row 2: missing sku']
-        elif consumer.name == 'external':
-            assert result.stdout.splitlines() == ['visits row 2, CSV line 3: foreign-key']
-        elif consumer.name == 'index':
-            assert result.stdout.splitlines() == ['orders 2 sku foreign-key', 'shipments 2 sku foreign-key']
-        elif consumer.name == 'rows':
-            assert 'Rows: 100001, errors: 1' in result.stdout, result.stdout
-            assert 'events 100001 id minimum' in result.stdout, result.stdout
-        else:
-            assert 'JSON array rows valid: true' in result.stdout, result.stdout
-            assert 'JSON object rows valid: true' in result.stdout, result.stdout
-            assert 'Missing product: foreign-key' in result.stdout, result.stdout
-            assert 'Extra property code: extra-property' in result.stdout, result.stdout
-    print('Independent MoonBit consumers: package, standalone schema and batch/stream row APIs compiled and ran successfully')
+        (consumer / "moon.mod").write_text(
+            f'name = "example/frictionless-{name}"\nversion = "0.0.1"\npreferred_target = "js"\n'
+            f'import {{ "{MODULE}@{version}" }}\n', encoding="utf-8")
+        (consumer / "moon.pkg").write_text(f'import {{ "{MODULE}/src/core" }}\npkgtype(kind: "executable")\n',
+                                            encoding="utf-8")
+        consumers[case] = consumer
+    members = [str(path) for path in consumers.values()]
+    if local:
+        members.append(str(ROOT))
+    (work / "moon.work").write_text("members = " + json.dumps(members) + "\n", encoding="utf-8")
+
+    if not local:
+        # Materialize the registry dependency before extracting the frozen consumer programs.
+        first = next(iter(consumers.values()))
+        (first / "main.mbt").write_text("fn main {}\n", encoding="utf-8")
+        moon(first, "check", ".", "--target", "js")
+        installed = work / ".mooncakes" / MODULE
+        if version_of(installed) != version:
+            raise RuntimeError(f"Expected registry {MODULE}@{version}, found {version_of(installed)}")
+        if sources is None:
+            sources = installed
+
+    for case, consumer in consumers.items():
+        shutil.copyfile(sources / case / "main.mbt", consumer / "main.mbt")
+        output = moon(consumer, "run", ".", "--target", "js").splitlines()
+        if output != CASES[case]:
+            raise ValueError(f"{case} with {MODULE}@{version}: expected {CASES[case]}, got {output}")
+    origin = "checkout" if local else "registry"
+    print(f"{len(CASES)} independent consumer programs passed with {MODULE}@{version} ({origin}).")
+    return sources
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--upgrade-from", metavar="VERSION",
+                        help="Test consumers from this exact Mooncakes version against it and the candidate")
+    parser.add_argument("--published", action="store_true",
+                        help="Resolve the candidate version from Mooncakes instead of the checkout")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="moonfriction-consumers-") as temp:
+        work = Path(temp)
+        sources = ROOT
+        if args.upgrade_from:
+            sources = exercise(work / "baseline", args.upgrade_from)
+        exercise(work / "candidate", version_of(ROOT), local=not args.published, sources=sources)
+
+
+if __name__ == "__main__":
+    main()

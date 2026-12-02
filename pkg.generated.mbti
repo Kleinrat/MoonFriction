@@ -1,0 +1,18 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Kleinrat/frictionless"
+
+import {
+  "Kleinrat/frictionless/src/core",
+}
+
+// Values
+pub fn check_csv(String, String, resource? : String) -> Array[@core.Diagnostic]
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+pub using @core {type Diagnostic}
+
+// Traits

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - moon.mod
       - '.github/workflows/transit-replay.yml'
       - 'scripts/*transit_replay*.py'
       - 'scripts/replay_transit.py'

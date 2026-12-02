@@ -52,33 +52,34 @@ async function loadDescriptor(descriptorPath) {
     if (!(error instanceof SyntaxError)) throw error;
     return {report: JSON.parse(inspect_json(text))};
   }
-  const schemas = new Map();
+  const references = new Map();
   for (const item of Array.isArray(descriptor?.resources) ? descriptor.resources : []) {
-    if (typeof item?.schema !== 'string') continue;
-    const ref = item.schema;
-    const invalid = message => ({report: {ok: false, errors: [{
-      code: 'descriptor', resource: typeof item.name === 'string' ? item.name : '',
-      row: 0, field: 'schema', message,
-    }]}});
-    if (/[\\:\x00]/.test(ref) || ref.split('/').some(part => ['', '.', '..'].includes(part))) {
-      return invalid('Expected a local relative schema path inside the package');
-    }
-    if (!schemas.has(ref)) {
-      const source = decode(await readPackageFile(base, ref));
-      try {
-        schemas.set(ref, parseDocument(source));
-      } catch (error) {
-        if (!(error instanceof SyntaxError)) throw error;
-        return invalid('Invalid schema JSON: ' + ref);
+    for (const field of ['schema', 'dialect']) {
+      const ref = item?.[field];
+      if (typeof ref !== 'string') continue;
+      const resource = typeof item.name === 'string' ? item.name : '';
+      if (!safeRelative(ref)) {
+        return resourceError(resource, field, 'Expected a local relative ' + field + ' path inside the package');
       }
+      if (!references.has(ref)) {
+        const source = decode(await readPackageFile(base, ref));
+        let document;
+        try {
+          document = parseDocument(source);
+        } catch (error) {
+          if (!(error instanceof SyntaxError)) throw error;
+          return resourceError(resource, field, 'Invalid ' + field + ' JSON: ' + ref);
+        }
+        if (!document || typeof document !== 'object' || Array.isArray(document) || JSON.isRawJSON(document)) {
+          const label = field === 'schema' ? 'Table Schema' : 'CSV Dialect';
+          return resourceError(resource, field, 'Expected a ' + label + ' object in ' + ref);
+        }
+        references.set(ref, document);
+      }
+      item[field] = references.get(ref);
     }
-    const schema = schemas.get(ref);
-    if (!schema || typeof schema !== 'object' || Array.isArray(schema) || JSON.isRawJSON(schema)) {
-      return invalid('Expected a Table Schema object in ' + ref);
-    }
-    item.schema = schema;
   }
-  if (schemas.size) text = JSON.stringify(descriptor);
+  if (references.size) text = JSON.stringify(descriptor);
   return {base, text, report: JSON.parse(inspect_json(text))};
 }
 

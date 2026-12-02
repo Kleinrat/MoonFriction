@@ -52,15 +52,18 @@ try{
  assert.equal(checkJson('orders').status, 2);
  assert.equal(checkJson('orders=' + path.join(temp, 'missing.json')).status, 2);
  const original=await loadBundle('examples/shop/datapackage.json');assert.equal(original.report.ok,true);
- // Reuse the same on-disk schema in two independently named resources.
+ // Both resources share external schema and dialect documents across all CLI readers.
  const shared = path.join(temp, 'shared');
  await mkdir(shared);
  const schemaFile = path.join(shared, 'columns.json');
  const descriptorFile = path.join(shared, 'datapackage.json');
  const sharedResources = ['first', 'second'].map(name => ({
-   name, path: name + '.csv', schema: 'columns.json',
+   name, path: name + '.csv', schema: 'columns.json', dialect: 'csv-format.json',
  }));
  const descriptor = {resources:sharedResources};
+ const dialectFile = path.join(shared, 'csv-format.json');
+ const dialectText = '{"delimiter":";"}';
+ await writeFile(dialectFile, dialectText);
  await writeFile(schemaFile, '{"fields":[{"name":"id","type":"integer"}],"primaryKey":"id"}');
  for (const item of sharedResources) await writeFile(path.join(shared, item.path), 'id\n1\n');
  await writeFile(descriptorFile, JSON.stringify(descriptor));
@@ -68,6 +71,21 @@ try{
  assert.ok(sharedBundle.report.ok);
  const sharedJson = path.join(shared,'rows.json');
  await writeFile(sharedJson,'[{"id":1}]');
+ const runShared = (...args) => spawnSync(process.execPath,
+   ['scripts/cli.mjs',args[0],descriptorFile,...args.slice(1)], {encoding:'utf8'});
+ assert.equal(runShared('inspect').status,0);
+ assert.equal(runShared('validate-json','first='+sharedJson,'second='+sharedJson).status,0);
+ for (const invalidDialect of ['{', '[]', '12']) {
+   await writeFile(dialectFile,invalidDialect);
+   for (const args of [['inspect'], ['validate-json','first='+sharedJson,'second='+sharedJson]]) {
+     const result = runShared(...args);
+     assert.equal(result.status,1,result.stderr);
+     const [issue] = JSON.parse(result.stdout).errors;
+     assert.deepEqual([issue.code,issue.resource,issue.field],['descriptor','first','dialect']);
+     assert.match(issue.message,/csv-format\.json/);
+   }
+ }
+ await writeFile(dialectFile,dialectText);
  const humanShared = spawnSync(process.execPath, ['scripts/explain.mjs','--json',descriptorFile,
    'first='+sharedJson, 'second='+sharedJson], {encoding:'utf8'});
  assert.equal(humanShared.status,0,humanShared.stdout+humanShared.stderr);

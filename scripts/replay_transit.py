@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import zipfile
+from contextlib import closing
 from pathlib import Path
 
 from benchmark_external import run_cli_measured
@@ -90,7 +91,7 @@ MISSING_STOPS = """SELECT row,start,end,stop_id FROM visits WHERE stop_id <> ''
 def sql_answer(work, headers, sql_path):
     stop_col = headers["stops"].index("stop_id")
     visit_col = headers["stop_times"].index("stop_id")
-    with sqlite3.connect(sql_path) as db:
+    with closing(sqlite3.connect(sql_path)) as db, db:
         db.execute("CREATE TABLE stops(id TEXT, attributes TEXT)")
         # Canonical named values keep a column reordering from counting as a changed station.
         def stations():
@@ -182,13 +183,12 @@ def run(paths, work):
         with probe_path.open("w", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream)
             writer.writerows([header, row])
-        with sqlite3.connect(sql_path) as db:
+        with closing(sqlite3.connect(sql_path)) as db, db:
             db.execute("CREATE TEMP TABLE visits(row INTEGER, start INTEGER, end INTEGER, stop_id TEXT)")
             db.executemany("INSERT INTO temp.visits VALUES (?,?,?,?)",
                            ((n, start, end, r[header.index("stop_id")])
                             for n, start, end, r in records(probe_path, header)))
             probe_errors = db.execute(MISSING_STOPS).fetchall()
-        db.close()
         sql_path.unlink()
         if len(probe_errors) != 1 or probe_errors[0][3] != probe_id:
             raise ValueError("Injected stop_id was not independently detected by SQLite")

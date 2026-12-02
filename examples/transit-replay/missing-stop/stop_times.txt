@@ -1,0 +1,4 @@
+trip_id,arrival_time,departure_time,stop_id,stop_sequence,stop_headsign
+T1,08:00:00,08:00:00,1,1,"River Pier
+via Market"
+T1,08:20:00,08:20:00,070,3,River Pier

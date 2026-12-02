@@ -15,6 +15,8 @@ pub fn cast_json_cell(@json.Json, FieldType, Array[String]) -> Result[Cell, Stri
 
 pub fn compare_csv_versions(LookupTable, LookupTable, Array[String]) -> Result[CsvVersionDiff, String]
 
+pub fn compare_group_counts(GroupCountAccumulator, GroupCountAccumulator, min_loss? : Int32, min_percent? : Int32) -> Result[GroupCountReport, String]
+
 pub fn compare_reference_impact(LookupTable, LookupTable, LookupTable, LookupTable, Array[String], Array[String], Array[String]) -> Result[ReferenceImpact, String]
 
 pub fn compare_temporal(String, String, String) -> Int32
@@ -297,6 +299,37 @@ pub struct ForeignKeyIndex {
 }
 pub fn ForeignKeyIndex::new(Table, Array[String]) -> Result[Self, Diagnostic]
 pub fn ForeignKeyIndex::validate(Self, Table, Array[String]) -> Array[Diagnostic]
+
+pub struct GroupCountAccumulator {
+  // private fields
+}
+pub fn GroupCountAccumulator::feed(Self, Array[String], start_line? : Int32, end_line? : Int32) -> Result[Unit, String]
+pub fn GroupCountAccumulator::new(String, Array[String], Array[String]) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct GroupCountChange {
+  key : Array[String]
+  kind : String
+  old_count : Int32
+  new_count : Int32
+  delta : Int32
+  alert : Bool
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct GroupCountReport {
+  group_by : Array[String]
+  min_loss : Int32
+  min_percent : Int32
+  old_rows : Int32
+  new_rows : Int32
+  old_groups : Int32
+  new_groups : Int32
+  unchanged_groups : Int32
+  alert_count : Int32
+  changes : Array[GroupCountChange]
+}
+pub fn GroupCountReport::is_clean(Self) -> Bool
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct ImpactExample {

@@ -10,6 +10,8 @@ pub fn add_disk_line(@core.ExternalRun, String) -> Unit
 
 pub fn check_mixed_descriptor_json(String) -> String
 
+pub fn compare_group_count_streams(CsvSession, CsvSession, Int32, Int32) -> String
+
 pub fn compare_versions_json(LookupCsv, LookupCsv, String) -> String
 
 pub fn disk_plan_info(DiskPlan) -> String
@@ -43,6 +45,8 @@ pub fn open_csv_stream_dialect(String, String, String, Int32) -> CsvSession
 pub fn open_disk_csv(DiskPlan, Int32, Int32, Int32, String, Int32, (String) -> Unit, (Int32, String, Int32, Int32) -> Unit) -> CsvSession
 
 pub fn open_disk_plan(String) -> DiskPlan
+
+pub fn open_group_count_csv(String, String) -> CsvSession
 
 pub fn open_lookup_csv(String, String) -> LookupCsv
 

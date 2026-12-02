@@ -16,6 +16,7 @@ pub struct CsvSession {
   priv impact : @core.SchemaImpact?
   priv validator : @core.RowValidator?
   priv normalizer : CsvNormalizer?
+  priv group_counts : CsvGroupCounts?
   priv header : Array[String]
   priv name : String
   priv settings : @core.TabularCsvSettings
@@ -102,6 +103,7 @@ fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
     record_size: 0,
     validator: None,
     normalizer: None,
+    group_counts: None,
     impact: None,
     header: [],
     name,
@@ -161,7 +163,9 @@ fn CsvSession::end_field(self : CsvSession) -> Unit {
 ///|
 fn CsvSession::end_record(self : CsvSession) -> Unit {
   self.end_field()
-  if self.normalizer is Some(writer) {
+  if self.group_counts is Some(state) {
+    self.count_record(state)
+  } else if self.normalizer is Some(writer) {
     let width = self.record.length()
     if writer.records == 0 {
       writer.columns = width
@@ -223,6 +227,10 @@ fn CsvSession::write_content(self : CsvSession, c : Char) -> Unit {
 /// Text must already be decoded with a stateful UTF-8 decoder.
 pub fn push_csv_chunk(session : CsvSession, text : String) -> Bool {
   if !session.fatal.is_empty() {
+    return false
+  }
+  if session.group_counts is Some({ finished: true, .. }) && !text.is_empty() {
+    session.error("Cannot append to a finished grouped count input")
     return false
   }
   for c in text.iter() {
@@ -353,7 +361,10 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
           session.fatal.map(e => {
             located(
               e,
-              if e.code == "csv" || e.code == "header" || e.code == "row-width" {
+              if e.code == "csv" ||
+                e.code == "header" ||
+                e.code == "row-width" ||
+                e.code == "group-count" {
                 Some((session.first_line, session.line))
               } else {
                 None
@@ -382,7 +393,10 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
         "impact": impact_json(impact, summary),
       } : Json).stringify()
   }
-  if session.visit is Some(_) {
+  if session.group_counts is Some(state) {
+    state.finished = true
+  }
+  if session.visit is Some(_) || session.group_counts is Some(_) {
     return (
       {
         "ok": true,

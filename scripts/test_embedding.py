@@ -9,7 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = "Kleinrat/frictionless"
-HISTORICAL_CASES = {
+CASES_028 = {
     "src/main": ["Table valid: true", "Primary key errors: 0"],
     "examples/standalone-consumer": ["Standalone valid: false", "First code: primary-key-duplicate"],
     "examples/impact-consumer": ["new failures: 1, recoveries: 1", "first affected row: 1"],
@@ -21,10 +21,13 @@ HISTORICAL_CASES = {
     "examples/json-consumer": ["JSON array rows valid: true", "JSON object rows valid: true",
                                "Extra property code: extra-property", "Missing product: foreign-key"],
 }
-CURRENT_CASES = {
-    **HISTORICAL_CASES,
+CASES_029 = {
+    **CASES_028,
     "examples/version-consumer": ["catalog: 1 changed, 1 removed", "order A: target_removed"],
 }
+
+
+CURRENT_CASES = {**CASES_029, "examples/counts-consumer": ["T1: 3 -> 2"]}
 
 
 def version_of(package):
@@ -68,8 +71,8 @@ def exercise(work, version, cases, *, local=False, historical_sources=None):
             raise RuntimeError(f"Expected registry {MODULE}@{version}, found {version_of(package)}")
 
     for case, consumer in consumers.items():
-        sources = historical_sources if historical_sources and case in HISTORICAL_CASES else package
-        shutil.copyfile(sources / case / "main.mbt", consumer / "main.mbt")
+        source = (historical_sources or {}).get(case, package / case / "main.mbt")
+        shutil.copyfile(source, consumer / "main.mbt")
         output = moon(consumer, "run", ".", "--target", "js").splitlines()
         if output != cases[case]:
             raise ValueError(f"{case} with {MODULE}@{version}: expected {cases[case]}, got {output}")
@@ -89,7 +92,9 @@ def main():
         work = Path(temp)
         historical_sources = None
         if args.upgrade_from:
-            historical_sources = exercise(work / "baseline", args.upgrade_from, HISTORICAL_CASES)
+            cases = CASES_029 if args.upgrade_from == "0.29.0" else CASES_028
+            baseline = exercise(work / "baseline", args.upgrade_from, cases)
+            historical_sources = {case: baseline / case / "main.mbt" for case in cases}
         exercise(work / "candidate", version_of(ROOT), CURRENT_CASES, local=not args.published,
                  historical_sources=historical_sources)
 

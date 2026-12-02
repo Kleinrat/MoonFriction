@@ -10,6 +10,8 @@ options(
         "open_lookup_csv",
         "lookup_columns_json",
         "compare_versions_json",
+        "open_group_count_csv",
+        "compare_group_count_streams",
         "reference_impact_json",
         "lookup_preview_json",
         "reconcile_csv_options",

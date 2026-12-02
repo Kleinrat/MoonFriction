@@ -2,6 +2,8 @@
 
 ## 1.0.0 — 2026-12-02
 
+本版通过 GitHub 固定标签分发。Mooncakes 当前开放 0.x 版本发布，1.0 用户可按工作区方式安装。
+
 - 新增根包 `Kleinrat/frictionless`。调用 `check_csv(schema_json, csv_text, resource="stock")` 即可校验一张内存中的 CSV；保留 `src/core` 高级 API。[最小程序](examples/check-csv/main.mbt) · [稳定接口与升级说明](docs/STABLE-API.md)
 - 升级回归使用 Mooncakes 0.28.0 内的九份历史消费程序，并用真实的 0.28.0 CLI 建立索引，验证直接打开、检测缺失引用、更新与重建的结果。
 - 修复本地外置方言引用的处理：`inspect` 和显式传入 JSON 数据的 `validate-json` 均可解析资源的 `dialect.json`；损坏的方言 JSON 给出文件名、资源及字段。此前同一数据包可通过 `validate` 却在另两个入口报错。

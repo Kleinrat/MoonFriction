@@ -49,12 +49,15 @@ jobs:
           python scripts/test_schema_impact.py
           python scripts/test_reconcile.py
           python scripts/test_csv_versions.py
+          python scripts/test_csv_counts.py
+          node scripts/test_group_counts_stream.mjs
           node scripts/test_beginner.mjs
           node scripts/test_infer.mjs
           node scripts/check_diagnostics.mjs
           node scripts/test_tutorial.mjs
           python scripts/test_embedding.py
           python scripts/test_embedding.py --upgrade-from 0.28.0
+          python scripts/test_embedding.py --upgrade-from 0.29.0
           python scripts/test_foreign_key_mutation.py
           python scripts/benchmark_foreign_keys.py --sizes 1000 4000 8000 --repeat 3 > foreign-key-benchmark.json
       - name: Build and test the shareable CSV trial
@@ -222,6 +225,8 @@ jobs:
           node scripts/test_action.mjs
           python scripts/test_reconcile.py
           python scripts/test_csv_versions.py
+          python scripts/test_csv_counts.py
+          node scripts/test_group_counts_stream.mjs
           python scripts/test_reconcile_sarif.py
           python scripts/test_csv_escape.py
           node scripts/test_normalize_csv.mjs

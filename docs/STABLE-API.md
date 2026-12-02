@@ -1,15 +1,15 @@
 # MoonFriction 的调用与升级
 
-## 获取 0.29.0
+## 获取 0.30.0
 
 在自己的 MoonBit 模块目录运行以下命令，再在调用包的 `moon.pkg` 导入 `"Kleinrat/frictionless"`。
 
 ```sh
 moon update
-moon add Kleinrat/frictionless@0.29.0
+moon add Kleinrat/frictionless@0.30.0
 ```
 
-GitHub 与 Mooncakes 本次使用相同版本号。此前 GitHub 单独发布过 `v1.0.0`；0.29.0 延续其根包和高级 API，并加入两期比较与显式标准版本识别。从固定源代码切换时，在已有工作区中移除旧版本地库成员，避免其覆盖注册表依赖，然后运行 `moon tree` 确认实际版本。[GitHub Release](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.29.0) · [Mooncakes 包](https://mooncakes.io/docs/Kleinrat/frictionless@0.29.0) · [MoonBit 工作区](https://docs.moonbitlang.com/en/latest/toolchain/moon/workspace.html)
+GitHub 与 Mooncakes 本次使用相同版本号。此前 GitHub 单独发布过 `v1.0.0`；0.29.0 增加了两期比较和显式标准版本识别。本版继续提供这些接口，并增加按业务编号计算两期行数的 [MoonBit 示例](../examples/counts-consumer/main.mbt)。从固定源代码切换时，在已有工作区中移除旧版本地库成员，避免其覆盖注册表依赖，然后运行 `moon tree` 确认实际版本。[GitHub Release](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.30.0) · [Mooncakes 包](https://mooncakes.io/docs/Kleinrat/frictionless@0.30.0) · [MoonBit 工作区](https://docs.moonbitlang.com/en/latest/toolchain/moon/workspace.html)
 
 ## 第一次检查一张表
 
@@ -24,10 +24,10 @@ let findings = @frictionless.check_csv(schema, "sku\n001\n1\n001\n", resource="s
 
 根包采用默认逗号方言，在内存中解析一张表。需要自定义方言、流式读入或跨表外键时，请使用 [高级 MoonBit API](../src/core/pkg.generated.mbti) 或对应 [命令行入口](../README.md)。格式规范的验证范围和已知差异由 [兼容性记录](COMPATIBILITY.md) 和 [符合性实测](CONFORMANCE.md) 逐项说明。
 
-## 从 0.28.0 升级
+## 从 0.28.0 或 0.29.0 升级
 
-1. 已有注册表依赖时运行 `moon add --upgrade Kleinrat/frictionless@0.29.0`，然后运行原有构建和测试。`Kleinrat/frictionless/src/core` 继续提供原调用入口。
-2. 现有 CI 可以把 Action 的版本更新为 `Kleinrat/MoonFriction@v0.29.0`，继续传入 `csv`、`schema` 和可选的 `dialect`。希望固定精确源码时可以使用该标签对应的完整提交号。[Action 用例](ROW-RULES-CI.md)
+1. 已有注册表依赖时运行 `moon add --upgrade Kleinrat/frictionless@0.30.0`，然后运行原有构建和测试。`Kleinrat/frictionless/src/core` 继续提供原调用入口。
+2. 现有 CI 可以把 Action 的版本更新为 `Kleinrat/MoonFriction@v0.30.0`，继续传入 `csv`、`schema` 和可选的 `dialect`。希望固定精确源码时可以使用该标签对应的完整提交号。[Action 用例](ROW-RULES-CI.md)
 3. 0.28.0 创建的索引可以用 `index verify` 检查，并在相同数据契约下继续 `validate` 和 `update`。目标规则发生变化时，按索引命令给出的提示重新建立。[索引契约与更早版本的迁移](INDEX-SNAPSHOTS.md)
 
 1.0 同时修复了独立文件中的 CSV 方言引用。0.28.0 可用 `validate` 读取这类包，却可能在 `inspect` 或显式传入 JSON 数据的 `validate-json` 中误报；升级后这三个入口都能读取它。
@@ -39,5 +39,5 @@ let findings = @frictionless.check_csv(schema, "sku\n001\n1\n001\n", resource="s
 ## 如何复验
 
 - 固定编译器生成公开接口，与提交的接口清单比较。根包样例和测试分别覆盖重复主键、前导零、无效描述符和破损 CSV。
-- `python3 scripts/test_embedding.py --upgrade-from 0.28.0` 将同一组历史消费者程序分别连到已发布的旧包和当前候选版，再检查实际运行结果。需要 MoonBit 工具链和 Mooncakes 网络访问。
+- `python3 scripts/test_embedding.py --upgrade-from 0.29.0`（也可指定 0.28.0）将同一组历史消费者程序分别连到已发布的旧包和当前候选版，再检查实际运行结果。需要 MoonBit 工具链和 Mooncakes 网络访问。
 - 用 0.28.0 的 CLI 建立一个真实索引，1.0 直接读入。新增订单后应在 CSV 第 4 行报告缺失外键；补齐商品并更新旧索引后，三条订单应与重建索引的结果一致。[复验脚本](../scripts/test_stable_snapshot.py)

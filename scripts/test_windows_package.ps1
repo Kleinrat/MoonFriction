@@ -53,6 +53,14 @@ try {
         $impact = Run-Cli 1 @('csv', 'impact', $oldProducts, $newProducts, (Join-Path $snapshots 'old-orders.csv'), (Join-Path $snapshots 'new-orders.csv'), '--parent-key', 'sku', '--child-key', 'order_id', '--ref', 'product')
         $affected = @($impact.report.findings | Where-Object { $_.reason -eq 'target_removed' })
         Require ($affected.Count -eq 1 -and $affected[0].key[0] -ceq 'A') 'CSV impact should attribute only order A to the removed product'
+        $beforeCounts = Join-Path $app 'examples/transit-replay/week-1/stop_times.txt'
+        $afterCounts = Join-Path $app 'examples/transit-replay/missing-stop/stop_times.txt'
+        $countArgs = @('csv', 'counts', $beforeCounts, $afterCounts, '--group', 'trip_id')
+        $counts = Run-Cli 1 $countArgs
+        $group = $counts.report.changes[0]
+        Require ($counts.complete -and $counts.report.alert_count -eq 1 -and $group.key[0] -ceq 'T1' -and $group.old_count -eq 3 -and $group.new_count -eq 2 -and $group.alert) 'Transit T1 should have one fewer stop'
+        $tolerated = Run-Cli 0 ($countArgs + @('--min-drop', '2'))
+        Require ($tolerated.ok -and $tolerated.report.alert_count -eq 0 -and $tolerated.report.changes[0].delta -eq -1) 'Threshold should suppress only the alert'
         $cycleDir = Join-Path $app 'examples/row-rules'
         $rule = Join-Path $cycleDir 'cycles.schema.json'
         $cycleFile = Join-Path $cycleDir 'cycles.csv'
@@ -107,4 +115,4 @@ try {
     $env:Path = $originalPath
     Remove-Item -LiteralPath $work -Recurse -Force
 }
-Write-Output 'Windows portable CLI passed: offline launch, paths, BOM/CRLF, diagnostics, export, external validation and indexed updates.'
+Write-Output 'Windows portable CLI passed: offline launch, paths, BOM/CRLF, diagnostics, grouped transit counts and thresholds, export, external validation and indexed updates.'

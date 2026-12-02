@@ -4,7 +4,7 @@
 
 ## 一分钟跑完三期小样
 
-从 [0.29.0 发布页](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.29.0) 下载 `MoonFriction-0.29.0-transit-replay.zip` 并解压。安装 Python 3.9+ 和 Node.js 24 后，在解压目录运行以下命令，无需联网或安装 MoonBit 编译器。Windows 可将 `python3` 换为 `py -3`。
+从 [0.30.0 发布页](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.30.0) 下载 `MoonFriction-0.30.0-transit-replay.zip` 并解压。安装 Python 3.9+ 和 Node.js 24 后，在解压目录运行以下命令，无需联网或安装 MoonBit 编译器。Windows 可将 `python3` 换为 `py -3`。
 
 ```sh
 python3 scripts/test_transit_replay.py
@@ -15,6 +15,10 @@ python3 scripts/test_transit_replay.py
 ```sh
 python3 scripts/replay_transit.py examples/transit-replay/week-1 examples/transit-replay/week-2 examples/transit-replay/week-3
 ```
+
+## 一个班次可能少交了一站
+
+第 1 周的班次 T1 有 3 条停靠记录。[漏站样例](../examples/transit-replay/missing-stop/stop_times.txt)从它的副本中去掉第 2 站，剩下的两个站点仍然能在站点表中找到。解压后运行 `python3 scripts/test_csv_counts.py` 可核对外键仍然全部匹配，并查看按班次统计的减少提醒。[阈值与完整性检查](CSV-COUNTS.md) · [两期计数的独立复验结果](https://github.com/Kleinrat/MoonFriction/releases/download/v0.30.0/MoonFriction-0.30.0-csv-counts-evidence.json)
 
 ## 五期公开数据
 
@@ -50,4 +54,4 @@ python3 scripts/compare_transit_replay.py docs/benchmarks/transit-replay-0.28.0.
 
 此外，每期单独创建一份名为 `probe.txt` 的单记录文件。若上期有车站被撤销，就选取其中一个编号；否则生成确定不在站点表中的测试编号。这是对校验器的受控测试，单列报告，原始档案保留原样。
 
-JSON 的 `ms` 和 `peak_rss_mib` 是单次 Node 子进程的耗时与峰值常驻内存。索引准备、原档扫描和主动测试分别计量；准备时间含进程启动，不含下载、解压和独立 SQL。macOS、Linux 用 wait4 记录 RSS，其他不支持的平台记为空。比较器只核对可重复的结果，运行时间和内存随机器变化。[本机逐期 JSON](benchmarks/transit-replay-0.28.0.json) · [下载该版本的 Linux 实测 JSON](https://github.com/Kleinrat/MoonFriction/releases/download/v0.29.0/MoonFriction-0.29.0-transit-replay-linux.json) · [GitHub 完整回放与 Linux 报告](https://github.com/Kleinrat/MoonFriction/actions/workflows/transit-replay.yml)
+JSON 的 `ms` 和 `peak_rss_mib` 是单次 Node 子进程的耗时与峰值常驻内存。索引准备、原档扫描和主动测试分别计量；准备时间含进程启动，不含下载、解压和独立 SQL。macOS、Linux 用 wait4 记录 RSS，其他不支持的平台记为空。比较器只核对可重复的结果，运行时间和内存随机器变化。[本机逐期 JSON](benchmarks/transit-replay-0.28.0.json) · [下载该版本的 Linux 实测 JSON](https://github.com/Kleinrat/MoonFriction/releases/download/v0.30.0/MoonFriction-0.30.0-transit-replay-linux.json) · [GitHub 完整回放与 Linux 报告](https://github.com/Kleinrat/MoonFriction/actions/workflows/transit-replay.yml)

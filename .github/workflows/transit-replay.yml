@@ -8,6 +8,9 @@ on:
       - '.github/workflows/transit-replay.yml'
       - 'scripts/*transit_replay*.py'
       - 'scripts/replay_transit.py'
+      - 'scripts/test_csv_counts.py'
+      - 'src/core/group_counts.mbt'
+      - 'src/api/group_counts.mbt'
       - 'examples/transit-replay/**'
       - 'docs/benchmarks/transit-replay*.json'
 permissions:
@@ -44,11 +47,14 @@ jobs:
         run: |
           python -m pip install csv-diff==1.2
           python scripts/test_csv_versions.py --archives work/transit-replay --peer "$(command -v csv-diff)" > version-comparison.json
+      - name: Compare all trip record counts with SQLite
+        run: python scripts/test_csv_counts.py --archives work/transit-replay > csv-counts.json
       - uses: actions/upload-artifact@v4
         with:
           name: public-transit-replay
           path: |
             transit-replay.json
             version-comparison.json
+            csv-counts.json
             work/transit-replay-kit.zip
           if-no-files-found: error

@@ -39,4 +39,4 @@ python3 scripts/test_csv_versions.py
 moon run examples/version-consumer --target js
 ```
 
-独立测试以 SQLite 连接验证订单归因，同时检查纯重排、跨行字段和重复键。公开数据对照取 MBTA 在 2025 年 1 月 10 日、17 日有效的原档，校验归档 SHA-256 后按 `stop_id` 比较。两期各有 10,211 个站点，3 个站点的 `zone_id` 和 `stop_url` 有变化。CI 再用固定的 `csv-diff 1.2` 比对全部变化的编号、字段及前后值。[归档清单](benchmarks/transit-replay-manifest.json) · [下载本版复验结果](https://github.com/Kleinrat/MoonFriction/releases/download/v0.29.0/MoonFriction-0.29.0-csv-versions-evidence.json)
+独立测试以 SQLite 连接验证订单归因，同时检查纯重排、跨行字段和重复键。公开数据对照取 MBTA 在 2025 年 1 月 10 日、17 日有效的原档，校验归档 SHA-256 后按 `stop_id` 比较。两期各有 10,211 个站点，3 个站点的 `zone_id` 和 `stop_url` 有变化。CI 再用固定的 `csv-diff 1.2` 比对全部变化的编号、字段及前后值。[归档清单](benchmarks/transit-replay-manifest.json) · [下载本版复验结果](https://github.com/Kleinrat/MoonFriction/releases/download/v0.30.0/MoonFriction-0.30.0-csv-versions-evidence.json)

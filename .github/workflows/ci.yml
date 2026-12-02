@@ -142,7 +142,7 @@ jobs:
             relationship-plan.json
             external-*.json
   action-bundle:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

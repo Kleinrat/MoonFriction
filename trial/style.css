@@ -34,3 +34,9 @@ td details{margin-top:.22rem}td pre{background:#f0f4fa;padding:.5rem;border-radi
 
 #cycles-pane button:disabled{opacity:.55;cursor:default}
 #cycles-pane .panel{margin-top:1rem}#cycles-pane output{font-weight:700}
+
+#counts-status:empty,#counts-detail:empty{display:none}
+#counts-status{color:#87340c}
+#counts-table{table-layout:fixed}
+#counts-table th:first-child{width:46%}
+#counts-table td:first-child{white-space:pre-wrap}

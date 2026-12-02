@@ -43,6 +43,11 @@ def main(output):
                      "schema": json.loads((cycles / "cycles.schema.json").read_text(encoding="utf-8"))}
     app += "\n" + (ROOT / "trial/row-rules.mjs").read_text(encoding="utf-8").replace(
         "@@CYCLES@@", json.dumps(cycle_example).replace("<", r"\u003c"))
+    transit = ROOT / "examples/transit-replay"
+    count_example = {side: (transit / period / "stop_times.txt").read_text(encoding="utf-8")
+                     for side, period in [("old", "week-1"), ("new", "missing-stop")]}
+    app += "\n" + (ROOT / "trial/counts.mjs").read_text(encoding="utf-8").replace(
+        "@@COUNTS@@", json.dumps(count_example).replace("<", r"\u003c"))
     style = (ROOT / "trial/style.css").read_text(encoding="utf-8")
     policy = (f"default-src 'none'; script-src {digest(app)} data:; style-src {digest(style)}; "
               "connect-src 'none'; base-uri 'none'; form-action 'none'")

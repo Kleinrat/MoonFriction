@@ -14,6 +14,7 @@ function selectMode(focus = false) {
     ['#rules-view', 'single-pane', 'mode-rules', null],
     ['#reconcile', 'lookup-pane', 'mode-lookup', 'lookup-title'],
     ['#row-rules', 'cycles-pane', 'mode-cycles', 'cycles-title'],
+    ['#counts', 'counts-pane', 'mode-counts', 'counts-title'],
   ];
   const current = modes.find(mode => mode[0] === location.hash) || modes[0];
   for (const mode of modes) {
@@ -78,8 +79,7 @@ function refreshFiles() {
   refreshPreview();
 }
 
-function setLookupFile(side, name, csv) {
-  const handle = open_lookup_csv(tableLabels[side], csv);
+function lookupColumns(handle) {
   const parsed = JSON.parse(lookup_columns_json(handle));
   if (!parsed.ok) {
     const message = parsed.message.split(': ').slice(1).join(': ');
@@ -93,7 +93,12 @@ function setLookupFile(side, name, csv) {
     const width = message.match(/^CSV line (\d+) has an unexpected number of columns$/);
     throw Error(width ? 'CSV 第 ' + width[1] + ' 行的列数与表头不一致。' : (errors[message] ?? '请检查 CSV 的表头、引号和每行的列数。'));
   }
-  const columns = parsed.columns;
+  return parsed.columns;
+}
+
+function setLookupFile(side, name, csv) {
+  const handle = open_lookup_csv(tableLabels[side], csv);
+  const columns = lookupColumns(handle);
   const other = side === 'master' ? 'detail' : 'master';
   const previousKey = chosenPrimary[side] ?? get(side + '-key').value;
   const previousExtra = get(side + '-extra').value;
@@ -117,6 +122,17 @@ function setLookupFile(side, name, csv) {
   refreshFiles();
 }
 
+async function readSmallCsv(file) {
+  if (!file.size) throw Error('CSV 是空的，请保留表头后重试。');
+  if (file.size > 1024 * 1024) throw Error('文件超过 1 MiB。');
+  const bytes = await file.arrayBuffer();
+  let csv;
+  try { csv = new TextDecoder('utf-8', {fatal:true,ignoreBOM:true}).decode(bytes); }
+  catch { throw Error('请另存为 UTF-8 CSV。'); }
+  if (!csv.trim()) throw Error('CSV 是空的，请保留表头后重试。');
+  return csv;
+}
+
 for (const side of sides) {
   get(side + '-choose').onclick = () => get(side + '-file').click();
   get(side + '-file').onchange = async event => {
@@ -129,14 +145,8 @@ for (const side of sides) {
     readFailures[side] = null;
     refreshFiles();
     try {
-      if (!file.size) throw Error('CSV 是空的，请保留表头后重试。');
-      if (file.size > 1024 * 1024) throw Error('文件超过 1 MiB。');
-      const bytes = await file.arrayBuffer();
+      const csv = await readSmallCsv(file);
       if (revision !== revisions[side]) return;
-      let csv;
-      try { csv = new TextDecoder('utf-8', {fatal:true,ignoreBOM:true}).decode(bytes); }
-      catch { throw Error('请另存为 UTF-8 CSV。'); }
-      if (!csv.trim()) throw Error('CSV 是空的，请保留表头后重试。');
       setLookupFile(side, file.name, csv);
     } catch (error) {
       if (revision !== revisions[side]) return;

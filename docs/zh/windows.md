@@ -1,6 +1,6 @@
 # 在 Windows 上使用 MoonFriction
 
-从 [0.27.0 发布页](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.27.0) 下载 `MoonFriction-0.27.0-windows-x64.zip`。右键选择「全部解压」，进入含有 `moonfriction.cmd` 的 `MoonFriction` 文件夹，在资源管理器地址栏输入 `powershell` 并回车。便携包包含 Node.js 24 的 x64 运行时、编译后的 MoonBit 核心、订单、转义测站记录和 IANA 时区样例，首次运行即可离线使用。
+从 [0.28.0 发布页](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.28.0) 下载 `MoonFriction-0.28.0-windows-x64.zip`。右键选择「全部解压」，进入含有 `moonfriction.cmd` 的 `MoonFriction` 文件夹，在资源管理器地址栏输入 `powershell` 并回车。便携包包含 Node.js 24 的 x64 运行时、编译后的 MoonBit 核心、订单、转义测站记录和 IANA 时区样例，首次运行即可离线使用。
 
 ## 验证第一张订单
 
@@ -26,7 +26,7 @@ $LASTEXITCODE
 .\moonfriction.cmd csv normalize .\examples\escaped-csv\readings.csv .\portable.csv --dialect .\examples\escaped-csv\dialect.json
 ```
 
-结果应显示 `records=4`、`rows=3`、`columns=3`。其中一条北站备注占两行，导出后仍是一个字段。[复验步骤](https://github.com/Kleinrat/MoonFriction/blob/v0.27.0/docs/CSV-NORMALIZE.md)
+结果应显示 `records=4`、`rows=3`、`columns=3`。其中一条北站备注占两行，导出后仍是一个字段。[复验步骤](https://github.com/Kleinrat/MoonFriction/blob/v0.28.0/docs/CSV-NORMALIZE.md)
 
 ## 核对同一行的两个字段
 
@@ -43,7 +43,7 @@ $d = '.\examples\iana-tzdb'
 .\moonfriction.cmd schema impact "$d\schema.json" "$d\single-country.schema.json" "$d\zones.csv" --max-examples 3
 ```
 
-312 条时区记录中有 34 条因新规则而失败。命令返回 1，并给出前三条新增失败的记录及其 CSV 行号。交换两个规则文件后，报告 34 条恢复通过。[完整说明与对照实验](https://github.com/Kleinrat/MoonFriction/blob/v0.27.0/docs/SCHEMA-IMPACT.md)
+312 条时区记录中有 34 条因新规则而失败。命令返回 1，并给出前三条新增失败的记录及其 CSV 行号。交换两个规则文件后，报告 34 条恢复通过。[完整说明与对照实验](https://github.com/Kleinrat/MoonFriction/blob/v0.28.0/docs/SCHEMA-IMPACT.md)
 
 ## 检查自己的数据
 
@@ -64,7 +64,7 @@ $package = '.\examples\shop\datapackage.json'
 .\moonfriction.cmd index validate $package '.\商品.sqlite'
 ```
 
-首次导出使用一个新目录。索引文件请放在支持硬链接的本地 NTFS 卷；首次创建使用新文件名。更新数据后用 `index update` 刷新索引。若要校验下载完整性，可在解压前执行 `Get-FileHash .\MoonFriction-0.27.0-windows-x64.zip -Algorithm SHA256`，与同一发布页的校验值核对。
+首次导出使用一个新目录。索引文件请放在支持硬链接的本地 NTFS 卷；首次创建使用新文件名。更新数据后用 `index update` 刷新索引。若要校验下载完整性，可在解压前执行 `Get-FileHash .\MoonFriction-0.28.0-windows-x64.zip -Algorithm SHA256`，与同一发布页的校验值核对。
 
 ## 从源码构建
 
@@ -89,7 +89,7 @@ CI 使用 Windows Server 2025 x64 原生构建，并在干净的临时目录内�
 .\moonfriction.cmd reconcile examples/iana-tzdb/countries.csv examples/iana-tzdb/memberships.csv --key country country
 ```
 
-报告中 `matched` 为 423，`unused_master_keys.count` 为 2。[字段和退出码](https://github.com/Kleinrat/MoonFriction/blob/v0.27.0/docs/RECONCILIATION.md)
+报告中 `matched` 为 423，`unused_master_keys.count` 为 2。[字段和退出码](https://github.com/Kleinrat/MoonFriction/blob/v0.28.0/docs/RECONCILIATION.md)
 
 加入 `--trim-keys` 可忽略编号两端空白。网页的「下载全部问题 CSV」可以直接在 Excel 中打开。使用 Windows 自带的 cmd.exe 时，可在命令末尾添加 `--format csv > issues.csv`，将完整问题清单按原始 UTF-8 字节写入文件。
 

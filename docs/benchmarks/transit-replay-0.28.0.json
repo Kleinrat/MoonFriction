@@ -1,0 +1,413 @@
+{
+  "contract": "stop_times.stop_id references stops.stop_id (nonempty text keys)",
+  "environment": {
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "node": "v24.22.3",
+    "sqlite": "3.54.0",
+    "python": "3.9.6"
+  },
+  "measurement": "Per Node process including startup; alternating build order; RSS from wait4 on POSIX, null otherwise. Full original files and a separate one-row probe are checked with each index. ZIP extraction, independent SQL, and hashing are outside Node timings.",
+  "rounds": [
+    {
+      "period": "20250103",
+      "archive_sha256": "61f4dbc7d1e43a6c032f90a41ba20e84e79a565be7aac64bff218743af8ae23b",
+      "table_sha256": {
+        "stops": "f9a66ca72c2821f1fedbad63799756b44846f71c144694959150daabea24335e",
+        "stop_times": "06595f49d2fc395987526d15aee13cd1c4c17638751b770003239d8e96530963"
+      },
+      "stop_rows": 10216,
+      "stop_times_rows": 1641764,
+      "distinct_stop_ids": 10216,
+      "added_stop_ids": 10216,
+      "removed_stop_ids": 0,
+      "modified_retained_stop_ids": 0,
+      "original": {
+        "expected_errors": 0,
+        "error_examples": [],
+        "error_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "incremental": {
+          "command": "validate",
+          "ms": 2485.49,
+          "peak_rss_mib": 167.47,
+          "matched_errors": 0
+        },
+        "rebuild": {
+          "command": "validate",
+          "ms": 2465.32,
+          "peak_rss_mib": 168.27,
+          "matched_errors": 0
+        }
+      },
+      "injected": {
+        "row": 1,
+        "start_line": 2,
+        "end_line": 2,
+        "stop_id": "__moonfriction_unknown_stop__",
+        "path": "probe.txt",
+        "retired_stop": false,
+        "incremental": {
+          "command": "validate",
+          "ms": 50.99,
+          "peak_rss_mib": 59.11,
+          "matched_errors": 1
+        },
+        "rebuild": {
+          "command": "validate",
+          "ms": 50.83,
+          "peak_rss_mib": 58.98,
+          "matched_errors": 1
+        }
+      },
+      "incremental": {
+        "command": "build",
+        "ms": 126.98,
+        "peak_rss_mib": 80.27,
+        "revision": 1,
+        "stats": {
+          "parsedRows": 10216,
+          "changedKeys": 10216,
+          "unchangedShards": 0,
+          "appendedShards": 0,
+          "rebuiltShards": 1,
+          "removedShards": 0
+        }
+      },
+      "rebuild": {
+        "command": "build",
+        "ms": 125.91,
+        "peak_rss_mib": 80.56,
+        "revision": 1,
+        "stats": {
+          "parsedRows": 10216,
+          "changedKeys": 10216,
+          "unchangedShards": 0,
+          "appendedShards": 0,
+          "rebuiltShards": 1,
+          "removedShards": 0
+        }
+      },
+      "target_schema_changed": false
+    },
+    {
+      "period": "20250110",
+      "archive_sha256": "5e328c82fc9f00186a08b2e4528cfb02b15891ae6ed3ad207a814d464b8ddde3",
+      "table_sha256": {
+        "stops": "afc6493a038bea8176cc9ff5dc75405b1910ec4326bbcd509d172d4c5ec5473b",
+        "stop_times": "1ea3be7ed827cee561afd649e4b6b7083c12056211f86527849a3d3feb589a32"
+      },
+      "stop_rows": 10211,
+      "stop_times_rows": 1646031,
+      "distinct_stop_ids": 10211,
+      "added_stop_ids": 0,
+      "removed_stop_ids": 5,
+      "modified_retained_stop_ids": 0,
+      "original": {
+        "expected_errors": 0,
+        "error_examples": [],
+        "error_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "rebuild": {
+          "command": "validate",
+          "ms": 2484.29,
+          "peak_rss_mib": 166.3,
+          "matched_errors": 0
+        },
+        "incremental": {
+          "command": "validate",
+          "ms": 2449.26,
+          "peak_rss_mib": 168.75,
+          "matched_errors": 0
+        }
+      },
+      "injected": {
+        "row": 1,
+        "start_line": 2,
+        "end_line": 2,
+        "stop_id": "15795",
+        "path": "probe.txt",
+        "retired_stop": true,
+        "rebuild": {
+          "command": "validate",
+          "ms": 71.29,
+          "peak_rss_mib": 58.88,
+          "matched_errors": 1
+        },
+        "incremental": {
+          "command": "validate",
+          "ms": 50.98,
+          "peak_rss_mib": 59.0,
+          "matched_errors": 1
+        }
+      },
+      "rebuild": {
+        "command": "build",
+        "ms": 126.2,
+        "peak_rss_mib": 80.33,
+        "revision": 1,
+        "stats": {
+          "parsedRows": 10211,
+          "changedKeys": 10211,
+          "unchangedShards": 0,
+          "appendedShards": 0,
+          "rebuiltShards": 1,
+          "removedShards": 0
+        }
+      },
+      "incremental": {
+        "command": "update",
+        "ms": 100.98,
+        "peak_rss_mib": 76.41,
+        "revision": 2,
+        "stats": {
+          "parsedRows": 10211,
+          "changedKeys": 5,
+          "unchangedShards": 0,
+          "appendedShards": 0,
+          "rebuiltShards": 1,
+          "removedShards": 0
+        }
+      },
+      "target_schema_changed": false
+    },
+    {
+      "period": "20250117",
+      "archive_sha256": "bf7ec9885f6861ebd76d798580bc661411d8506ba07c98ad2fc8099b878193da",
+      "table_sha256": {
+        "stops": "7c2875c3bd913d07e85123a2aee03ad22f12fc06e05b2d6949d4bf0115d7c540",
+        "stop_times": "ce7ba5cc93a733d6a04997d04ab2027f851c958fb33c30e38caaf0ef95d3efd6"
+      },
+      "stop_rows": 10211,
+      "stop_times_rows": 1676839,
+      "distinct_stop_ids": 10211,
+      "added_stop_ids": 0,
+      "removed_stop_ids": 0,
+      "modified_retained_stop_ids": 3,
+      "original": {
+        "expected_errors": 0,
+        "error_examples": [],
+        "error_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "incremental": {
+          "command": "validate",
+          "ms": 2517.68,
+          "peak_rss_mib": 165.69,
+          "matched_errors": 0
+        },
+        "rebuild": {
+          "command": "validate",
+          "ms": 2494.4,
+          "peak_rss_mib": 166.19,
+          "matched_errors": 0
+        }
+      },
+      "injected": {
+        "row": 1,
+        "start_line": 2,
+        "end_line": 2,
+        "stop_id": "__moonfriction_unknown_stop__",
+        "path": "probe.txt",
+        "retired_stop": false,
+        "incremental": {
+          "command": "validate",
+          "ms": 72.25,
+          "peak_rss_mib": 59.05,
+          "matched_errors": 1
+        },
+        "rebuild": {
+          "command": "validate",
+          "ms": 71.07,
+          "peak_rss_mib": 59.08,
+          "matched_errors": 1
+        }
+      },
+      "incremental": {
+        "command": "update",
+        "ms": 101.23,
+        "peak_rss_mib": 76.39,
+        "revision": 3,
+        "stats": {
+          "parsedRows": 10211,
+          "changedKeys": 0,
+          "unchangedShards": 0,
+          "appendedShards": 0,
+          "rebuiltShards": 1,
+          "removedShards": 0
+        }
+      },
+      "rebuild": {
+        "command": "build",
+        "ms": 126.06,
+        "peak_rss_mib": 80.41,
+        "revision": 1,
+        "stats": {
+          "parsedRows": 10211,
+          "changedKeys": 10211,
+          "unchangedShards": 0,
+          "appendedShards": 0,
+          "rebuiltShards": 1,
+          "removedShards": 0
+        }
+      },
+      "target_schema_changed": false
+    },
+    {
+      "period": "20250124",
+      "archive_sha256": "3090481c4590ec62750ce495e26b20f577b93a69ede5512658a341c086d2b83f",
+      "table_sha256": {
+        "stops": "c60cfe37c083e4b796a916dd93e5af044aa8e75307fc08a4e4b60014ce75bec0",
+        "stop_times": "8893aa8a4cd8ffddee2c6a54a5d5c7d460fc35787c0fb3fe7dd218b88746a65b"
+      },
+      "stop_rows": 10228,
+      "stop_times_rows": 1677374,
+      "distinct_stop_ids": 10228,
+      "added_stop_ids": 18,
+      "removed_stop_ids": 1,
+      "modified_retained_stop_ids": 0,
+      "original": {
+        "expected_errors": 0,
+        "error_examples": [],
+        "error_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "rebuild": {
+          "command": "validate",
+          "ms": 2521.56,
+          "peak_rss_mib": 166.36,
+          "matched_errors": 0
+        },
+        "incremental": {
+          "command": "validate",
+          "ms": 2527.03,
+          "peak_rss_mib": 168.95,
+          "matched_errors": 0
+        }
+      },
+      "injected": {
+        "row": 1,
+        "start_line": 2,
+        "end_line": 2,
+        "stop_id": "8973",
+        "path": "probe.txt",
+        "retired_stop": true,
+        "rebuild": {
+          "command": "validate",
+          "ms": 71.08,
+          "peak_rss_mib": 59.03,
+          "matched_errors": 1
+        },
+        "incremental": {
+          "command": "validate",
+          "ms": 51.15,
+          "peak_rss_mib": 59.22,
+          "matched_errors": 1
+        }
+      },
+      "rebuild": {
+        "command": "build",
+        "ms": 123.0,
+        "peak_rss_mib": 80.53,
+        "revision": 1,
+        "stats": {
+          "parsedRows": 10228,
+          "changedKeys": 10228,
+          "unchangedShards": 0,
+          "appendedShards": 0,
+          "rebuiltShards": 1,
+          "removedShards": 0
+        }
+      },
+      "incremental": {
+        "command": "update",
+        "ms": 101.08,
+        "peak_rss_mib": 76.41,
+        "revision": 4,
+        "stats": {
+          "parsedRows": 10228,
+          "changedKeys": 19,
+          "unchangedShards": 0,
+          "appendedShards": 0,
+          "rebuiltShards": 1,
+          "removedShards": 0
+        }
+      },
+      "target_schema_changed": false
+    },
+    {
+      "period": "20250131",
+      "archive_sha256": "ae8cde850b457c869f70cee271186e8efb41be4579891b3dda1e2f543b2cfdf3",
+      "table_sha256": {
+        "stops": "fb0191a489f942cfd6dcda80f75891afacf9698b4f6104dda396975f2aaf2ebc",
+        "stop_times": "32221064526853c0b5068c114d8fd19672ddad7d2ef2e02f1d3a0189df7ad9f6"
+      },
+      "stop_rows": 10228,
+      "stop_times_rows": 1668260,
+      "distinct_stop_ids": 10228,
+      "added_stop_ids": 0,
+      "removed_stop_ids": 0,
+      "modified_retained_stop_ids": 2,
+      "original": {
+        "expected_errors": 0,
+        "error_examples": [],
+        "error_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "incremental": {
+          "command": "validate",
+          "ms": 2501.37,
+          "peak_rss_mib": 167.23,
+          "matched_errors": 0
+        },
+        "rebuild": {
+          "command": "validate",
+          "ms": 2514.02,
+          "peak_rss_mib": 166.38,
+          "matched_errors": 0
+        }
+      },
+      "injected": {
+        "row": 1,
+        "start_line": 2,
+        "end_line": 2,
+        "stop_id": "__moonfriction_unknown_stop__",
+        "path": "probe.txt",
+        "retired_stop": false,
+        "incremental": {
+          "command": "validate",
+          "ms": 76.18,
+          "peak_rss_mib": 59.12,
+          "matched_errors": 1
+        },
+        "rebuild": {
+          "command": "validate",
+          "ms": 51.02,
+          "peak_rss_mib": 59.08,
+          "matched_errors": 1
+        }
+      },
+      "incremental": {
+        "command": "update",
+        "ms": 101.25,
+        "peak_rss_mib": 76.23,
+        "revision": 5,
+        "stats": {
+          "parsedRows": 10228,
+          "changedKeys": 0,
+          "unchangedShards": 0,
+          "appendedShards": 0,
+          "rebuiltShards": 1,
+          "removedShards": 0
+        }
+      },
+      "rebuild": {
+        "command": "build",
+        "ms": 122.16,
+        "peak_rss_mib": 80.48,
+        "revision": 1,
+        "stats": {
+          "parsedRows": 10228,
+          "changedKeys": 10228,
+          "unchangedShards": 0,
+          "appendedShards": 0,
+          "rebuiltShards": 1,
+          "removedShards": 0
+        }
+      },
+      "target_schema_changed": false
+    }
+  ]
+}

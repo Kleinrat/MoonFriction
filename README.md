@@ -17,10 +17,14 @@ MoonRainflow 的样例含七条循环记录。第 4 行的起点是 `4`、终点
 
 `x-moonfriction-rowRules` 是 MoonFriction 扩展。也可以从这里复核标准 CSV 的交换能力：SQLite 用默认 CSV 设置读回 Chinook 曲库的 3,503 条记录，编号、曲名和专辑共 10,509 个文本字段逐一与源库相符。[原始曲库与验证程序](docs/CSV-NORMALIZE.md)
 
+## 当公交时刻表每周更新
+
+同一份时刻表里，`001` 与 `1` 可以是两个不同车站。如果本期撤销了 `001`，上一期的站点索引应当怎样更新，才能指出仍然引用它的那趟车？下载离线复验包，运行 `python3 scripts/test_transit_replay.py`，可以看到撤站前、撤站后和修复后的三次结果。五期公开档案还分别比较了沿用索引、重建索引和 SQLite 查询。[下载离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.28.0/MoonFriction-0.28.0-transit-replay.zip) · [五期结果与完整复验方法](docs/TRANSIT-REPLAY.md)
+
 ## 使用入口
 
-- [Mooncakes 安装](https://mooncakes.io/docs/Kleinrat/frictionless@0.27.0) · [中文入门](docs/zh/getting-started.md) · [Windows x64 便携包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.27.0/MoonFriction-0.27.0-windows-x64.zip) · [Windows 用法](docs/zh/windows.md)
-- [单表规则试验台](https://kleinrat.github.io/MoonFriction/) · [两表编号对账](https://kleinrat.github.io/MoonFriction/#reconcile) · [离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.27.0/MoonFriction-0.27.0-trial.html) · [试用记录](docs/TRIAL.md)
+- [Mooncakes 安装](https://mooncakes.io/docs/Kleinrat/frictionless@0.28.0) · [中文入门](docs/zh/getting-started.md) · [Windows x64 便携包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.28.0/MoonFriction-0.28.0-windows-x64.zip) · [Windows 用法](docs/zh/windows.md)
+- [单表规则试验台](https://kleinrat.github.io/MoonFriction/) · [两表编号对账](https://kleinrat.github.io/MoonFriction/#reconcile) · [离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.28.0/MoonFriction-0.28.0-trial.html) · [试用记录](docs/TRIAL.md)
 - [规范覆盖与边界](docs/COMPATIBILITY.md) · [符合性报告](docs/CONFORMANCE.md) · [规则变更影响分析](docs/SCHEMA-IMPACT.md) · [外存校验与基准](docs/EXTERNAL-VALIDATION.md) · [版本更新](CHANGELOG.md)
 - [多表依赖规划](docs/RELATIONSHIP-PLAN.md) · [持久化索引](docs/INDEX-SNAPSHOTS.md) · [内存外键索引](docs/FOREIGN-KEY-INDEX.md) · [IANA 对账与独立读回](docs/RECONCILIATION-EXCHANGE.md) · [持续集成](https://github.com/Kleinrat/MoonFriction/actions)
 
@@ -194,7 +198,7 @@ node scripts/infer.mjs examples/shop/products.csv
 
 ```sh
 moon update
-moon add Kleinrat/frictionless@0.27.0
+moon add Kleinrat/frictionless@0.28.0
 ```
 
 在调用包的 `moon.pkg` 中加入：

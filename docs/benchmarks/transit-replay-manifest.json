@@ -1,0 +1,54 @@
+{
+  "provider": "Massachusetts Bay Transportation Authority (MBTA)",
+  "archive_catalog": "https://cdn.mbta.com/archive/archived_feeds.txt",
+  "archive_documentation": "https://github.com/mbta/gtfs-documentation/blob/master/reference/gtfs-archive.md",
+  "developer_license": "https://github.com/mbta/gtfs-documentation/blob/master/developers-license-agreement.pdf",
+  "selection": "All five Fridays in January 2025. For each service date, select the official archive whose inclusive feed_start_date and feed_end_date cover it. Dates denote historical validity; the archive can incorporate later corrections.",
+  "samples": [
+    {
+      "sample_date": "20250103",
+      "feed_start_date": "20250102",
+      "feed_end_date": "20250105",
+      "feed_version": "Winter 2025, 2025-01-09T22:04:50+00:00, version D",
+      "archive_url": "https://cdn.mbtace.com/archive/20250102.zip",
+      "archive_bytes": 14376293,
+      "sha256": "61f4dbc7d1e43a6c032f90a41ba20e84e79a565be7aac64bff218743af8ae23b"
+    },
+    {
+      "sample_date": "20250110",
+      "feed_start_date": "20250110",
+      "feed_end_date": "20250113",
+      "feed_version": "Winter 2025, 2025-01-17T21:34:11+00:00, version D",
+      "archive_url": "https://cdn.mbtace.com/archive/20250110.zip",
+      "archive_bytes": 14370671,
+      "sha256": "5e328c82fc9f00186a08b2e4528cfb02b15891ae6ed3ad207a814d464b8ddde3"
+    },
+    {
+      "sample_date": "20250117",
+      "feed_start_date": "20250114",
+      "feed_end_date": "20250119",
+      "feed_version": "Winter 2025, 2025-01-21T18:04:44+00:00, version D",
+      "archive_url": "https://cdn.mbtace.com/archive/20250114.zip",
+      "archive_bytes": 14612540,
+      "sha256": "bf7ec9885f6861ebd76d798580bc661411d8506ba07c98ad2fc8099b878193da"
+    },
+    {
+      "sample_date": "20250124",
+      "feed_start_date": "20250120",
+      "feed_end_date": "20250127",
+      "feed_version": "Winter 2025, 2025-01-27T21:30:33+00:00, version D",
+      "archive_url": "https://cdn.mbtace.com/archive/20250120.zip",
+      "archive_bytes": 14606545,
+      "sha256": "3090481c4590ec62750ce495e26b20f577b93a69ede5512658a341c086d2b83f"
+    },
+    {
+      "sample_date": "20250131",
+      "feed_start_date": "20250131",
+      "feed_end_date": "20250205",
+      "feed_version": "Winter 2025, 2025-02-07T16:41:48+00:00, version D",
+      "archive_url": "https://cdn.mbtace.com/archive/20250131.zip",
+      "archive_bytes": 14535254,
+      "sha256": "ae8cde850b457c869f70cee271186e8efb41be4579891b3dda1e2f543b2cfdf3"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+name: Five public transit feeds
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/transit-replay.yml'
+      - 'scripts/*transit_replay*.py'
+      - 'scripts/replay_transit.py'
+      - 'examples/transit-replay/**'
+      - 'docs/benchmarks/transit-replay*.json'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the released MoonBit implementation
+        run: |
+          curl -fsSL --retry 3 https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/install.sh"
+          bash "$RUNNER_TEMP/install.sh"
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon update
+          sh scripts/build.sh
+      - name: Build and test the standalone exercise
+        run: python scripts/package_transit_replay.py work/transit-replay-kit.zip
+      - name: Replay five pinned MBTA feeds against SQLite
+        run: |
+          python scripts/fetch_transit_replay.py --cache work/transit-replay
+          python scripts/replay_transit.py work/transit-replay/202501*.zip > transit-replay.json
+          python scripts/compare_transit_replay.py docs/benchmarks/transit-replay-0.28.0.json transit-replay.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-transit-replay
+          path: |
+            transit-replay.json
+            work/transit-replay-kit.zip
+          if-no-files-found: error

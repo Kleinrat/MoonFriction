@@ -37,6 +37,7 @@ jobs:
           node scripts/test_normalize_csv.mjs
           python scripts/test_normalize_oracle.py --full
           python scripts/test_relationship_plan.py > relationship-plan.json
+          python scripts/test_transit_replay.py
           python scripts/test_index_rounds.py
           python scripts/test_index_recovery.py
           node scripts/test_external.mjs
@@ -200,6 +201,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           python scripts/test_schema_impact.py
           python scripts/test_row_rules.py
+          python scripts/test_transit_replay.py
           node scripts/test_action.mjs
           python scripts/test_reconcile.py
           python scripts/test_reconcile_sarif.py

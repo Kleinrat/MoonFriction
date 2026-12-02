@@ -1,0 +1,4 @@
+stop_id,stop_name,stop_lat,stop_lon
+1,Station Square,48.861,2.352
+010,New Grounds,48.858,2.351
+070,River Pier,48.860,2.357

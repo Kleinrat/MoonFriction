@@ -2,7 +2,7 @@
 
 MoonFriction 是 MoonBit 的表格数据校验库。它读取 Frictionless 数据包和 Table Schema，检查类型、字段约束、主键及表间引用，也支持单表内的数值比较。
 
-**1.0 稳定版。** 从 GitHub 标签 `v1.0.0` 获取源码并加入 MoonBit 工作区，在调用包的 `moon.pkg` 导入 `"Kleinrat/frictionless"`。使用 `@frictionless.check_csv(schema_json, csv_text)` 可以校验一张内存中的表，返回空数组表示通过。[可运行的最小程序](examples/check-csv/main.mbt) · [0.28.0 升级说明与兼容范围](docs/STABLE-API.md)
+**0.29.0 可通过 Mooncakes 安装。** 在自己的项目中运行 `moon add Kleinrat/frictionless@0.29.0`。新版本可以按主键比较两期 CSV，定位字段的前后值和物理行号，还能解释哪些订单因商品下架而失去引用。[四张 CSV 和复验命令](docs/CSV-VERSIONS.md) · [单表校验最小程序](examples/check-csv/main.mbt) · [安装与升级](docs/STABLE-API.md)
 
 ## 三分钟复验：七行都读进来了，数据就一定对吗？
 
@@ -21,12 +21,12 @@ MoonRainflow 的样例含七条循环记录。第 4 行的起点是 `4`、终点
 
 ## 当公交时刻表每周更新
 
-同一份时刻表里，`001` 与 `1` 可以是两个不同车站。如果本期撤销了 `001`，上一期的站点索引应当怎样更新，才能指出仍然引用它的那趟车？下载离线复验包，运行 `python3 scripts/test_transit_replay.py`，可以看到撤站前、撤站后和修复后的三次结果。五期公开档案还分别比较了沿用索引、重建索引和 SQLite 查询。[下载离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v1.0.0/MoonFriction-1.0.0-transit-replay.zip) · [五期结果与完整复验方法](docs/TRANSIT-REPLAY.md)
+同一份时刻表里，`001` 与 `1` 可以是两个不同车站。如果本期撤销了 `001`，上一期的站点索引应当怎样更新，才能指出仍然引用它的那趟车？下载离线复验包，运行 `python3 scripts/test_transit_replay.py`，可以看到撤站前、撤站后和修复后的三次结果。五期公开档案还分别比较了沿用索引、重建索引和 SQLite 查询。[下载离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.29.0/MoonFriction-0.29.0-transit-replay.zip) · [五期结果与完整复验方法](docs/TRANSIT-REPLAY.md)
 
 ## 使用入口
 
-- [1.0 安装](docs/STABLE-API.md) · [Mooncakes 0.28.0](https://mooncakes.io/docs/Kleinrat/frictionless@0.28.0) · [中文入门](docs/zh/getting-started.md) · [Windows x64 便携包](https://github.com/Kleinrat/MoonFriction/releases/download/v1.0.0/MoonFriction-1.0.0-windows-x64.zip) · [Windows 用法](docs/zh/windows.md)
-- [单表规则试验台](https://kleinrat.github.io/MoonFriction/) · [两表编号对账](https://kleinrat.github.io/MoonFriction/#reconcile) · [离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v1.0.0/MoonFriction-1.0.0-trial.html) · [试用记录](docs/TRIAL.md)
+- [安装与升级](docs/STABLE-API.md) · [Mooncakes 0.29.0](https://mooncakes.io/docs/Kleinrat/frictionless@0.29.0) · [中文入门](docs/zh/getting-started.md) · [Windows x64 便携包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.29.0/MoonFriction-0.29.0-windows-x64.zip) · [Windows 用法](docs/zh/windows.md)
+- [单表规则试验台](https://kleinrat.github.io/MoonFriction/) · [两表编号对账](https://kleinrat.github.io/MoonFriction/#reconcile) · [离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.29.0/MoonFriction-0.29.0-trial.html) · [试用记录](docs/TRIAL.md)
 - [规范覆盖与边界](docs/COMPATIBILITY.md) · [符合性报告](docs/CONFORMANCE.md) · [规则变更影响分析](docs/SCHEMA-IMPACT.md) · [外存校验与基准](docs/EXTERNAL-VALIDATION.md) · [版本更新](CHANGELOG.md)
 - [多表依赖规划](docs/RELATIONSHIP-PLAN.md) · [持久化索引](docs/INDEX-SNAPSHOTS.md) · [内存外键索引](docs/FOREIGN-KEY-INDEX.md) · [IANA 对账与独立读回](docs/RECONCILIATION-EXCHANGE.md) · [持续集成](https://github.com/Kleinrat/MoonFriction/actions)
 
@@ -196,16 +196,16 @@ node scripts/infer.mjs examples/shop/products.csv
 
 ## 作为 MoonBit 库使用
 
-从固定标签运行 1.0 的示例：
+从本版固定标签运行示例：
 
 ```sh
-git clone --depth 1 --branch v1.0.0 https://github.com/Kleinrat/MoonFriction.git
+git clone --depth 1 --branch v0.29.0 https://github.com/Kleinrat/MoonFriction.git
 cd MoonFriction
 moon update
 moon run examples/check-csv --target js
 ```
 
-在自己的模块中使用时，先按[工作区安装步骤](docs/STABLE-API.md)添加依赖。一张表可以直接导入根包，调用 `check_csv`。返回的每条诊断包含 `resource`、`row`、`field`、`code`、`message`。下面的完整程序保存在 [examples/check-csv](examples/check-csv)，可以直接运行。
+在自己的模块中使用时，先按[安装说明](docs/STABLE-API.md)添加依赖。一张表可以直接导入根包，调用 `check_csv`。返回的每条诊断包含 `resource`、`row`、`field`、`code`、`message`。下面的完整程序保存在 [examples/check-csv](examples/check-csv)，可以直接运行。
 
 ```sh
 moon run examples/check-csv --target js

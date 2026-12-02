@@ -1,17 +1,15 @@
-# MoonFriction 1.0 的调用与升级
+# MoonFriction 的调用与升级
 
-## 获取 1.0.0
+## 获取 0.29.0
 
-GitHub 提供固定标签和离线发行包。发行时 Mooncakes 服务端返回 HTTP 403，表示暂未开放主版本大于零的发布。该注册表上现有版本为 0.28.0。[GitHub Release](https://github.com/Kleinrat/MoonFriction/releases/tag/v1.0.0) · [MoonBit 官方模块版本说明](https://docs.moonbitlang.com/en/stable/toolchain/moon/module.html#name)
-
-假设项目目录为 `app/`，其中已有 `moon.mod`。在它的父目录执行：
+在自己的 MoonBit 模块目录运行以下命令，再在调用包的 `moon.pkg` 导入 `"Kleinrat/frictionless"`。
 
 ```sh
-git clone --depth 1 --branch v1.0.0 https://github.com/Kleinrat/MoonFriction.git
-moon work init app MoonFriction
+moon update
+moon add Kleinrat/frictionless@0.29.0
 ```
 
-父目录已有 `moon.work` 时用 `moon work use MoonFriction` 添加库，并确认 `app` 也是成员。在 `app/moon.mod` 的模块依赖 `import { ... }` 中加入 `"Kleinrat/frictionless@1.0.0"`。运行 `moon -C app tree` 可查看依赖解析到本地标签检出的目录。首次构建需要访问 Mooncakes 获取第三方依赖。[MoonBit 工作区说明](https://docs.moonbitlang.com/en/latest/toolchain/moon/workspace.html)
+GitHub 与 Mooncakes 本次使用相同版本号。此前 GitHub 单独发布过 `v1.0.0`；0.29.0 延续其根包和高级 API，并加入两期比较与显式标准版本识别。从固定源代码切换时，在已有工作区中移除旧版本地库成员，避免其覆盖注册表依赖，然后运行 `moon tree` 确认实际版本。[GitHub Release](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.29.0) · [Mooncakes 包](https://mooncakes.io/docs/Kleinrat/frictionless@0.29.0) · [MoonBit 工作区](https://docs.moonbitlang.com/en/latest/toolchain/moon/workspace.html)
 
 ## 第一次检查一张表
 
@@ -28,13 +26,13 @@ let findings = @frictionless.check_csv(schema, "sku\n001\n1\n001\n", resource="s
 
 ## 从 0.28.0 升级
 
-1. 按上节将 1.0 标签源码加入工作区，在模块依赖中把版本改为 `1.0.0`，然后运行原有构建和测试。`Kleinrat/frictionless/src/core` 继续提供原调用入口。
-2. 现有 CI 可以把 Action 的版本更新为 `Kleinrat/MoonFriction@v1.0.0`，继续传入 `csv`、`schema` 和可选的 `dialect`。希望固定精确源码时可以使用该标签对应的完整提交号。[Action 用例](ROW-RULES-CI.md)
+1. 已有注册表依赖时运行 `moon add --upgrade Kleinrat/frictionless@0.29.0`，然后运行原有构建和测试。`Kleinrat/frictionless/src/core` 继续提供原调用入口。
+2. 现有 CI 可以把 Action 的版本更新为 `Kleinrat/MoonFriction@v0.29.0`，继续传入 `csv`、`schema` 和可选的 `dialect`。希望固定精确源码时可以使用该标签对应的完整提交号。[Action 用例](ROW-RULES-CI.md)
 3. 0.28.0 创建的索引可以用 `index verify` 检查，并在相同数据契约下继续 `validate` 和 `update`。目标规则发生变化时，按索引命令给出的提示重新建立。[索引契约与更早版本的迁移](INDEX-SNAPSHOTS.md)
 
 1.0 同时修复了独立文件中的 CSV 方言引用。0.28.0 可用 `validate` 读取这类包，却可能在 `inspect` 或显式传入 JSON 数据的 `validate-json` 中误报；升级后这三个入口都能读取它。
 
-## 1.x 的兼容约定
+## 稳定接口的兼容约定
 
 保留已文档化的根包和高级库调用方式、Action 输入，以及已文档化的 CLI 命令、退出码和机器可读字段语义。调用方按错误码和结构化字段作判断，容许新增可选输出字段；面向读者的消息文字可以修订。修复误报或漏报时，会在更新日志中说明对验证结果的影响。需要调用方修改原有源代码或改变已有字段含义的变更，安排到下一个主版本。宿主内部脚本、编译产物符号和 SQLite 内部表结构由实现维护。
 

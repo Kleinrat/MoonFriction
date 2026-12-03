@@ -26,8 +26,8 @@ CASES_029 = {
     "examples/version-consumer": ["catalog: 1 changed, 1 removed", "order A: target_removed"],
 }
 
-
-CURRENT_CASES = {**CASES_029, "examples/counts-consumer": ["T1: 3 -> 2"]}
+CASES_030 = {**CASES_029, "examples/counts-consumer": ["T1: 3 -> 2"]}
+CURRENT_CASES = CASES_030
 
 
 def version_of(package):
@@ -92,7 +92,7 @@ def main():
         work = Path(temp)
         historical_sources = None
         if args.upgrade_from:
-            cases = CASES_029 if args.upgrade_from == "0.29.0" else CASES_028
+            cases = {"0.29.0": CASES_029, "0.30.0": CASES_030}.get(args.upgrade_from, CASES_028)
             baseline = exercise(work / "baseline", args.upgrade_from, cases)
             historical_sources = {case: baseline / case / "main.mbt" for case in cases}
         exercise(work / "candidate", version_of(ROOT), CURRENT_CASES, local=not args.published,

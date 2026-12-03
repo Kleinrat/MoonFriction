@@ -233,6 +233,14 @@ pub fn push_csv_chunk(session : CsvSession, text : String) -> Bool {
     session.error("Cannot append to a finished grouped count input")
     return false
   }
+  if session.group_counts is Some(state) {
+    return session.push_group_chunk(state, text)
+  }
+  session.push_csv_chars(text[:])
+}
+
+///|
+fn CsvSession::push_csv_chars(session : CsvSession, text : StringView) -> Bool {
   for c in text.iter() {
     // A CR in a field advances the line here unless an LF completes its CRLF.
     if session.content_cr {

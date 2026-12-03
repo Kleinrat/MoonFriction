@@ -288,6 +288,15 @@ try {
     await btn('按编号比较条数').click();
     assert.match(await page.locator('#counts-totals').innerText(), /上期 3 条，本期 3 条/);
     assert.deepEqual(await countRows.first().locator('td').allTextContents(), ['001','2','1','1']);
+    // Reusing counts for a new threshold must never reuse another column or a replaced file.
+    await page.locator('#counts-key').fill('备注');
+    await btn('按编号比较条数').click();
+    assert.match(await page.locator('#counts-totals').innerText(), /按 备注 比较/);
+    assert.deepEqual(await countRows.locator('td:first-child').allTextContents(), ['再停','换\r\n行']);
+    await page.locator('#counts-key').fill('编号');
+    await countsFile('new','本周.csv','编号,备注\n001,首站\n001,末站\n1,换行\n');
+    await btn('按编号比较条数').click();
+    assert.match(await countsResult.innerText(), /没有编号达到漏数提醒阈值/);
     await countsFile('new','缺编号.csv','编号,备注\n,"两\n行"\n');
     await btn('按编号比较条数').click();
     assert.match(await countStatus.innerText(), /无法完成比较.*缺编号.csv.*第 2–3 行.*业务编号为空/);

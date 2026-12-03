@@ -86,7 +86,7 @@ pub fn GroupCountAccumulator::feed(
     return Err(message)
   }
   self.rows += 1
-  self.counts[key] = self.counts.get(key).unwrap_or(0) + 1
+  self.counts.update_or_default(key, 1, n => n + 1)
   Ok(())
 }
 

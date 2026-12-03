@@ -81,6 +81,8 @@
 
   function countSession(side, groups) {
     const file = files[side];
+    // Each selected file keeps at most one finished grouping, independent of thresholds.
+    if (file.grouping?.columns === groups) return file.grouping.session;
     const name = labels[side] + '「' + file.name + '」';
     const session = open_group_count_csv(name, groups);
     push_csv_chunk(session, file.csv);
@@ -93,6 +95,7 @@
         '业务编号为空，请补齐后重新比较。' : error.message;
       throw Error(name + where + '：' + message);
     }
+    file.grouping = {columns:groups, session};
     return session;
   }
 

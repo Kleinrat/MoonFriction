@@ -154,7 +154,7 @@ def generate_fixture(package: Path, oracle_path: Path, count: int):
         db.close()
 
 
-def run_cli_measured(command, timeout):
+def run_cli_measured(command, timeout, *, poll_interval=0.02):
     """Run the CLI once and return output, exit status, elapsed ms and peak RSS."""
     if not hasattr(os, "fork") or not hasattr(os, "wait4"):
         raise RuntimeError("Peak RSS measurement requires POSIX fork/wait4 (macOS/Linux)")
@@ -178,7 +178,7 @@ def run_cli_measured(command, timeout):
                 os.kill(pid, signal.SIGKILL)
                 os.wait4(pid, 0)
                 raise RuntimeError("CLI exceeded timeout of %d seconds" % timeout)
-            time.sleep(0.02)
+            time.sleep(poll_interval)
         elapsed_ms = (time.perf_counter() - started) * 1000.0
         out.seek(0)
         err.seek(0)

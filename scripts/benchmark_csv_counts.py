@@ -15,6 +15,7 @@ import zipfile
 from pathlib import Path
 
 from benchmark_external import run_cli_measured
+from test_csv_counts import oracle_check
 from fetch_transit_replay import MANIFEST, digest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,7 +41,7 @@ def extract_pair(archives, work):
 
 
 def quoted_control(work):
-    """Reproducible fallback-path fixture: every record is quoted and spans two lines."""
+    """Reproducible quoted fixture: every record is quoted and spans two lines."""
     paths = []
     for tag, rows in (("old", 140000), ("new", 139999)):
         path = work / (tag + "-quoted.csv")
@@ -62,7 +63,7 @@ def build_identity(cli):
 
 def timed(command):
     if hasattr(os, "fork") and hasattr(os, "wait4"):
-        return run_cli_measured(command, timeout=1800)
+        return run_cli_measured(command, timeout=1800, poll_interval=0.001)
     start = time.perf_counter()
     proc = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=1800)
     return {"exit_code": proc.returncode, "stdout": proc.stdout, "stderr": proc.stderr,
@@ -125,12 +126,22 @@ def benchmark(args, files):
               "groups": groups, "min_drop": args.min_drop, "min_drop_percent": args.min_drop_percent,
               "method": "One untimed warm-up per CLI, fresh serial processes in alternating pair order, warm file cache. "
                         "Wall time includes process startup, CSV reads, counting, comparison and JSON write. "
-                        "POSIX wait4 samples completion at 20ms intervals; RSS is per child.",
+                        "POSIX wait4 samples completion at 1ms intervals; RSS is per child.",
               "pairs": pairs, "summary": summaries, "median_speedup": round(before / after, 3),
               "median_time_reduction_percent": round(100 * (1 - after / before), 2),
               "result": {"canonical_json_sha256": reference_digest, "exit_code": result["exit_code"],
                          "old_rows": report["old_rows"], "new_rows": report["new_rows"],
                          "changed_groups": len(report["changes"]), "alert_count": report["alert_count"]}}
+    if args.quoted_control and len(groups) == 1:
+        # Independently parse both files with Python csv, then count and compare in SQLite.
+        checked = oracle_check(builds["candidate"], *files, min_drop=args.min_drop,
+                               percent=args.min_drop_percent, group=groups[0])
+        if checked != report:
+            raise ValueError("SQLite cross-check differs from the timed report")
+        output["sqlite_cross_check"] = {"old_groups": checked["old_groups"],
+                                        "new_groups": checked["new_groups"],
+                                        "unchanged_groups": checked["unchanged_groups"],
+                                        "changes": checked["changes"]}
     if args.profile:
         output["single_pass_profile_ms"] = {
             role: json.loads(subprocess.check_output(

@@ -60,6 +60,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.28.0
           python scripts/test_embedding.py --upgrade-from 0.29.0
           python scripts/test_embedding.py --upgrade-from 0.30.0
+          python scripts/test_embedding.py --upgrade-from 0.30.1
           python scripts/test_foreign_key_mutation.py
           python scripts/benchmark_foreign_keys.py --sizes 1000 4000 8000 --repeat 3 > foreign-key-benchmark.json
       - name: Build and test the shareable CSV trial

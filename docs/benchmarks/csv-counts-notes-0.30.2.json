@@ -1,0 +1,220 @@
+{
+  "environment": {
+    "node": "v24.22.3",
+    "cpu": "Apple M5",
+    "os": "Darwin",
+    "os_release": "27.0.0",
+    "arch": "arm64"
+  },
+  "builds": {
+    "baseline": {
+      "module_version": "0.30.1",
+      "cli_sha256": "10c73a9aa32428866719d23e826fef3e7a524292a3df65c4a1a91430e055c544",
+      "compiled_api_sha256": "1f3d6ddc3ce3b0774cc0dd5aaf52b77c2cd511b6fc3b125fb82a7402d707a0ed"
+    },
+    "candidate": {
+      "module_version": "0.30.2",
+      "cli_sha256": "10c73a9aa32428866719d23e826fef3e7a524292a3df65c4a1a91430e055c544",
+      "compiled_api_sha256": "611a2596b4c86f318ad13aa95bfae95e456a4e349e63e8e65bec8afd78d34b73"
+    }
+  },
+  "inputs": [
+    {
+      "name": "old-quoted.csv",
+      "bytes": 9711128,
+      "sha256": "34abab48aebb9371ce0ca4d613126cdf41f257a82c402d6c20cf1ed815840784"
+    },
+    {
+      "name": "new-quoted.csv",
+      "bytes": 9711059,
+      "sha256": "55c8d2fdff58d9ed2f05048a13d5b774d00f61a074bf5e7bb323162f627e7224"
+    }
+  ],
+  "groups": [
+    "notes"
+  ],
+  "min_drop": 1,
+  "min_drop_percent": 0,
+  "method": "One untimed warm-up per CLI, fresh serial processes in alternating pair order, warm file cache. Wall time includes process startup, CSV reads, counting, comparison and JSON write. POSIX wait4 samples completion at 1ms intervals; RSS is per child.",
+  "pairs": [
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": {
+        "elapsed_ms": 233.72,
+        "peak_rss_mib": 71.14
+      },
+      "candidate": {
+        "elapsed_ms": 145.14,
+        "peak_rss_mib": 65.14
+      }
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": {
+        "elapsed_ms": 144.04,
+        "peak_rss_mib": 65.27
+      },
+      "baseline": {
+        "elapsed_ms": 232.82,
+        "peak_rss_mib": 70.06
+      }
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": {
+        "elapsed_ms": 239.24,
+        "peak_rss_mib": 70.23
+      },
+      "candidate": {
+        "elapsed_ms": 146.47,
+        "peak_rss_mib": 65.27
+      }
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": {
+        "elapsed_ms": 146.61,
+        "peak_rss_mib": 65.41
+      },
+      "baseline": {
+        "elapsed_ms": 232.37,
+        "peak_rss_mib": 71.14
+      }
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": {
+        "elapsed_ms": 249.69,
+        "peak_rss_mib": 70.27
+      },
+      "candidate": {
+        "elapsed_ms": 153.67,
+        "peak_rss_mib": 65.16
+      }
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": {
+        "elapsed_ms": 147.99,
+        "peak_rss_mib": 65.61
+      },
+      "baseline": {
+        "elapsed_ms": 233.78,
+        "peak_rss_mib": 69.98
+      }
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": {
+        "elapsed_ms": 252.04,
+        "peak_rss_mib": 71.22
+      },
+      "candidate": {
+        "elapsed_ms": 154.53,
+        "peak_rss_mib": 65.58
+      }
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": {
+        "elapsed_ms": 153.03,
+        "peak_rss_mib": 65.5
+      },
+      "baseline": {
+        "elapsed_ms": 234.43,
+        "peak_rss_mib": 71.33
+      }
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": {
+        "elapsed_ms": 237.68,
+        "peak_rss_mib": 79.81
+      },
+      "candidate": {
+        "elapsed_ms": 160.97,
+        "peak_rss_mib": 66.25
+      }
+    }
+  ],
+  "summary": {
+    "baseline": {
+      "elapsed_ms": {
+        "min": 232.37,
+        "median": 234.43,
+        "max": 252.04
+      },
+      "peak_rss_mib": {
+        "min": 69.98,
+        "median": 71.14,
+        "max": 79.81
+      }
+    },
+    "candidate": {
+      "elapsed_ms": {
+        "min": 144.04,
+        "median": 147.99,
+        "max": 160.97
+      },
+      "peak_rss_mib": {
+        "min": 65.14,
+        "median": 65.41,
+        "max": 66.25
+      }
+    }
+  },
+  "median_speedup": 1.584,
+  "median_time_reduction_percent": 36.87,
+  "result": {
+    "canonical_json_sha256": "53ac137ac71a013bca402655a4f729d04b05640e8df16a82bb77e8d999a3cb14",
+    "exit_code": 1,
+    "old_rows": 140000,
+    "new_rows": 139999,
+    "changed_groups": 1,
+    "alert_count": 1
+  },
+  "sqlite_cross_check": {
+    "old_groups": 31,
+    "new_groups": 31,
+    "unchanged_groups": 30,
+    "changes": [
+      {
+        "key": [
+          "换乘 \"3\"\n继续前行"
+        ],
+        "kind": "decreased",
+        "old_count": 4517,
+        "new_count": 4516,
+        "delta": -1,
+        "alert": true
+      }
+    ]
+  }
+}

@@ -52,17 +52,18 @@ jobs:
           python scripts/test_csv_versions.py --archives work/transit-replay --peer "$(command -v csv-diff)" > version-comparison.json
       - name: Compare all trip record counts with SQLite
         run: python scripts/test_csv_counts.py --archives work/transit-replay > csv-counts.json
-      - name: Check out the 0.30.0 timing baseline
+      - name: Check out the 0.30.1 timing baseline
         uses: actions/checkout@v4
         with:
-          ref: 4b99cc74303d86992b25bb2ab6fe96f02ee202f6
+          ref: e9dfb0a769c7d43559c44657783ac484ed14fe7a
           path: work/counts-baseline
           persist-credentials: false
-      - name: Time both versions on identical public timetables
+      - name: Time both versions on identical quoted and multiline CSVs
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           (cd work/counts-baseline && moon update && sh scripts/build.sh)
-          python scripts/benchmark_csv_counts.py --archives work/transit-replay --baseline work/counts-baseline/scripts/cli.mjs --candidate scripts/cli.mjs --pairs 5 --profile > csv-counts-performance.json
+          python scripts/benchmark_csv_counts.py --quoted-control --baseline work/counts-baseline/scripts/cli.mjs --candidate scripts/cli.mjs --pairs 9 --profile > csv-counts-performance.json
+          python scripts/benchmark_csv_counts.py --quoted-control --baseline work/counts-baseline/scripts/cli.mjs --candidate scripts/cli.mjs --group notes --min-drop 1 --min-drop-percent 0 --pairs 9 > csv-counts-notes-performance.json
       - uses: actions/upload-artifact@v4
         with:
           name: public-transit-replay
@@ -71,5 +72,6 @@ jobs:
             version-comparison.json
             csv-counts.json
             csv-counts-performance.json
+            csv-counts-notes-performance.json
             work/transit-replay-kit.zip
           if-no-files-found: error

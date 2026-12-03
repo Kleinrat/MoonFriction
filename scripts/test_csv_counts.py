@@ -14,9 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ROOT / "examples/transit-replay"
 
 
-def compare(cli, old, new, *options, status):
+def compare(cli, old, new, *options, status, group="trip_id"):
     result = subprocess.run(["node", str(cli), "csv", "counts", str(old), str(new),
-                             "--group", "trip_id", *options], capture_output=True, encoding="utf-8")
+                             "--group", group, *options], capture_output=True, encoding="utf-8")
     assert result.returncode == status, (result.returncode, status, result.stderr[:1200])
     response = json.loads(result.stderr if status == 2 else result.stdout)
     assert response["complete"] == (status != 2)
@@ -27,21 +27,21 @@ def compare(cli, old, new, *options, status):
     return response["report"]
 
 
-def trip_counts(db, table, source):
+def group_counts(db, table, source, group):
     db.execute(f"CREATE TABLE {table}(trip TEXT PRIMARY KEY, n INTEGER NOT NULL)")
     # Keep SQLite as an independent reader-side counting oracle; batch writes shorten transactions.
     with source.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, strict=True)
-        index = next(reader).index("trip_id")
+        index = next(reader).index(group)
         db.executemany(f"INSERT INTO {table} VALUES (?,1) ON CONFLICT(trip) DO UPDATE SET n=n+1",
                        ((row[index],) for row in reader))
     return db.execute(f"SELECT sum(n), count(*) FROM {table}").fetchone()
 
 
-def oracle_check(cli, old, new, min_drop=1, percent=0):
+def oracle_check(cli, old, new, min_drop=1, percent=0, group="trip_id"):
     with sqlite3.connect(":memory:") as db:
-        old_stats = trip_counts(db, "previous", old)
-        new_stats = trip_counts(db, "current", new)
+        old_stats = group_counts(db, "previous", old, group)
+        new_stats = group_counts(db, "current", new, group)
         expected = db.execute("""
             WITH keys AS (SELECT trip FROM previous UNION SELECT trip FROM current),
             counts AS (SELECT keys.trip, coalesce(previous.n,0) AS p, coalesce(current.n,0) AS c
@@ -54,10 +54,10 @@ def oracle_check(cli, old, new, min_drop=1, percent=0):
         """, (min_drop, percent)).fetchall()
     flagged = sum(row[-1] for row in expected)
     out = compare(cli, old, new, "--min-drop", str(min_drop), "--min-drop-percent", str(percent),
-                  status=int(flagged > 0))
+                  status=int(flagged > 0), group=group)
     assert (out["old_rows"], out["old_groups"]) == (old_stats[0] or 0, old_stats[1])
     assert (out["new_rows"], out["new_groups"]) == (new_stats[0] or 0, new_stats[1])
-    assert (out["group_by"], out["min_loss"], out["min_percent"]) == (["trip_id"], min_drop, percent)
+    assert (out["group_by"], out["min_loss"], out["min_percent"]) == ([group], min_drop, percent)
     assert out["alert_count"] == flagged
     actual = [(v["key"][0], v["old_count"], v["new_count"], v["delta"], v["kind"], v["alert"])
               for v in out["changes"]]

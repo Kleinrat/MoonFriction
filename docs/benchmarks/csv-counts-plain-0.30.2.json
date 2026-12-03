@@ -1,0 +1,147 @@
+{
+  "environment": {
+    "node": "v24.22.3",
+    "cpu": "Apple M5",
+    "os": "Darwin",
+    "os_release": "27.0.0",
+    "arch": "arm64"
+  },
+  "builds": {
+    "baseline": {
+      "module_version": "0.30.1",
+      "cli_sha256": "10c73a9aa32428866719d23e826fef3e7a524292a3df65c4a1a91430e055c544",
+      "compiled_api_sha256": "1f3d6ddc3ce3b0774cc0dd5aaf52b77c2cd511b6fc3b125fb82a7402d707a0ed"
+    },
+    "candidate": {
+      "module_version": "0.30.2",
+      "cli_sha256": "10c73a9aa32428866719d23e826fef3e7a524292a3df65c4a1a91430e055c544",
+      "compiled_api_sha256": "611a2596b4c86f318ad13aa95bfae95e456a4e349e63e8e65bec8afd78d34b73"
+    }
+  },
+  "inputs": [
+    {
+      "name": "20250110.csv",
+      "bytes": 77514266,
+      "sha256": "1ea3be7ed827cee561afd649e4b6b7083c12056211f86527849a3d3feb589a32"
+    },
+    {
+      "name": "20250117.csv",
+      "bytes": 79607355,
+      "sha256": "ce7ba5cc93a733d6a04997d04ab2027f851c958fb33c30e38caaf0ef95d3efd6"
+    }
+  ],
+  "groups": [
+    "trip_id"
+  ],
+  "min_drop": 2,
+  "min_drop_percent": 20,
+  "method": "One untimed warm-up per CLI, fresh serial processes in alternating pair order, warm file cache. Wall time includes process startup, CSV reads, counting, comparison and JSON write. POSIX wait4 samples completion at 1ms intervals; RSS is per child.",
+  "pairs": [
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": {
+        "elapsed_ms": 639.49,
+        "peak_rss_mib": 196.84
+      },
+      "candidate": {
+        "elapsed_ms": 658.18,
+        "peak_rss_mib": 227.5
+      }
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": {
+        "elapsed_ms": 640.53,
+        "peak_rss_mib": 201.3
+      },
+      "baseline": {
+        "elapsed_ms": 636.16,
+        "peak_rss_mib": 210.59
+      }
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": {
+        "elapsed_ms": 613.12,
+        "peak_rss_mib": 214.75
+      },
+      "candidate": {
+        "elapsed_ms": 653.1,
+        "peak_rss_mib": 198.44
+      }
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": {
+        "elapsed_ms": 709.7,
+        "peak_rss_mib": 227.94
+      },
+      "baseline": {
+        "elapsed_ms": 649.37,
+        "peak_rss_mib": 216.56
+      }
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": {
+        "elapsed_ms": 671.84,
+        "peak_rss_mib": 226.7
+      },
+      "candidate": {
+        "elapsed_ms": 776.47,
+        "peak_rss_mib": 200.52
+      }
+    }
+  ],
+  "summary": {
+    "baseline": {
+      "elapsed_ms": {
+        "min": 613.12,
+        "median": 639.49,
+        "max": 671.84
+      },
+      "peak_rss_mib": {
+        "min": 196.84,
+        "median": 214.75,
+        "max": 226.7
+      }
+    },
+    "candidate": {
+      "elapsed_ms": {
+        "min": 640.53,
+        "median": 658.18,
+        "max": 776.47
+      },
+      "peak_rss_mib": {
+        "min": 198.44,
+        "median": 201.3,
+        "max": 227.94
+      }
+    }
+  },
+  "median_speedup": 0.972,
+  "median_time_reduction_percent": -2.92,
+  "result": {
+    "canonical_json_sha256": "24c4e6e30e3305606a2b9f9e21a6b56182510d5063f01c8596fe517dbbb8879a",
+    "exit_code": 1,
+    "old_rows": 1646031,
+    "new_rows": 1676839,
+    "changed_groups": 4059,
+    "alert_count": 58
+  }
+}

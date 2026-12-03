@@ -39,9 +39,37 @@ python3 scripts/test_csv_counts.py --archives work/transit-replay
 | 停靠记录 | 1,646,031 | 1,676,839 |
 | 班次编号 | 63,501 | 67,444 |
 
-其中 63,443 个编号条数持平，4,001 个编号新出现，58 个上期编号在本期消失。这 58 个编号都触发阈值，需结合调度业务判断原因。人为漏一站的 T1 样例与这两期公开档案分别提供了已知原因的回归用例和实际数据的交叉验证。[完整复验摘要](https://github.com/Kleinrat/MoonFriction/releases/download/v0.30.1/MoonFriction-0.30.1-csv-counts-evidence.json)
+其中 63,443 个编号条数持平，4,001 个编号新出现，58 个上期编号在本期消失。这 58 个编号都触发阈值，需结合调度业务判断原因。人为漏一站的 T1 样例与这两期公开档案分别提供了已知原因的回归用例和实际数据的交叉验证。[完整复验摘要](https://github.com/Kleinrat/MoonFriction/releases/download/v0.30.2/MoonFriction-0.30.2-csv-counts-evidence.json)
 
 其他 MoonBit 项目可按行向 `GroupCountAccumulator` 传入记录，再调用 `compare_group_counts` 获取结构化结果。[独立调用程序](../examples/counts-consumer/main.mbt)
+
+## 带引号和跨行备注的实测（0.30.2）
+
+复用 0.30.1 已测的两份合成文件，上期 140,000 条、本期 139,999 条。五列全部带引号，每条备注都含中文、一个换行和一对字面双引号，另一列含逗号。先后选班次编号和备注本身分组，可以分别测出跳过复杂文本和读取复杂文本的成本。
+
+Apple M5（arm64），Node.js 24.22.3。每个版本先预热一次，两版交替启动独立进程。下表是整条命令的中位耗时，含启动、文件读取、解析、分组、比较和输出。引号数据测九对，普通公交表测五对。每次都核对完整 JSON 及退出码。
+
+| 数据与分组方式 | 0.30.1 | 0.30.2 | 耗时变化 |
+|---|---:|---:|---:|
+| 带引号的班次编号 | 268.94 ms | 132.12 ms | -50.87% |
+| 含转义双引号及换行的备注 | 234.43 ms | 147.99 ms | -36.87% |
+| 普通公交表的班次编号（332 万条） | 639.49 ms | 658.18 ms | +2.92% |
+
+Python 单独解析两期引号数据，SQLite 逐组统计。按班次分组时，两期各有 17,500 组，只有 `T17499` 从 8 条变成 7 条。阈值设为减少至少 2 条且降幅达到 20%，提醒数为 0。按备注分组时，将阈值设为减少至少 1 条，31 种备注中只有第一行是 `换乘 "3"`、第二行是 `继续前行` 的那一组从 4,517 条降到 4,516 条，触发 1 个提醒。
+
+0.30.2 对读取块内的完整记录识别每列边界、成对双引号和字段内部换行，仅复制分组用到的值。选中备注时会还原其中的字面引号、保留换行。跨读取块的记录继续交给原有流式解析器，错误报告仍给出物理行号。单条超长记录可能占用与该记录长度相关的内存。这些计时适用于 `csv counts`。
+
+在 **v0.30.2 源码目录**运行以下命令。合成文件由标准库确定性生成，运行时自动核对两版完整输出并用 SQLite 复验结果。两份文件的 SHA-256 和逐轮时间见原始记录。
+
+```sh
+git clone --depth 1 --branch v0.30.1 https://github.com/Kleinrat/MoonFriction.git ../MoonFriction-0.30.1
+(cd ../MoonFriction-0.30.1 && moon update && sh scripts/build.sh)
+moon update && sh scripts/build.sh
+python3 scripts/benchmark_csv_counts.py --quoted-control --baseline ../MoonFriction-0.30.1/scripts/cli.mjs --pairs 9 --profile
+python3 scripts/benchmark_csv_counts.py --quoted-control --baseline ../MoonFriction-0.30.1/scripts/cli.mjs --group notes --min-drop 1 --min-drop-percent 0 --pairs 9
+```
+
+[班次编号逐轮记录](benchmarks/csv-counts-quoted-0.30.2.json) · [按备注分组逐轮记录](benchmarks/csv-counts-notes-0.30.2.json) · [普通公交表对照](benchmarks/csv-counts-plain-0.30.2.json) · [Linux 独立计时](https://github.com/Kleinrat/MoonFriction/releases/download/v0.30.2/MoonFriction-0.30.2-csv-counts-performance-linux.json)
 
 ## 比较 0.30.0 和 0.30.1 的耗时
 
@@ -61,7 +89,7 @@ python3 scripts/test_csv_counts.py --archives work/transit-replay
 
 宽行内存回归使用 1,250 个唯一短编号，将每行由 80 字节扩到 60,000 字节。早期优化会让这些编号一直引用整个输入块，在 V8 垃圾回收后仍多保留约 75 MB。复制选中编号并复用相邻重复值后，同一测试只多保留约 32 KB。这里测量的是回收后仍在使用的 JavaScript 堆，与上表的整进程峰值口径不同。构建完成后可用 `node scripts/test_group_counts_retention.mjs` 单独复验。
 
-在仓库根目录运行以下命令，用同一 MoonBit 工具链构建两个版本。先下载固定校验和的公开样本，再进行交替计时。每个版本各预热一次，每轮启动独立的 Node.js 进程。计时包括启动、读取、解析、计数、比较和输出完整 JSON；下载和解压在计时之外。
+在 v0.30.1 的仓库根目录运行以下命令，用同一 MoonBit 工具链构建这两个历史版本。先下载固定校验和的公开样本，再进行交替计时。每个版本各预热一次，每轮启动独立的 Node.js 进程。计时包括启动、读取、解析、计数、比较和输出完整 JSON；下载和解压在计时之外。
 
 ```sh
 git clone --depth 1 --branch v0.30.0 https://github.com/Kleinrat/MoonFriction.git ../MoonFriction-0.30.0

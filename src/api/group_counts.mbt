@@ -63,7 +63,7 @@ fn CsvSession::count_data_record(
 ///|
 /// The projection scanner has already verified that every quote is doubled.
 fn unescape_group_key(raw : StringView) -> String {
-  let key = StringBuilder(capacity=raw.length())
+  let key = StringBuilder()
   let mut skip_second = false
   for c in raw {
     if skip_second {

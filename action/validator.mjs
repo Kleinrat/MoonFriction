@@ -31297,7 +31297,7 @@ function _M0MP48Kleinrat12frictionless3src3api10CsvSession21finish__group__recor
   }
 }
 function _M0FP48Kleinrat12frictionless3src3api20unescape__group__key(raw) {
-  const key = _M0MPB13StringBuilder21StringBuilder_2einner(raw.end - raw.start | 0);
+  const key = _M0MPB13StringBuilder21StringBuilder_2einner(8);
   let skip_second = false;
   const _bind = raw.str;
   const _bind$2 = raw.start;

@@ -62,6 +62,44 @@ try {
   await writeFile(newFile, Buffer.from([0x74,0xc3]));
   assert.ok(run(2, ...args).message.includes(newFile));
 
+  // Quoted records span multiple reads. A quote inside either a key or the
+  // ignored notes still has to follow CSV syntax.
+  const quotedHeader = 'trip_id,direction,note\r\n';
+  const hugeNote = '"start,' + '路'.repeat(75000) + '\r\n""end"""\r\n';
+  const longRow = '"id""\r\n🚍","D,1",' + hugeNote;
+  await writeFile(oldFile, quotedHeader + longRow.repeat(2) + 'last,W,"end"');
+  await writeFile(newFile, quotedHeader + longRow + 'last,W,"end"');
+  const expected = run(1, ...args);
+  assert.equal(expected.report.old_rows, 3);
+  assert.equal(expected.report.new_rows, 2);
+  assert.equal(expected.report.changes.length, 1);
+  const [change] = expected.report.changes;
+  assert.deepEqual(change.key, ['id"\r\n🚍', 'D,1']);
+  assert.deepEqual([change.old_count, change.new_count], [2, 1]);
+  for (const blockSize of [4095, 65536]) {
+    assert.deepEqual(await compareCsvCounts(args, blockSize), expected);
+  }
+  const noteArgs = [oldFile, newFile, '--group', 'note'];
+  const byNote = run(1, ...noteArgs);
+  const [noteChange] = byNote.report.changes;
+  assert.deepEqual(noteChange.key, ['start,' + '路'.repeat(75000) + '\r\n"end"']);
+  assert.equal(byNote.report.changes.length, 1);
+  assert.deepEqual([noteChange.old_count, noteChange.new_count], [2, 1]);
+  assert.deepEqual(await compareCsvCounts(noteArgs, 4095), byNote);
+  for (const [badRow, code, endLine] of [
+    ['I,E,"end\r\nnote"oops\n', 'csv', 5],
+    ['I,E,unexpected"quote\n', 'csv', 4],
+    ['I,E,"open\r\nnote', 'csv', 5],
+    ['I,E,"closed",extra\r\n', 'group-count', 4],
+  ]) {
+    await writeFile(newFile, quotedHeader + '1,E,"first\r\nrest"\r\n' + badRow);
+    const failure = run(2, ...args);
+    assert.equal(failure.errors[0].code, code);
+    assert.equal(failure.errors[0].row, 2);
+    assert.deepEqual(failure.errors[0].source, {path:newFile, startLine:4, endLine});
+    assert.deepEqual(await compareCsvCounts(args, 4095), failure);
+  }
+
   // Exercise the same grouping on a file larger than the in-memory lookup limit.
   const writer = await open(oldFile, 'w');
   try {

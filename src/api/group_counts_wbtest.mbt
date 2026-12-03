@@ -6,9 +6,11 @@ test "projected counts match the general CSV scanner at every Unicode split" {
     ",001,东\n,,东\n", "ok,T1,\n", "ok,T1\n", "ok,T1,西,extra\n", "ok,T1,西,ex\"tra\r\n",
     "bad\"quote,T1,西\n", "\"ok\"trailing,T1,西\n", "\"an unused\r\nfield with,\"\"quotes\"\"\",001,西\r\n",
     "\"before\rfield\",\"T\r\n1\",\"西\"\rok,T2,西\n", "ok,T1,西\r\n\r\nok,T2,东\r",
-    "unused,T1,\"unterminated",
+    "unused,T1,\"unterminated", "\"\"\"头\"\"\",\"x,\"\"y\"\"\",\"\"\"\"\r\n", "\"one\r\n\r\ntwo\rthree\nfour\",001,\"north\"\r\n",
+    "\"line\none\",T1,东\r\n\"line\r\ntwo\"oops,T2,西", "\"\",T1,\"\"\r\n\"final\",T2,\"no newline\"",
+    "unused,T1,\"bare\"x\n", "\"a\",T1,东,\"extra\r\nvalue\"",
   ]
-  for keys in ["[\"trip_id\"]", "[\"dir\",\"trip_id\"]"] {
+  for keys in ["[\"trip_id\"]", "[\"dir\",\"trip_id\"]", "[\"note\"]"] {
     let empty = open_group_count_csv("empty", keys)
     assert_true(empty.push_csv_chars(header[:]))
     ignore(finish_csv_stream(empty))

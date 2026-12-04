@@ -149,6 +149,13 @@ try{
  const escaped = generic('export-package', generalManifest, path.join(temp,'escaped'));
  assert.equal(escaped.status, 2);
  assert.match(escaped.stderr, /escapes/);
+ const aliasManifest = path.join(general, 'alias.json');
+ await writeFile(aliasManifest, JSON.stringify({resources: [{name: 'alias', path: '././datapackage.json', format: 'csv', schema: {fields: [{name: 'id'}]}}]}));
+ for (const cmd of ['export', 'export-package']) {
+   const result = generic(cmd, aliasManifest, path.join(temp, 'reserved-' + cmd));
+   assert.equal(result.status, 2, result.stdout + result.stderr);
+   assert.match(result.stderr, /cannot overwrite/);
+ }
  const fixture = 'examples/standard-exchange/multipart.json';
  const multipart = generic('validate', fixture);
  assert.equal(multipart.status, 0, multipart.stdout + multipart.stderr);

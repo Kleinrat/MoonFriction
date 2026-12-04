@@ -13,6 +13,11 @@ priv struct BundleInput {
 }
 
 ///|
+pub fn safe_resource_path(path : String) -> Bool {
+  @core.safe_resource_path(path)
+}
+
+///|
 pub fn inspect_json(text : String) -> String {
   match @core.parse_descriptor(text) {
     Err(errors) =>

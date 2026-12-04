@@ -28,11 +28,16 @@ test "safe path policy rejects traversal and nonlocal sources" {
   for
     p in [
       "../data.csv", "/data.csv", "https://example.com/a.csv", "x\\y.csv", "a/../b.csv",
-      "a//b.csv", "./a.csv", "",
+      "a//b.csv", ".", "./.", "a/.", "a/", "",
     ] {
     assert_false(safe_resource_path(p))
   }
-  assert_true(safe_resource_path("data/orders.csv"))
+  for
+    p in [
+      "data/orders.csv", "./orders.csv", "./data/./orders.csv", ".hidden.csv",
+    ] {
+    assert_true(safe_resource_path(p))
+  }
 }
 
 ///|

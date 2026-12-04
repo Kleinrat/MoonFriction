@@ -162,7 +162,7 @@ fn match_temporal_name(
 
 ///|
 fn temporal_space(code : Int32) -> Bool {
-  code == 32 || (code >= 9 && code <= 13)
+  code.to_char() is Some(ch) && ch.is_whitespace()
 }
 
 ///|
@@ -185,8 +185,12 @@ fn expand_temporal_pattern(raw : String) -> String {
       out.write_string(expanded)
       index += 2
     } else {
-      out.write_string(raw[index:index + 1].to_owned())
+      let start = index
       index += 1
+      while index < raw.length() && !expect_char(raw, index, '%') {
+        index += 1
+      }
+      out.write_view(raw[start:index])
     }
   }
   out.to_string()
@@ -557,9 +561,7 @@ fn supports_pattern(type_name : String, pattern : String) -> Bool {
       }
       index = index + 2
     } else {
-      // Literal separators must be printable ASCII; non-ASCII literal text is
-      // deliberately outside this small, predictable format subset.
-      if !temporal_space(code) && (code < 32 || code > 126) {
+      if !temporal_space(code) && (code < 32 || code == 127) {
         return false
       }
       index = index + 1
@@ -638,8 +640,8 @@ fn normalize_any(type_name : String, raw : String) -> Result[String, String] {
 /// Normalize one Table Schema v1 temporal value with a supported format.
 ///
 /// Supports calendar, ordinal, week-date, 12/24-hour and timezone patterns.
-/// Formats use the C locale and %Z accepts UTC or GMT. Unknown directives,
-/// duplicate components and non-ASCII literal text are rejected. `%y` uses the
+/// Formats use the C locale and %Z accepts UTC or GMT. Unknown directives
+/// and duplicate components are rejected. Literal text may be Unicode. `%y` uses the
 /// POSIX 69/68 pivot; `%f` accepts one to six fractional digits and trims trailing
 /// zeroes. %z accepts seconds and fractional seconds. A datetime pattern
 /// without a zone is interpreted as UTC.

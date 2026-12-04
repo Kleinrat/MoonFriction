@@ -75,7 +75,9 @@ pub fn safe_resource_path(path : String) -> Bool {
   !path.contains("\\") &&
   !path.contains(":") &&
   !path.contains("\u0000") &&
-  path.split("/").all(part => part != ".." && part != "" && part != ".")
+  path != "." &&
+  !path.has_suffix("/.") &&
+  path.split("/").all(part => part != ".." && part != "")
 }
 
 ///|

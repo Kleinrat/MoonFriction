@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import csv, hashlib, json, shutil, subprocess, tempfile
 from xml.etree import ElementTree
 import frictionless
+from test_package_literals import check_packages
 from jsonschema import Draft4Validator
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,6 +21,7 @@ CASES = [
 ]
 with tempfile.TemporaryDirectory(prefix='moonfriction-reference-') as temporary:
     work = Path(temporary)
+    check_packages(work, ['node', str(ROOT / 'scripts/cli.mjs')])
     example = ROOT / 'examples/schema-diff'
     for version, expected in [('old', True), ('new', False)]:
         schema = frictionless.Schema.from_descriptor(json.loads((example / f'{version}.json').read_text()))

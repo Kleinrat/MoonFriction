@@ -12,7 +12,7 @@
 | 基本类型及数值精度 | 支持 `string`、`integer`、`number`、`boolean` 与 `any`。文本数值和 JSON 数字字面量保留精度。整数超出 Int64 时使用 `BigIntegerValue`。超出 binary64 往返能力的小数使用 `ExactNumberValue`。`NaN`、`INF` 和 `-INF` 表示为 `SpecialNumber`。自定义布尔标记和数值分隔符在类型转换时应用。 |
 | 文本格式 | 默认格式、UUID、ASCII 邮箱地址（含引号本地部分和 IP 字面量域名）、RFC 3986 的 URI 组件和 IP 字面量、检查填充位的标准 Base64。电子邮件注释、过时语法和 SMTPUTF8 不在已验证范围内。 |
 | 集合与时长 | 支持对象、数组与 XML Schema 时长。对象键换序和等值数值字面量归一化后再比较。时长按月份和秒量归一化，例如 `P1D` 和 `PT24H` 等价。 |
-| 日期和时间 | 支持 `date`、`time`、`datetime`、`year`、`yearmonth` 的默认格式。自定义日期时间支持英文月份、星期、年内日序、周日期、12 小时制与 C locale 简写。`%z` 支持秒及 1–6 位小数秒偏移，按整数微秒转换到 UTC，再用逻辑值校验范围与唯一性。默认 datetime 支持已公布的历史闰秒，`created` 使用相同的 UTC 校验。`year` 和 `yearmonth` 支持 XML Schema 1.0 负值、扩展年份及可选时区（Z 或不超过 ±14:00 的偏移）。零偏移归为 Z。同一周期仅一侧带时区时无法确定先后；上下限要求确定顺序，schema diff 对无法比较的变更提示复核。 |
+| 日期和时间 | 支持 `date`、`time`、`datetime`、`year`、`yearmonth` 的默认格式。自定义格式接受 Unicode 固定文字（如 `%Y年%m月%d日`）；日期时间支持英文月份、星期、年内日序、周日期、12 小时制与 C locale 简写。`%z` 支持秒及 1–6 位小数秒偏移，按整数微秒转换到 UTC，再用逻辑值校验范围与唯一性。默认 datetime 支持已公布的历史闰秒，`created` 使用相同的 UTC 校验。`year` 和 `yearmonth` 支持 XML Schema 1.0 负值、扩展年份及可选时区（Z 或不超过 ±14:00 的偏移）。零偏移归为 Z。同一周期仅一侧带时区时无法确定先后；上下限要求确定顺序，schema diff 对无法比较的变更提示复核。 |
 | 地理数据 | 支持 `geopoint` 文本、数组和对象。GeoJSON 校验边界框维数、轴顺序、坐标包含关系及跨日期变更线的经度区间。TopoJSON 校验 arc 索引、端点衔接及多边形环闭合，并对解码后的坐标检查拓扑和几何对象各自的边界框。 |
 | 约束 | `required`、`unique`、`enum`、数值与日期时间上下限、集合长度，以及 XML Schema 风格的 `pattern`。覆盖全值匹配、字符类减法、XML 名称类和 Unicode 16 类别与区块。首尾 `^`、`$` 也作为已有 Frictionless 描述符常用的锚点写法接受，使用转义表示字面字符。更广的 XML 正则语法和 Unicode 版本兼容仍需用完整测试集核对。 |
 | 缺失值及键 | 在类型转换前匹配物理字符串缺失标记，默认 `[""]`。支持单字段与复合主键、自引用与包内外键。单表遇到跨表外键返回 `foreign-key-scope`。外键字段需要相同声明类型，缺失外键按当前策略跳过。 |
@@ -33,7 +33,7 @@ JSON 的原始整数可精确解析。若调用方提供经过浮点解析且没
 | 描述符与资源 | `parse_data_package` 检查资源数组、唯一资源名、包名、位置和主要元数据的结构。保留原始描述符、扩展字段和精确数值。包贡献者和包或资源的数据来源使用与表格字段相同的 ASCII 邮箱检查。许可证 ID 对照固定的 Open Definition 登记表，也可使用标准的许可证路径。 |
 | 内置表格 profile | 声明 `tabular-data-package` 时，每个资源必须声明 `tabular-data-resource`。声明表格资源时检查 Table Schema、外部 CSV 和内嵌 JSON 行结构。外部 Table Schema 的规则在 `validate` 解析引用后校验。 |
 | 自定义 profile | `DataPackage::validate_profiles` 接收按注册 ID 或 URL 编址的 JSON Schema 文档，校验原始包和资源描述符。默认采用 draft-04，识别显式声明的受支持版本。缺 schema、无法解析的引用和约束错误提供带资源位置的诊断。 |
-| 文件与内嵌数据 | 支持单一本地 POSIX 相对路径或 HTTP(S) URL，同类路径数组，以及内嵌 JSON 对象、数组和带媒体声明的文本。检查位置互斥、有实质路径、路径类型一致与绝对路径、父目录限制。 |
+| 文件与内嵌数据 | 支持单一本地 POSIX 相对路径或 HTTP(S) URL，同类路径数组，以及内嵌 JSON 对象、数组和带媒体声明的文本。本地路径接受前置或中间的当前目录段（如 `./data/./events.csv`），最后一段须指向文件。检查位置互斥、有实质路径、路径类型一致与绝对路径、父目录限制。 |
 | 内容与 schema 解析 | `DataResource::read` 使用调用方提供的本地或远程读取函数，按描述符顺序拼接文件分片。 `resolve_schema` 通过对应 I/O 函数读取本地或远程 JSON schema，或返回内嵌对象。纯 MoonBit 核心无需网络。 |
 | 通用 CLI 导入导出 | `inspect-package` 检查描述符。`export-package` 复制相对路径资源及本地引用的 schema 和方言，校验资源声明的字节数和摘要，保留内嵌数据及绝对远程引用。命令可以显式启用 `--allow-remote` 读取远程描述符。 |
 | 表格验证适配 | `validate`、`export` 可在同一包处理多分片 CSV、内嵌 JSON 和远程表格数据。所有分片合并后检查字段、主键和外键。内嵌对象行直接映射字段，内嵌数组行以第一条为表头。CSV 默认每片含相同表头，方言 `header: false` 可声明每片只有数据。`validate-json` 保留外部 JSON 文件显式映射入口。 |

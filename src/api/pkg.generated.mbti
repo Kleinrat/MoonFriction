@@ -66,6 +66,8 @@ pub fn reference_impact_json(LookupCsv, LookupCsv, LookupCsv, LookupCsv, String,
 
 pub fn relationship_plan_json(String, String, String, String, String) -> String
 
+pub fn safe_resource_path(String) -> Bool
+
 pub fn scan_disk_line(@core.ExternalKeyCursor, String, (Int32, String, String) -> Unit) -> Unit
 
 pub fn schema_diff_json(String, String) -> String

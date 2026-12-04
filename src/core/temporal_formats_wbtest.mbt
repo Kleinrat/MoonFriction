@@ -21,7 +21,7 @@ test "format support covers default, any and supported strptime directives" {
 }
 
 ///|
-test "format support rejects unknown, duplicate, misplaced and non-ASCII patterns" {
+test "format support rejects unknown, duplicate and misplaced directives" {
   for
     format in [
       "%b", "%j", "%Y-%m-%d%", "%Y-%m-%d %H:%M", "%Y-%Y-%m-%d", "%Y-%m-%dT%H:%M:%S%z%z",
@@ -64,6 +64,35 @@ test "custom date formats normalize through the default normalizer" {
   assert_true(
     normalize_temporal_format("date", "2024-01-01", "%d/%m/%Y") is Err(_),
   )
+}
+
+///|
+test "Unicode literals match date, time and datetime without changing the calendar" {
+  assert_eq(
+    normalize_temporal_format("date", "2024年02月29日", "%Y年%m月%d日"),
+    Ok("2024-02-29"),
+  )
+  assert_eq(
+    normalize_temporal_format(
+      "date", "📅2024 🗓02月29日%", "📅%Y　🗓%m月%d日%%",
+    ),
+    Ok("2024-02-29"),
+  )
+  assert_eq(
+    normalize_temporal_format("time", "11时05分", "%H时%M分"),
+    Ok("11:05:00"),
+  )
+  assert_eq(
+    normalize_temporal_format(
+      "datetime", "2024年02月29日11时05分", "%Y年%m月%d日%H时%M分",
+    ),
+    Ok("2024-02-29T11:05:00Z"),
+  )
+  for value in ["2023年02月29日", "2024年02月29号", "2024年02月29"] {
+    assert_true(
+      normalize_temporal_format("date", value, "%Y年%m月%d日") is Err(_),
+    )
+  }
 }
 
 ///|

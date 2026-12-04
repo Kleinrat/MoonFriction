@@ -6,15 +6,14 @@ import {pipeline} from 'node:stream/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {open_group_count_csv,compare_group_count_streams,compare_versions_json,reference_impact_json,open_lookup_csv,reconcile_csv_options,write_reconcile_csv_sarif,relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,open_csv_normalizer,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
+import {safe_resource_path as safeRelative,open_group_count_csv,compare_group_count_streams,compare_versions_json,reference_impact_json,open_lookup_csv,reconcile_csv_options,write_reconcile_csv_sarif,relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,open_csv_normalizer,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
 const packageFileLimit = 16 * 1024 * 1024;
 const decode = (bytes, encoding = 'utf-8') => new TextDecoder(encoding, {fatal: true}).decode(bytes);
 // Batch table parsers consume one leading signature themselves.
 const decodeTable = (bytes, encoding = 'utf-8') =>
   new TextDecoder(encoding, {fatal: true, ignoreBOM: true}).decode(bytes);
 const isRemote = value => /^https?:\/\//i.test(value);
-const safeRelative = value => !/[\\:\x00]/.test(value) &&
-  value.split('/').every(part => part && part !== '.' && part !== '..');
+const isPackageDescriptor = relative => path.posix.normalize(relative) === 'datapackage.json';
 
 async function containedFile(base, relative) {
   const file = await realpath(path.resolve(base, relative));
@@ -158,7 +157,7 @@ async function prepareBundle(descriptorPath, {allowRemote = false, profileSchema
       if (profileDocuments) {
         references[ref] = document;
         if (!isRemote(ref)) {
-          if (ref === 'datapackage.json') throw Error('A schema or dialect cannot overwrite the exported datapackage.json');
+          if (isPackageDescriptor(ref)) throw Error('A schema or dialect cannot overwrite the exported datapackage.json');
           files.set(ref, {path: ref, bytes});
         }
       } else {
@@ -189,7 +188,7 @@ export async function loadBundle(descriptorPath, {allowRemote = false, profileSc
     }
     const parts = [];
     for (const name of resource.paths ?? []) {
-      if (resource.location === 'local' && name === 'datapackage.json') {
+      if (resource.location === 'local' && isPackageDescriptor(name)) {
         throw Error('A resource cannot overwrite the exported datapackage.json');
       }
       const bytes = await read(name);
@@ -285,7 +284,7 @@ async function loadDataPackage(descriptorPath, readLocalFiles, {allowRemote = fa
         }
       }
     }
-    if (files.has('datapackage.json')) {
+    if ([...files.keys()].some(isPackageDescriptor)) {
       throw Error('A resource cannot overwrite the exported datapackage.json');
     }
     for (const file of files.keys()) {

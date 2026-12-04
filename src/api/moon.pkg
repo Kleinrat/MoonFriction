@@ -37,6 +37,7 @@ options(
         "finish_csv_stream",
         "relationship_plan_json",
         "schema_diff_json",
+        "safe_resource_path",
         "inspect_json",
         "inspect_data_package_json",
         "validate_data_package_profiles_json",

@@ -27,12 +27,14 @@ jobs:
       - name: Check, build and test
         run: |
           moon update
+          python scripts/check_warnings.py
           sh scripts/build.sh
           moon test --target js
           moon run src/main --target js
           moon test . --target wasm-gc
           test "$(moon run examples/check-csv --target js)" = "stock row 3: sku (primary-key-duplicate)"
           node scripts/test_host.mjs
+          python scripts/test_path_policy.py
           node scripts/test_csv_framing.mjs --full
           node scripts/test_csv_parity.mjs
           python scripts/test_csv_escape.py
@@ -147,7 +149,7 @@ jobs:
           python scripts/test_chinook_normalize.py "$RUNNER_TEMP/Chinook.sqlite" > chinook-normalize.json
           cat chinook-exchange.json chinook-normalize.json
       - name: Full external validation and pinned MBTA data
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         run: |
           python scripts/benchmark_external.py --repeat 3 > external-full.json
           curl -fL --retry 2 https://cdn.mbtace.com/archive/20250131.zip -o "$RUNNER_TEMP/mbta.zip"
@@ -220,6 +222,8 @@ jobs:
           moon check --target js
           moon build --target js --release
           moon test --target js
+          python scripts/check_warnings.py
+          python scripts/test_path_policy.py
       - name: Verify relationships and transactional recovery
         run: |
           $PSNativeCommandUseErrorActionPreference = $true

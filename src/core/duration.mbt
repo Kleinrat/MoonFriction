@@ -9,7 +9,10 @@ fn cast_duration(raw : String) -> Result[Cell, String] {
   }
   fn component(index : Int32) -> @bigint.BigInt {
     match matched.group(index) {
-      Some(value) => @bigint.BigInt::from_string(value.to_owned())
+      Some(value) =>
+        @string.parse_bigint(value.to_owned()) catch {
+          _ => abort("Invalid duration component")
+        }
       None => @bigint.BigInt::from_int(0)
     }
   }

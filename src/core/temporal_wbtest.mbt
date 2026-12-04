@@ -264,27 +264,30 @@ test "XML Schema expanded years compare by magnitude without losing digits" {
 ///|
 test "zoned calendar periods compare starts and preserve partial ordering" {
   for
-    (kind, local, later) in [
+    (kind, local_text, later) in [
       ("year", "-10000", "-9999"),
       ("yearmonth", "2024-12", "2025-01"),
     ] {
     for zero in ["Z", "+00:00", "-00:00"] {
-      assert_eq(normalize_temporal(kind, local + zero), Ok(local + "Z"))
+      assert_eq(
+        normalize_temporal(kind, local_text + zero),
+        Ok(local_text + "Z"),
+      )
     }
     for bad in ["+14:01", "-15:00", "+02", "z", "+01:60"] {
-      assert_true(normalize_temporal(kind, local + bad) is Err(_))
+      assert_true(normalize_temporal(kind, local_text + bad) is Err(_))
     }
     assert_eq(
-      temporal_order(kind, local + "+14:00", local + "-14:00"),
+      temporal_order(kind, local_text + "+14:00", local_text + "-14:00"),
       Some(-1),
     )
     assert_eq(
-      temporal_order(kind, local + "-14:00", later + "+14:00"),
+      temporal_order(kind, local_text + "-14:00", later + "+14:00"),
       Some(-1),
     )
-    assert_eq(temporal_order(kind, local, local + "Z"), None)
-    assert_eq(temporal_order(kind, local + "Z", local), None)
-    assert_eq(temporal_order(kind, later, local + "Z"), Some(1))
+    assert_eq(temporal_order(kind, local_text, local_text + "Z"), None)
+    assert_eq(temporal_order(kind, local_text + "Z", local_text), None)
+    assert_eq(temporal_order(kind, later, local_text + "Z"), Some(1))
   }
 }
 
@@ -309,4 +312,54 @@ test "yearmonth bounds uniqueness and mixed-zone comparison" {
     (4, "unique"),
     (5, "maximum"),
   ])
+}
+
+///|
+test "ISO bounds on a custom date format handle equality outside and invalid dates" {
+  let schema = parse_table_schema(
+    (
+      #|{"fields":[{"name":"day","type":"date","format":"%Y年%m月%d日","constraints":{"minimum":"2024-01-01","maximum":"2024-12-31"}}]}
+    ),
+  ).unwrap()
+  let report = schema.validate("dates", ["day"], [
+    ["2024年01月01日"],
+    ["2024年12月31日"],
+    ["2023年12月31日"],
+    ["2025年01月01日"],
+    ["2023年02月29日"],
+  ])
+  assert_eq(report.errors.map(error => (error.row, error.code)), [
+    (3, "minimum"),
+    (4, "maximum"),
+    (5, "type"),
+  ])
+
+  let equal = parse_table_schema(
+    (
+      #|{"fields":[{"name":"day","type":"date","format":"%Y年%m月%d日","constraints":{"minimum":"2024-02-29","maximum":"2024-02-29"}}]}
+    ),
+  ).unwrap()
+  assert_true(equal.validate("dates", ["day"], [["2024年02月29日"]]).valid())
+  assert_eq(
+    equal.validate("dates", ["day"], [["2024年02月28日"]]).errors.map(e => {
+      e.code
+    }),
+    ["minimum"],
+  )
+  assert_eq(
+    equal.validate("dates", ["day"], [["2024年03月01日"]]).errors.map(e => {
+      e.code
+    }),
+    ["maximum"],
+  )
+
+  let invalid = parse_table_schema(
+    (
+      #|{"fields":[{"name":"day","type":"date","format":"%Y年%m月%d日","constraints":{"minimum":"2023-02-29"}}]}
+    ),
+  )
+  assert_true(
+    invalid is Err(errors) &&
+    errors.any(error => error.code == "descriptor" && error.field == "day"),
+  )
 }

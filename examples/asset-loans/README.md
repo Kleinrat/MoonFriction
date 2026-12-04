@@ -1,6 +1,6 @@
 # 物资借用记录检查工具
 
-独立 MoonBit 应用，固定从 Mooncakes 安装 `Kleinrat/frictionless@0.2.1`，不引用父仓库源码。可单独复制此目录到其他位置。依赖 MoonBit（验证版本0.10.20）及 Node.js 22+。
+独立 MoonBit 应用，固定从 Mooncakes 安装当前发布版 `Kleinrat/frictionless@0.30.3`，不引用父仓库源码。可单独复制此目录到其他位置。依赖 MoonBit（`moonc 1.0.0-rc1` 或更新的兼容版本）及 Node.js 22+。历史 0.2.1 与当前 0.30.3 的独立消费证据见 `docs/INTEGRATION-ASSET-LOANS.md`；0.30.4 候选发布后按接入记录升级并复验。
 
 这是合成业务场景，不是已上线的库存系统或真实用户试用证据。它检查物资编号、借用编号、数量和跨表引用，不检查当前可借库存、归还、日期、预约冲突或多人操作。JSON 申请只检查字段，不检查物资存在性或业务库存。
 
@@ -47,7 +47,7 @@ node app.mjs check "$TRIAL_DIR/export"
 
 ## 验证与反馈
 
-父仓库的 `scripts/test_asset_consumer.py` 会把此目录复制到临时目录，重新通过注册表安装依赖、构建并执行以上闭环；`--reference` 还会用官方 Frictionless Framework 校验导出包。
+父仓库的 `scripts/test_asset_consumer.py` 会把此目录复制到临时目录，重新通过注册表安装依赖、构建并执行以上闭环；`--reference` 还会用官方 Frictionless Framework 校验导出包。当前 pin 是已发布的 0.30.3；0.30.4 发布后再把 pin 升级到 0.30.4 并重跑本脚本，避免未发布版本阻塞构建计划。
 
 请让实际使用者按步骤试用，并填写 [反馈表](FEEDBACK.md)。没有实际试用前，不填写耗时、采用人数或“真实需求已验证”。
 

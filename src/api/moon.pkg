@@ -3,6 +3,10 @@ import {
   "moonbitlang/core/json",
 }
 
+// Retained intentionally: this table is the stable JS host ABI imported by
+// scripts/cli.mjs and the Action. The current and release toolchains both
+// support it; migrating 40+ exports to #export_name is a separate ABI change.
+
 options(
   link: {
     "js": {

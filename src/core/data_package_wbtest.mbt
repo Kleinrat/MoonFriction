@@ -248,3 +248,42 @@ test "Data Package validates contributor and source contacts at their owner" {
     )
   }
 }
+
+///|
+test "package paths distinguish hidden folders from files and colon POSIX names" {
+  let descriptor =
+    #|{"name":"paths","resources":[{"name":"events","path":["./data/./events:2024.csv","data/events:2025.csv"],"schema":{"fields":[{"name":"day","type":"date"}]}}]}
+  let data = parse_data_package(descriptor).unwrap()
+  match data.resources[0].location {
+    LocalPaths(paths) =>
+      assert_eq(paths, ["./data/./events:2024.csv", "data/events:2025.csv"])
+    _ => abort("expected local paths")
+  }
+  for
+    path in [
+      ".hidden/events.csv", "data/.hidden/events.csv", "events:2024.csv", "C:/data.csv",
+      "C:data.csv",
+    ] {
+    let text = "{\"resources\":[{\"name\":\"events\",\"path\":\"" +
+      path +
+      "\",\"schema\":{\"fields\":[]}}]}"
+    assert_true(parse_data_package(text) is Err(_))
+  }
+  for
+    resource in [
+      "{\"name\":\"events\",\"path\":\"data/events.csv\",\"schema\":\".hidden/schema.json\"}",
+      "{\"name\":\"events\",\"path\":\"data/events.csv\",\"dialect\":\".hidden/dialect.json\"}",
+      "{\"name\":\"events\",\"path\":[\"data/a.csv\",\".hidden/b.csv\"]}",
+    ] {
+    let text = "{\"resources\":[" + resource + "]}"
+    assert_true(parse_data_package(text) is Err(_))
+  }
+  let direct : DataResource = {
+    name: "events",
+    location: LocalPaths([".hidden/events.csv"]),
+    metadata: @json.parse("{\"schema\":\".hidden/schema.json\"}"),
+  }
+  let read = fn(_path) { Ok(b"x") }
+  assert_true(direct.read(read, read) is Err(_))
+  assert_true(direct.resolve_schema(read, read) is Err(_))
+}

@@ -46,6 +46,10 @@ fn resource(name : String, csv : String) -> Result[Json, String] {
       Integer => "integer"
       Number => "number"
       Boolean => "boolean"
+      // Later core releases add object/array/any variants. This synthetic
+      // CSV workflow infers only the four scalar forms above; keep the
+      // application source compatible with both published dependencies.
+      _ => "string"
     }
     ({ "name": f.name, "type": kind } : Json)
   })

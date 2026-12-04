@@ -16,7 +16,7 @@ pub fn GroupCountAccumulator::new(
   header : Array[String],
   group_by : Array[String],
 ) -> Result[GroupCountAccumulator, String] {
-  let columns : Map[String, Int32] = {}
+  let columns : Map[String, Int32] = Map([])
   for i, name in header {
     if name.trim().is_empty() || columns.contains(name) {
       return Err(resource + ": empty or repeated column name")

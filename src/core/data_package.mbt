@@ -303,6 +303,14 @@ pub fn parse_data_package(
         ),
       )
     }
+    if fields.get("dialect") is Some(value) &&
+      !(value is Object(_) || data_locator(value)) {
+      errors.push(
+        issue(
+          "descriptor", name, 0, "dialect", "Expected a dialect object or locator",
+        ),
+      )
+    }
     if fields.get("bytes") is Some(value) &&
       !(value is Number(n, ..) && n.is_finite() && n >= 0.0 && n == n.trunc()) {
       errors.push(
@@ -341,8 +349,18 @@ pub fn DataResource::read(
   max_bytes~ : Int32 = 16777216,
 ) -> Result[ResourceContent, String] {
   let (paths, read) = match self.location {
-    LocalPaths(paths) => (paths, read_local)
-    RemoteUrls(urls) => (urls, read_remote)
+    LocalPaths(paths) => {
+      if !paths.all(safe_resource_path) {
+        return Err("Invalid local resource path")
+      }
+      (paths, read_local)
+    }
+    RemoteUrls(urls) => {
+      if !urls.all(http_resource_url) {
+        return Err("Invalid remote resource URL")
+      }
+      (urls, read_remote)
+    }
     InlineData(value) => return Ok(InlineValue(value))
   }
   let parts = []
@@ -373,6 +391,9 @@ pub fn DataResource::resolve_schema(
     Null => Ok(None)
     Object(_) => Ok(Some(value))
     String(location) => {
+      if !http_resource_url(location) && !safe_resource_path(location) {
+        return Err("Invalid schema locator: " + location)
+      }
       let read = if http_resource_url(location) {
         read_remote
       } else {

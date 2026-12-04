@@ -29,7 +29,7 @@ pub fn LookupTable::from_csv(
     return Err(name + ": missing CSV header")
   }
   for column in table.header {
-    if column.trim().is_empty() || !names.add_and_check(column) {
+    if column.trim().is_empty() || !names.insert_and_check(column) {
       return Err(name + ": empty or repeated column name")
     }
   }

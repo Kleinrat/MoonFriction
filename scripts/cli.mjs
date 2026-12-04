@@ -14,8 +14,24 @@ const decodeTable = (bytes, encoding = 'utf-8') =>
   new TextDecoder(encoding, {fatal: true, ignoreBOM: true}).decode(bytes);
 const isRemote = value => /^https?:\/\//i.test(value);
 const isPackageDescriptor = relative => path.posix.normalize(relative) === 'datapackage.json';
+// The core accepts POSIX filenames. Win32 cannot store some of them; report a
+// host limitation instead of a misleading missing-file or descriptor error.
+function windowsPathProblem(relative) {
+  if (process.platform !== 'win32') return null;
+  for (const part of relative.split('/')) {
+    if (!part || part === '.' || part === '..') continue;
+    if (/[<>:"|?*\u0000-\u001f]/.test(part)) return 'character not allowed in Windows filenames';
+    if (/[. ]$/.test(part)) return 'trailing dot or space is not allowed in Windows filenames';
+    if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(part)) return 'reserved Windows device name';
+  }
+  return null;
+}
 
 async function containedFile(base, relative) {
+  const problem = windowsPathProblem(relative);
+  if (problem) {
+    throw Error('POSIX path is valid but cannot be stored on this Windows host (' + problem + '): ' + relative);
+  }
   const file = await realpath(path.resolve(base, relative));
   const rel = path.relative(base, file);
   if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {

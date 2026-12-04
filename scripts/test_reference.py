@@ -2,7 +2,7 @@
 Run after building: python scripts/test_reference.py (in a dedicated reference venv).
 """
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import csv, hashlib, json, shutil, subprocess, tempfile
 from xml.etree import ElementTree
 import frictionless
@@ -556,4 +556,78 @@ with tempfile.TemporaryDirectory(prefix='moonfriction-reference-') as temporary:
     generated = frictionless.Package(str(inferred_descriptor))
     assert generated.validate().valid, generated.validate().to_dict()
     print('inferred-draft-reference-import PASS')
+
+    # A custom date format with ISO constraint literals: Python datetime is the
+    # independent judge. Frictionless 5.21.0 crashes on this combination, so it
+    # is deliberately not used as the oracle here.
+    iso = work / 'iso-bounds'
+    (iso / 'data').mkdir(parents=True)
+    iso_rows = [
+        '2024年01月01日', '2024年12月31日', '2023年12月31日',
+        '2025年01月01日', '2023年02月29日',
+    ]
+    (iso / 'data/events.csv').write_text('day\n' + '\n'.join(iso_rows) + '\n', encoding='utf-8')
+    iso_descriptor = {
+        'name': 'iso-bounds',
+        'resources': [{
+            'name': 'events', 'path': 'data/events.csv',
+            'schema': {'fields': [{
+                'name': 'day', 'type': 'date', 'format': '%Y年%m月%d日',
+                'constraints': {'minimum': '2024-01-01', 'maximum': '2024-12-31'},
+            }]},
+        }],
+    }
+    (iso / 'datapackage.json').write_text(json.dumps(iso_descriptor, ensure_ascii=False), encoding='utf-8')
+    iso_run = subprocess.run(cli + ['validate', str(iso / 'datapackage.json')],
+                             capture_output=True, text=True)
+    iso_report = json.loads(iso_run.stdout)
+    assert iso_run.returncode == 1 and iso_report['ok'] is False
+    assert {(e['row'], e['code']) for e in iso_report['errors']} == {
+        (3, 'minimum'), (4, 'maximum'), (5, 'type')}
+    for raw, expected in [
+        ('2024年01月01日', 'valid'), ('2024年12月31日', 'valid'),
+        ('2023年12月31日', 'minimum'), ('2025年01月01日', 'maximum'),
+        ('2023年02月29日', 'invalid'),
+    ]:
+        try:
+            parsed = date.fromisoformat(raw[0:4] + '-' + raw[5:7] + '-' + raw[8:10])
+        except ValueError:
+            parsed = None
+        if parsed is None:
+            assert expected == 'invalid'
+        elif parsed < date(2024, 1, 1):
+            assert expected == 'minimum'
+        elif parsed > date(2024, 12, 31):
+            assert expected == 'maximum'
+        else:
+            assert expected == 'valid'
+
+    equal_schema = {
+        'fields': [{
+            'name': 'day', 'type': 'date', 'format': '%Y年%m月%d日',
+            'constraints': {'minimum': '2024-02-29', 'maximum': '2024-02-29'},
+        }],
+    }
+    (iso / 'equal.json').write_text(json.dumps(equal_schema, ensure_ascii=False), encoding='utf-8')
+    for name, value, expected in [
+        ('equal', '2024年02月29日', 0),
+        ('below', '2024年02月28日', 1),
+        ('above', '2024年03月01日', 1),
+        ('invalid', '2023年02月29日', 1),
+    ]:
+        (iso / (name + '.csv')).write_text('day\n' + value + '\n', encoding='utf-8')
+        result = subprocess.run(cli + ['validate-stream', str(iso / 'equal.json'), str(iso / (name + '.csv'))],
+                                capture_output=True, text=True)
+        assert result.returncode == expected, (name, result.stdout, result.stderr)
+        if expected:
+            assert json.loads(result.stdout)['errors'][0]['code'] in ('minimum', 'maximum', 'type')
+
+    try:
+        frictionless.Package(str(iso / 'datapackage.json')).validate()
+    except TypeError as exc:
+        assert "'>=' not supported" in str(exc), exc
+    else:
+        raise AssertionError('Frictionless 5.21.0 should raise on ISO constraints with a custom date format')
+    print('ISO temporal bounds with custom formats: Python datetime oracle; Frictionless 5.21.0 raises TypeError')
+
 print('Reference tool:', frictionless.__version__)

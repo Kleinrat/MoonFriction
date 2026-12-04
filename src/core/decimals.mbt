@@ -30,7 +30,9 @@ fn decimal_value(raw : String) -> ExactDecimal {
     } else {
       end + 1
     }
-    @bigint.BigInt::from_string(raw.exact_view(start=exp_start).to_owned())
+    @string.parse_bigint(raw.exact_view(start=exp_start).to_owned()) catch {
+      _ => abort("Invalid decimal exponent")
+    }
   }
   let fractional = if dot < end { end - dot - 1 } else { 0 }
   let digits = raw

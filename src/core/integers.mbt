@@ -7,7 +7,12 @@ fn cast_integer(raw : String) -> Result[Cell, String] {
   }
   let cleaned = if raw.has_prefix("+") { raw[1:].to_owned() } else { raw }
   let value = @string.parse_int64(cleaned) catch {
-    _ => return Ok(BigIntegerValue(@bigint.BigInt::from_string(cleaned)))
+    _ => {
+      let big = @string.parse_bigint(cleaned) catch {
+        _ => return Err("Expected a decimal integer")
+      }
+      return Ok(BigIntegerValue(big))
+    }
   }
   Ok(IntegerValue(value))
 }

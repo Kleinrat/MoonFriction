@@ -1,5 +1,14 @@
 # 更新记录
 
+## 0.30.4 — 2026-12-04
+
+- 路径校验按 Data Package glossary 拒绝隐藏文件夹（如 `.hidden/events.csv`），同时保留末段隐藏文件（如 `.hidden.csv`）和 `./` 当前目录段；资源、外置 schema/dialect、多片数组及导入/导出使用同一规则。
+- 合法 POSIX 冒号文件名（如 `data/events:2024.csv`）不再被误拒；首段 URI scheme、Windows 盘符仍被拒绝，Windows 宿主对不能存储的 POSIX 名称给出明确的宿主限制错误。
+- 自定义日期格式的 ISO 上下限覆盖相等边界、越界和无效日期；Python `datetime.date` 作为独立判据，并在符合性证据中注明 Frictionless 5.21.0 对该组合抛 `TypeError`。
+- 版本标签 CI 执行已有的全量外部验证和固定 MBTA 样例；五期公开公交回放也接受版本标签触发。
+- 清理 23 条 `moon check` 编译警告；保留的 `link.js.exports` 是 JS 宿主导出表，当前与发布工具链均支持，迁移到 `#export_name` 留作单独的 ABI 变更。
+- `examples/asset-loans` 修正跨版本 `FieldType` 匹配并升级到当前发布版 0.30.3；保留 0.2.1 与 0.30.3 的实际独立消费证据，0.30.4 发布后按接入记录升级。
+
 ## 0.30.3 — 2026-12-04
 
 - 自定义日期、时间和日期时间格式支持 Unicode 固定文字；例如 `%Y年%m月%d日` 可读取合法闰日，并继续报告不存在的日期。

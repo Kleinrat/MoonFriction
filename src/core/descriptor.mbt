@@ -68,16 +68,81 @@ fn valid_resource_name(name : String) -> Bool {
 }
 
 ///|
-/// Only portable local relative paths. The I/O adapter must also enforce realpath containment.
+fn path_ascii_alpha(c : Char) -> Bool {
+  (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+}
+
+///|
+fn ascii_scheme_char(c : Char) -> Bool {
+  path_ascii_alpha(c) ||
+  (c >= '0' && c <= '9') ||
+  c == '+' ||
+  c == '-' ||
+  c == '.'
+}
+
+///|
+/// RFC 3986 scheme syntax before the first slash. A colon after a slash is a
+/// POSIX filename character, not a URI scheme; `data/events:2024.csv` is local,
+/// while `events:2024.csv`, `C:/data.csv` and `http://...` are not.
+fn has_uri_scheme_prefix(path : String) -> Bool {
+  match path.split_once(":") {
+    Some((prefix, _)) => {
+      if prefix.contains("/") || prefix.length() == 0 {
+        return false
+      }
+      match prefix.get_char(0) {
+        Some(first) => if !ascii_alpha(first) { return false }
+        None => return false
+      }
+      for i = 1; i < prefix.length(); i = i + 1 {
+        match prefix.get_char(i) {
+          Some(c) => if !ascii_scheme_char(c) { return false }
+          None => return false
+        }
+      }
+      true
+    }
+    None => false
+  }
+}
+
+///|
+/// A dot-leading non-final path component is a hidden folder and is forbidden
+/// by the Data Package glossary. A dot-leading final component is a hidden
+/// file and remains allowed; `./` and `./data/./events.csv` remain valid.
+fn has_hidden_folder(parts : Array[StringView]) -> Bool {
+  for i, part in parts {
+    if part != "." && part.has_prefix(".") && i + 1 < parts.length() {
+      return true
+    }
+  }
+  false
+}
+
+///|
+/// Only portable local relative paths. The I/O adapter must also enforce
+/// realpath containment and host-specific filename limits (Windows).
 pub fn safe_resource_path(path : String) -> Bool {
-  path != "" &&
-  !path.has_prefix("/") &&
-  !path.contains("\\") &&
-  !path.contains(":") &&
-  !path.contains("\u0000") &&
-  path != "." &&
-  !path.has_suffix("/.") &&
-  path.split("/").all(part => part != ".." && part != "")
+  if path == "" ||
+    path.has_prefix("/") ||
+    path.contains("\\") ||
+    path.contains("\u0000") ||
+    path == "." ||
+    path.has_suffix("/.") ||
+    has_uri_scheme_prefix(path) {
+    return false
+  }
+  let parts = path.split("/").collect()
+  if parts.is_empty() {
+    return false
+  }
+  for _, part in parts {
+    if part == "" || part == ".." {
+      return false
+    }
+  }
+  !has_hidden_folder(parts)
 }
 
 ///|

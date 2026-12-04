@@ -16,7 +16,8 @@ def main():
     parser.add_argument("--check", action="store_true", help="Compare with the committed bundle")
     args = parser.parse_args()
     subprocess.run(["moon", "build", "--release", "--target", "js", "action/bridge"], cwd=ROOT, check=True)
-    core = Path(os.environ.get("MOON_HOME", Path.home() / ".moon")) / "lib/core"
+    core = Path(os.environ.get("MOON_CORE_OVERRIDE") or
+                Path(os.environ.get("MOON_HOME", Path.home() / ".moon")) / "lib/core")
     files = [(GENERATED, BUNDLED)]
     for name in ["LICENSE", "NOTICE"]:
         files.append((core / name, ROOT / "action/notices" / ("moonbit-core-" + name)))

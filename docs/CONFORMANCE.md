@@ -1,4 +1,4 @@
-# MoonFriction 0.30.3 符合性实测报告
+# MoonFriction 0.30.4 符合性实测报告
 
 下表列出实际运行的用例。结果只适用于列出的输入。完整范围及待验证条款见[兼容性记录](COMPATIBILITY.md)。
 
@@ -12,7 +12,9 @@
 | Table Schema · enum | paid 与 void | Frictionless | 通过 |
 | Table Schema · maxLength | IANA tzdb 的 312 行和 34 个超长值 | Frictionless | 通过 |
 | Table Schema · datetime | 时区偏移含秒、小数秒及非法输入 | Python strptime / Frictionless | 通过 |
+| Table Schema · date constraints | 自定义日期格式 + ISO 上下限（相等/越界/无效） | Python datetime / MoonFriction（Frictionless 5.21.0 抛 TypeError） | 通过 |
 | Table Schema · pattern | XML 字符类、Unicode 字母等五组正反例 | xmllint | 通过 |
+| Data Resource · path safety | 隐藏目录、隐藏文件、./、POSIX 冒号、URI/盘符 | 规范 glossary / MoonFriction（Frictionless 接受隐藏目录，已知差异） | 通过 |
 | Data Package · resources | 本地分片、内嵌数据、远程位置导出读回 | Frictionless | 通过 |
 | Data Package · profile | 内置表格 profile、缺 schema 和非法行 | Frictionless | 通过 |
 | Data Package · custom profiles | 包和资源的扩展字段及导出 | jsonschema | 通过 |
@@ -44,6 +46,8 @@
 | string | `^ABC$` | `pattern ^ABC$` | 拒绝 | 接受 |
 
 带时区年月按周期起点比较。对同一周期的 +02:00 下限及 -02:00 上限，MoonFriction 与 Python UTC 起点计算一致，xmllint 的原生年月 facet 返回不同结果。最后两行显示外层正则锚点的差异。任一用例结果发生变化都需要复核。
+
+Frictionless 5.21.0 在自定义日期格式配 ISO 约束值时抛 `TypeError`（`datetime.date` 与 `None` 比较），因此该组合以 Python `datetime.date` 和 MoonFriction 自身的上/下界断言为独立判据，不把 Frictionless 当作该组合的 oracle；隐藏目录是规范 MUST NOT，Frictionless 也接受，属于已知参考工具缺口，不写入“通过”。
 
 从仓库根目录构建后运行 `python scripts/conformance.py` 可重新生成；`--check` 校验仓库中的报告。运行需要 xmllint 和参考测试的 Python 依赖。 [用例生成器](../scripts/conformance.py) · [交换测试](../scripts/test_reference.py)
 

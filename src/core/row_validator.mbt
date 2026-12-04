@@ -46,7 +46,7 @@ fn[K : Eq + Hash] SeenIndex::observe(
   lines : (Int32, Int32)?,
 ) -> (Bool, (Int32, Int32)?) {
   match self {
-    Membership(seen) => (!seen.add_and_check(key), None)
+    Membership(seen) => (!seen.insert_and_check(key), None)
     Located(seen) =>
       match seen.get(key) {
         Some(first) => (true, first)

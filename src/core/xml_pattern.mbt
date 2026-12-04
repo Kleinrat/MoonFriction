@@ -94,13 +94,13 @@ let xml_name_start : Array[(Int32, Int32)] = [
 fn decode_ranges(encoded : String, result : Array[(Int32, Int32)]) -> Unit {
   for entry in encoded.split(" ") {
     let endpoints = entry.split("-").collect()
-    let left = @string.parse_int(endpoints[0].to_owned(), base=16) catch {
+    let left = @string.parse_int(endpoints[0].to_owned(), radix=16) catch {
       _ => abort("Invalid generated Unicode range")
     }
     let right = if endpoints.length() == 1 {
       left
     } else {
-      @string.parse_int(endpoints[1].to_owned(), base=16) catch {
+      @string.parse_int(endpoints[1].to_owned(), radix=16) catch {
         _ => abort("Invalid generated Unicode range")
       }
     }

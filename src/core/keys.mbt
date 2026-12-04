@@ -119,7 +119,7 @@ fn index_reference(
     }
     let key = foreign_key_tuple(row, positions)
     if !key.contains(Missing) {
-      keys.add(key)
+      keys.insert(key)
     }
   }
   Ok({ kinds, keys, })

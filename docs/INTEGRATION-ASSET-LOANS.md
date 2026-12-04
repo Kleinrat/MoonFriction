@@ -1,10 +1,10 @@
 # 独立接入记录：物资借用检查工具
 
-这是维护者完成的工程接入验证，不是外部用户试用，也不是正式库存应用。历史 0.2.1 与当前发布版 0.30.3 均做过独立注册表消费；0.30.4 候选保留在发布清单中，发布前不把未解析的版本写入依赖。
+这是维护者完成的工程接入验证，不是外部用户试用，也不是正式库存应用。0.2.1、0.30.3 与 0.30.4 均通过独立注册表消费验证。
 
 ## 接入方式
 
-独立目录 `examples/asset-loans` 自带 moon.mod、moon.pkg 和 Node 主机；当前固定依赖公开注册表 `Kleinrat/frictionless@0.30.3`。自动检查将它复制到仓库外临时目录，不创建 moon.work，不借用父仓库源文件或构建产物，重新安装、检查和构建。
+独立目录 `examples/asset-loans` 自带 moon.mod、moon.pkg 和 Node 主机；当前固定依赖公开注册表 `Kleinrat/frictionless@0.30.4`。自动检查将它复制到仓库外临时目录，不创建 moon.work，不借用父仓库源文件或构建产物，重新安装、检查和构建。
 
 ## 可复现流程与结果
 
@@ -34,8 +34,9 @@
 |---|---:|---:|---:|---:|---:|---:|
 | `@0.2.1` | 0 | 0 | 0 | 0 | 0 | 0 |
 | `@0.30.3` | 0 | 0 | 0 | 0 | 0 | 0 |
+| `@0.30.4` | 0 | 0 | 0 | 0 | 0 | 0 |
 
-0.30.3 首次尝试时暴露了 `FieldType` 新变体导致的 `partial_match`（应用源码只匹配 Text/Integer/Number/Boolean）；应用源码加入跨版本通配分支后，两版都通过。0.30.4 尚未发布，因此不把 `@0.30.4` 写入依赖；另用 `moon.work` 本地工作区（不是注册表）对 0.30.4 候选跑了 check/build 与完整 app 闭环，退出均为 0。发布后把 `examples/asset-loans/moon.mod` 升到 0.30.4 并重跑 `scripts/test_asset_consumer.py --reference`，才算 0.30.4 注册表证据。
+0.30.3 首次尝试时暴露了 `FieldType` 新变体导致的 `partial_match`（应用源码只匹配 Text/Integer/Number/Boolean）；应用源码加入跨版本通配分支后，两版都通过。0.30.4 发布后，从注册表安装固定版本，使用 `python scripts/test_asset_consumer.py --reference` 完成构建、导出与独立读回。
 
 ## 真实试用待办
 

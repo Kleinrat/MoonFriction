@@ -71,6 +71,8 @@ jobs:
           python scripts/build_trial.py
           npm ci --prefix tests/browser --ignore-scripts --no-audit --no-fund
           node tests/browser/trial.mjs
+          python scripts/build_austria_replay.py
+          node tests/browser/austria.mjs
       - name: Package the verified HTML for Pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'Kleinrat/MoonFriction'
         uses: actions/upload-pages-artifact@v4

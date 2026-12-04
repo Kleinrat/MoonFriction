@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>奥地利队漏记的 11 场比赛 · MoonFriction</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f8f5;color:#1c3029;font:16px/1.6 "Source Sans 3",system-ui,sans-serif}main{max-width:830px;margin:auto;padding:36px 20px 70px}h1{font-size:clamp(30px,5vw,48px);line-height:1.18;margin:24px 0 16px}h2{font-size:21px;margin:32px 0 8px}a{color:#14604a;text-underline-offset:3px}button{border:0;border-radius:6px;background:#17533e;color:white;padding:12px 22px;font:inherit;font-weight:650;cursor:pointer}button:disabled{opacity:.6}#status{min-height:1.6em;color:#36554a}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;background:white;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px 11px;border-bottom:1px solid #d7dfda}th{color:#476052;font-size:.9em}summary{cursor:pointer}code{overflow-wrap:anywhere}details{margin:20px 0}footer{border-top:1px solid #cbd7ce;margin-top:32px;padding-top:15px}#total{font-weight:650;font-size:20px}
+</style>
+<main><a href="../">MoonFriction 试验台</a>
+<h1>奥地利队漏记的 11 场比赛</h1>
+<p>2021 年 2 月 7 日，国际足球赛果数据集补录了一批历史比赛。用更正前后的两份完整 CSV，看看哪些比赛曾被漏记。</p>
+<button id="run">运行复验</button>
+<p id="status" role="status" aria-live="polite">点击后将在浏览器内运行 MoonFriction 和 SQLite，并核对两份原始文件的 SHA-256。</p>
+<section id="result" hidden><h2>更正前后</h2><p id="total"></p>
+<div class="scroll"><table><thead><tr><th>场地所在国 / 城市</th><th>更正前</th><th>更正后</th><th>补回</th></tr></thead><tbody id="venues"></tbody></table></div>
+<h2>什么时候会提醒漏报？</h2><p id="directions"></p>
+<h2>补回的比赛</h2><div class="scroll"><table><thead><tr><th>日期</th><th>主队</th><th>比分</th><th>客队</th><th>更正版 CSV 行号</th></tr></thead><tbody id="games"></tbody></table></div>
+<details><summary>查看 SQLite 核对方法和重复键</summary><p id="comparison"></p><ul id="conflicts"></ul></details>
+<button id="download">下载本次结果 JSON</button></section>
+<footer><a href="https://github.com/martj42/international_results/commit/dc0bf9bf4a1558b40d004c3418e5fdc186fa4b65">上游更正记录</a> · <a href="https://github.com/martj42/international_results/blob/3b7588c3890b28942c9bb96a422024d0ff0cf14d/results.csv">更正前 CSV</a> · <a href="https://github.com/martj42/international_results/blob/dc0bf9bf4a1558b40d004c3418e5fdc186fa4b65/results.csv">更正后 CSV</a> · <a href="https://github.com/Kleinrat/MoonFriction/tree/main/examples/austria-correction">复验源码与许可</a></footer>
+</main><script src="./page.js"></script></html>

@@ -4,6 +4,8 @@ MoonFriction 是 MoonBit 的表格数据校验库。它读取 Frictionless 数�
 
 **安装 0.30.4**　项目中运行 `moon add Kleinrat/frictionless@0.30.4`。本版修正隐藏目录与 POSIX 冒号文件名的判定，并用 Python 日期运算复核自定义日期格式的 ISO 上下限。按业务编号比较两期 CSV 的记录数，支持带引号的编号、字段内逗号和跨行备注。也可以按主键定位具体记录和字段变化，追查跨表引用。[公交漏数示例](docs/CSV-COUNTS.md) · [按主键查明细](docs/CSV-VERSIONS.md) · [单表校验最小程序](examples/check-csv/main.mbt) · [安装与升级](docs/STABLE-API.md)
 
+**[一键复验真实漏报：奥地利队的 11 场比赛](https://kleinrat.github.io/MoonFriction/austria/)**。上游一次补回了 11 条历史赛果。点「运行复验」可查看四个地点的前后计数、每场比赛的原始行号和 SQLite 的独立核对结果。[上游更正与两份原始文件](examples/austria-correction/README.md)
+
 ## 三分钟复验：七行都读进来了，数据就一定对吗？
 
 MoonRainflow 的样例含七条循环记录。第 4 行的起点是 `4`、终点是 `5`、幅度是 `4`。把终点改成 `4`，两个下标仍是合法整数，但已经指向同一个采样点。

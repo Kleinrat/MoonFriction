@@ -126,6 +126,7 @@ fn has_hidden_folder(parts : Array[StringView]) -> Bool {
 pub fn safe_resource_path(path : String) -> Bool {
   if path == "" ||
     path.has_prefix("/") ||
+    path.has_suffix("/") ||
     path.contains("\\") ||
     path.contains("\u0000") ||
     path == "." ||
@@ -138,7 +139,7 @@ pub fn safe_resource_path(path : String) -> Bool {
     return false
   }
   for _, part in parts {
-    if part == "" || part == ".." {
+    if part == ".." {
       return false
     }
   }

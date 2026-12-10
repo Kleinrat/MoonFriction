@@ -17,7 +17,7 @@ ET.register_namespace("xs", XSD)
 
 # Each evidence marker is emitted only after its independent assertions pass.
 SUITES = [
-    ("Table Schema / Data Resource · format、path", "Unicode 日期文字、点路径、外置描述符及导出读回", "Unicode date literals and relative paths:", "Frictionless"),
+    ("Table Schema / Data Resource · format、path", "紧凑日期、Unicode 日期文字、包内点段与连续斜杠、外置描述符及导出读回", "Unicode date literals and relative paths:", "Frictionless"),
     ("Table Schema · foreignKeys", "IANA 423 条时区与国家关系，以及追加的无效代码", "IANA country relationships:", "Frictionless"),
     ("Table Schema · types / constraints", "发货记录及非法日期、数量和外键", "Table Schema v1: typed CSV", "Frictionless"),
     ("Table Schema · primaryKey", "复合主键调换字段顺序、合法及重复元组", "composite-key order:", "Frictionless"),

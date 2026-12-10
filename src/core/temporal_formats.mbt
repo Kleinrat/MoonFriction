@@ -197,14 +197,71 @@ fn expand_temporal_pattern(raw : String) -> String {
 }
 
 ///|
+// Assign one lexically valid numeric field. Calendar combinations are checked
+// only after all tokens match, just as strptime builds the date after matching.
+fn set_numeric_part(
+  parts : ParsedTemporal,
+  directive : Int32,
+  value : Int32,
+) -> Bool {
+  let in_range = match directive {
+    109 | 73 => value >= 1 && value <= 12 // %m, %I
+    100 | 101 => value >= 1 && value <= 31 // %d, %e
+    72 => value <= 23 // %H
+    77 => value <= 59 // %M
+    83 => value <= 61 // %S (leap seconds fail during clock validation)
+    106 => value >= 1 && value <= 366 // %j
+    86 | 85 | 87 => value <= 53 // %V, %U, %W
+    117 => value >= 1 && value <= 7 // %u
+    119 => value <= 6 // %w
+    _ => true
+  }
+  guard in_range else { return false }
+  match directive {
+    89 => parts.year = value
+    121 => parts.year = expand_two_digit_year(value)
+    109 => parts.month = value
+    100 | 101 => parts.day = value
+    72 | 73 => {
+      parts.hour = value
+      parts.twelve_hour = directive == 73
+    }
+    77 => parts.minute = value
+    83 => parts.second = value
+    106 => parts.ordinal = value
+    71 => parts.iso_year = value
+    86 | 85 | 87 => {
+      parts.week_kind = directive
+      parts.week = value
+    }
+    117 | 119 => parts.weekday = if value == 0 { 7 } else { value }
+    _ => return false
+  }
+  true
+}
+
+///|
+fn pattern_starts_numeric(format : String, index : Int32) -> Bool {
+  if is_ascii_digit(format, index) {
+    return true
+  }
+  guard expect_char(format, index, '%') && index + 1 < format.length() else {
+    return false
+  }
+  "YymdeHIMSjGVUWuwf".contains(format[index + 1:index + 2].to_owned())
+}
+
+///|
 fn parse_with_pattern(
   raw : String,
   format : String,
   extended_offset~ : Bool = true,
+  parts~ : ParsedTemporal = empty_parsed_temporal(),
+  format_start~ : Int32 = 0,
+  raw_start~ : Int32 = 0,
 ) -> Result[ParsedTemporal, String] {
-  let parts = empty_parsed_temporal()
-  let mut format_index = 0
-  let mut raw_index = 0
+  let mut format_index = format_start
+  let mut raw_index = raw_start
   while format_index < format.length() {
     let format_code = format.code_unit_at(format_index).to_int()
     if format_code != 37 {
@@ -303,48 +360,41 @@ fn parse_with_pattern(
         } else {
           raw_index
         }
+        let digit_limit = if start == raw_index { maximum } else { 1 }
         let mut end = start
-        while end - start < maximum && is_ascii_digit(raw, end) {
+        while end - start < digit_limit && is_ascii_digit(raw, end) {
           end += 1
         }
-        let width = end - start
-        if width < minimum {
+        // A digit can belong to either token in e.g. %m%d. Try the longest
+        // legal token first and shorten it only if the suffix cannot match.
+        // Recursion is limited to adjacent variable-width directives; a
+        // supported pattern contains each numeric component at most once.
+        if end - start > minimum && pattern_starts_numeric(format, format_index) {
+          for width = end - start; width >= minimum; width = width - 1 {
+            let value = parse_digits(raw, start, width).unwrap()
+            let candidate = { ..parts, year: parts.year, }
+            if set_numeric_part(candidate, directive, value) {
+              let suffix = parse_with_pattern(
+                raw,
+                format,
+                extended_offset~,
+                parts=candidate,
+                format_start=format_index,
+                raw_start=start + width,
+              )
+              if suffix is Ok(_) {
+                return suffix
+              }
+            }
+          }
+          return Err("Adjacent numeric temporal fields do not match")
+        }
+        if end - start < minimum {
           return Err("Expected numeric temporal field")
         }
-        let value = match parse_digits(raw, start, width) {
-          Ok(value) => value
-          Err(message) => return Err(message)
-        }
-        match directive {
-          89 => parts.year = value
-          121 => parts.year = expand_two_digit_year(value)
-          109 => parts.month = value
-          100 | 101 => parts.day = value
-          72 | 73 => {
-            parts.hour = value
-            parts.twelve_hour = directive == 73
-          }
-          77 => parts.minute = value
-          83 => parts.second = value
-          106 => {
-            if value == 0 {
-              return Err("Day of year starts at 1")
-            }
-            parts.ordinal = value
-          }
-          71 => parts.iso_year = value
-          86 | 85 | 87 => {
-            parts.week_kind = directive
-            parts.week = value
-          }
-          117 | 119 => {
-            if (directive == 117 && (value == 0 || value > 7)) ||
-              (directive == 119 && value > 6) {
-              return Err("Invalid weekday")
-            }
-            parts.weekday = if value == 0 { 7 } else { value }
-          }
-          _ => return Err("Unsupported temporal directive")
+        let value = parse_digits(raw, start, end - start).unwrap()
+        if !set_numeric_part(parts, directive, value) {
+          return Err("Numeric temporal field outside its range")
         }
         raw_index = end
       }

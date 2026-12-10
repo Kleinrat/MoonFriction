@@ -1,4 +1,5 @@
 """Compare date literals and package-relative files at the public CLI boundary."""
+from datetime import datetime
 import json
 import subprocess
 from pathlib import Path
@@ -15,8 +16,14 @@ def check_packages(work, cli):
     cases = [
         ("control", "%Y-%m-%d", "2024-02-29", "data/events.csv", True),
         ("date", "%Y年%m月%d日", "2024年02月29日", "data/events.csv", True),
+        ("repeated-slash", "%Y-%m-%d", "2024-02-29", "./data///./events.csv", True),
         ("path", "%Y-%m-%d", "2024-02-29", "./data/events.csv", True),
         ("both", "📅%Y年%m月%d日", "📅2024年02月29日", "./data/./events.csv", True),
+        ("compact", "%Y%m%d", "2024229", "./data/./events.csv", True),
+        ("compact-short", "%Y%m%d", "202412", "./data/events.csv", True),
+        ("compact-ambiguous", "%Y%m%d", "2024129", "./data/events.csv", True),
+        ("compact-day-first", "%d%m%Y", "322024", "./data/events.csv", True),
+        ("compact-invalid", "%Y%m%d", "2023229", "./data/events.csv", False),
         ("calendar", "%Y年%m月%d日", "2023年02月29日", "./data/events.csv", False),
         ("literal", "%Y年%m月%d日", "2024年02月29号", "data/events.csv", False),
     ]
@@ -35,7 +42,7 @@ def check_packages(work, cli):
             subprocess.run([*cli, "export", manifest, dest], capture_output=True, check=True)
             exported = frictionless.Package(str(dest / "datapackage.json"))
             assert exported.validate().valid and exported.resources[0].path == path, name
-            assert exported.resources[0].read_rows()[0]["day"].isoformat() == "2024-02-29", name
+            assert exported.resources[0].read_rows()[0]["day"].isoformat() == datetime.strptime(value, pattern).date().isoformat(), name
         else:
             assert any(e["code"] == "type" and e["row"] == 1 for e in report["errors"]), report
 
@@ -45,7 +52,7 @@ def check_packages(work, cli):
     (folder / "data/schema.json").write_text(json.dumps(schema), encoding="utf-8")
     (folder / "dialect.json").write_text('{"delimiter": ","}', encoding="utf-8")
     resource = {"name": "events", "path": "./data/events.csv",
-                "schema": "./data/./schema.json", "dialect": "./dialect.json"}
+                "schema": "./data//./schema.json", "dialect": "./dialect.json"}
     manifest.write_text(json.dumps({"resources": [resource]}), encoding="utf-8")
     for command in ["inspect", "inspect-package", "validate"]:
         actual = subprocess.run([*cli, command, manifest], capture_output=True, check=True)

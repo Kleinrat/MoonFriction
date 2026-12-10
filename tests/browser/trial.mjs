@@ -29,6 +29,9 @@ try {
       unexpected.push(route.request().method() + ' ' + route.request().url()); return route.abort();
     });
     await page.goto(offline ? pathToFileURL(artifact).href : root);
+    const replayLink = page.getByRole('link', {name:'复验补回的 11 场比赛'});
+    assert.equal(await replayLink.evaluate(link => link.href),
+      offline ? 'https://kleinrat.github.io/MoonFriction/austria/' : root + 'austria/');
     const btn = name => page.getByRole('button',{name, exact:true});
     await btn('运行时区样例').click();
     await page.getByText('共比较 312 条记录。', {exact:false}).waitFor();
@@ -107,10 +110,19 @@ try {
     await btn('比较新旧规则').click();
     assert.equal(await page.locator('#newbad').textContent(), '0');
     await load('bad.csv',Buffer.from([0xff,0xfe,0xff]));
-    await page.getByRole('status').filter({hasText:'UTF-8'}).waitFor();
+    await page.getByRole('status').filter({hasText:/「bad\.csv」.*UTF-8/}).waitFor();
     assert.ok(await page.locator('#result').isHidden());
     await load('large.csv',Buffer.alloc(1024*1024+1,65));
-    await page.getByRole('status').filter({hasText:'超过 1 MiB'}).waitFor();
+    await page.getByRole('status').filter({hasText:/「large\.csv」.*超过 1 MiB/}).waitFor();
+    await page.evaluate(() => {
+      const read = File.prototype.arrayBuffer;
+      File.prototype.arrayBuffer = function () {
+        File.prototype.arrayBuffer = read;
+        return Promise.reject(new DOMException('Could not read', 'NotReadableError'));
+      };
+    });
+    await load('打不开.csv',Buffer.from('id\n1\n'));
+    await page.getByRole('status').filter({hasText:'「打不开.csv」无法读取该文件，请重新选择。'}).waitFor();
     await btn('运行时区样例').click();
     assert.equal(await page.locator('#newbad').textContent(),'34');
     await page.getByRole('link',{name:'两表对账', exact:true}).click();

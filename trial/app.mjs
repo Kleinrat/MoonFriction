@@ -3,6 +3,9 @@ import {open_group_count_csv, compare_group_count_streams, open_lookup_csv, look
 const demo = @@DEMO@@;
 const version = '@@VERSION@@';
 const get = id => document.getElementById(id);
+if (location.protocol === 'http:' || location.protocol === 'https:') {
+  get('austria-replay').href = './austria/';
+}
 const labels = {required:'必须填写', unique:'值不能重复', maxLength:'最多字符数'};
 const reasons = {required:'缺少必填值', unique:'值重复', maxLength:'超过字符上限',
   type:'类型不匹配', 'row-width':'列数不一致', 'primary-key-duplicate':'主键重复'};
@@ -53,8 +56,8 @@ function showEditor(next) {
   fieldChanged(data.sample ? 'maxLength' : 'required');
 }
 
-function showProblem(err) {
-  get('status').textContent = err.message;
+function showProblem(message) {
+  get('status').textContent = message;
   get('result').hidden = true;
 }
 
@@ -154,7 +157,7 @@ function compare(reversed = false) {
 }
 
 function runComparison(reversed) {
-  try { compare(reversed); } catch (error) { comparison = null; showProblem(error); }
+  try { compare(reversed); } catch (error) { comparison = null; showProblem(error.message); }
 }
 
 get('demo').onclick = () => {
@@ -186,7 +189,11 @@ get('file').onchange = async () => {
     showEditor({name:file.name, csv:csv.replace(/^\uFEFF/, ''), schema:inferred.descriptor.resources[0].schema, sample:false,
       note:'旧规则按前 ' + inferred.sampled_rows + ' 条记录推断字段类型。选一条新规则后，将比较全部 ' + inferred.total_rows + ' 条记录。'});
     get('rules-title').focus();
-  } catch (error) { if (ticket === generation) showProblem(error); }
+  } catch (error) {
+    if (ticket !== generation) return;
+    const reason = error instanceof DOMException ? '无法读取该文件，请重新选择。' : error.message;
+    showProblem('「' + file.name + '」' + reason);
+  }
 };
 get('field').onchange = () => fieldChanged();
 get('rule').onchange = ruleChanged;

@@ -67,6 +67,26 @@ test "custom date formats normalize through the default normalizer" {
 }
 
 ///|
+test "compact numeric fields use strptime splits before calendar validation" {
+  for
+    (raw, format, expected) in [
+      ("2024229", "%Y%m%d", "2024-02-29"),
+      ("202412", "%Y%m%d", "2024-01-02"),
+      ("2024129", "%Y%m%d", "2024-12-09"),
+      ("322024", "%d%m%Y", "2024-02-03"),
+      ("2912024", "%d%m%Y", "2024-01-29"),
+      ("20242 9", "%Y%m%d", "2024-02-09"),
+      ("2024年229日", "%Y年%m%d日", "2024-02-29"),
+    ] {
+    assert_eq(normalize_temporal_format("date", raw, format), Ok(expected))
+  }
+  for
+    raw in ["2023229", "2024231", "202400", "202402300", "2024129x", "20242 29"] {
+    assert_true(normalize_temporal_format("date", raw, "%Y%m%d") is Err(_))
+  }
+}
+
+///|
 test "Unicode literals match date, time and datetime without changing the calendar" {
   assert_eq(
     normalize_temporal_format("date", "2024年02月29日", "%Y年%m月%d日"),

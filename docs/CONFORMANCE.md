@@ -1,10 +1,10 @@
-# MoonFriction 0.30.4 符合性实测报告
+# MoonFriction 0.30.5 符合性实测报告
 
 下表列出实际运行的用例。结果只适用于列出的输入。完整范围及待验证条款见[兼容性记录](COMPATIBILITY.md)。
 
 | 条款 | 复验数据 | 对照工具 | 结果 |
 |---|---|---|---|
-| Table Schema / Data Resource · format、path | Unicode 日期文字、点路径、外置描述符及导出读回 | Frictionless | 通过 |
+| Table Schema / Data Resource · format、path | 紧凑日期、Unicode 日期文字、包内点段与连续斜杠、外置描述符及导出读回 | Frictionless | 通过 |
 | Table Schema · foreignKeys | IANA 423 条时区与国家关系，以及追加的无效代码 | Frictionless | 通过 |
 | Table Schema · types / constraints | 发货记录及非法日期、数量和外键 | Frictionless | 通过 |
 | Table Schema · primaryKey | 复合主键调换字段顺序、合法及重复元组 | Frictionless | 通过 |

@@ -6,6 +6,7 @@ pub struct DiskPlan {
 }
 
 ///|
+#export_name("open_disk_plan")
 pub fn open_disk_plan(text : String) -> DiskPlan {
   let parsed = @core.parse_mixed_descriptor(text)
   let compiled = match parsed {
@@ -19,6 +20,7 @@ pub fn open_disk_plan(text : String) -> DiskPlan {
 }
 
 ///|
+#export_name("disk_plan_info")
 pub fn disk_plan_info(handle : DiskPlan) -> String {
   match handle.plan {
     None =>
@@ -29,6 +31,7 @@ pub fn disk_plan_info(handle : DiskPlan) -> String {
 }
 
 ///|
+#export_name("open_disk_csv")
 pub fn open_disk_csv(
   handle : DiskPlan,
   index : Int32,
@@ -65,16 +68,19 @@ pub fn open_disk_csv(
 }
 
 ///|
+#export_name("new_disk_run")
 pub fn new_disk_run() -> @core.ExternalRun {
   @core.ExternalRun::new()
 }
 
 ///|
+#export_name("add_disk_line")
 pub fn add_disk_line(run : @core.ExternalRun, line : String) -> Unit {
   run.add(line)
 }
 
 ///|
+#export_name("flush_disk_run")
 pub fn flush_disk_run(
   run : @core.ExternalRun,
   write : (String) -> Unit,
@@ -83,6 +89,7 @@ pub fn flush_disk_run(
 }
 
 ///|
+#export_name("merge_disk_runs")
 pub fn merge_disk_runs(
   count : Int32,
   read : (Int32) -> String,
@@ -92,11 +99,13 @@ pub fn merge_disk_runs(
 }
 
 ///|
+#export_name("new_disk_cursor")
 pub fn new_disk_cursor() -> @core.ExternalKeyCursor {
   @core.ExternalKeyCursor::new()
 }
 
 ///|
+#export_name("scan_disk_line")
 pub fn scan_disk_line(
   cursor : @core.ExternalKeyCursor,
   line : String,

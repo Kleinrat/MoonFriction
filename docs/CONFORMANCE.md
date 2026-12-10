@@ -1,4 +1,4 @@
-# MoonFriction 0.30.5 符合性实测报告
+# MoonFriction 0.30.6 符合性实测报告
 
 下表列出实际运行的用例。结果只适用于列出的输入。完整范围及待验证条款见[兼容性记录](COMPATIBILITY.md)。
 

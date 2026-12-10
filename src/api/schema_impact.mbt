@@ -1,4 +1,5 @@
 ///|
+#export_name("open_schema_impact_csv")
 pub fn open_schema_impact_csv(
   before : String,
   after : String,

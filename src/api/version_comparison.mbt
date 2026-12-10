@@ -26,6 +26,7 @@ fn comparison_report(clean : Bool, report : Json) -> String {
 }
 
 ///|
+#export_name("compare_versions_json")
 pub fn compare_versions_json(
   before : LookupCsv,
   after : LookupCsv,
@@ -42,6 +43,7 @@ pub fn compare_versions_json(
 }
 
 ///|
+#export_name("reference_impact_json")
 pub fn reference_impact_json(
   old_parent : LookupCsv,
   new_parent : LookupCsv,

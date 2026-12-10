@@ -13,11 +13,13 @@ priv struct BundleInput {
 }
 
 ///|
+#export_name("safe_resource_path")
 pub fn safe_resource_path(path : String) -> Bool {
   @core.safe_resource_path(path)
 }
 
 ///|
+#export_name("inspect_json")
 pub fn inspect_json(text : String) -> String {
   match @core.parse_descriptor(text) {
     Err(errors) =>
@@ -34,6 +36,7 @@ pub fn inspect_json(text : String) -> String {
 }
 
 ///|
+#export_name("validate_json")
 pub fn validate_json(text : String) -> String {
   let input : BundleInput = @json.from_json(
     @json.parse(text, preserve_number_repr=true),
@@ -105,6 +108,7 @@ priv struct JsonBatch {
 }
 
 ///|
+#export_name("validate_json_files")
 pub fn validate_json_files(descriptor : String, batches : String) -> String {
   let d = match @core.parse_descriptor(descriptor) {
     Err(errors) =>
@@ -154,6 +158,7 @@ priv struct InferInput {
 /// This is a thin boundary: all inference happens in MoonBit core. The caller
 /// receives a descriptor plus explicit sampling/ambiguity hints. The input CSV
 /// is never modified, and this function does not write files.
+#export_name("infer_json")
 pub fn infer_json(text : String) -> String {
   let input : InferInput = @json.from_json(
     @json.parse(text, preserve_number_repr=true),
@@ -222,6 +227,7 @@ pub fn infer_json(text : String) -> String {
 }
 
 ///|
+#export_name("schema_diff_json")
 pub fn schema_diff_json(old_text : String, new_text : String) -> String {
   let schemas = []
   for (side, text) in [("old", old_text), ("new", new_text)] {
@@ -241,6 +247,7 @@ pub fn schema_diff_json(old_text : String, new_text : String) -> String {
 }
 
 ///|
+#export_name("inspect_data_package_json")
 pub fn inspect_data_package_json(text : String) -> String {
   match @core.parse_data_package(text) {
     Err(errors) =>
@@ -288,6 +295,7 @@ pub fn inspect_data_package_json(text : String) -> String {
 }
 
 ///|
+#export_name("validate_data_package_profiles_json")
 pub fn validate_data_package_profiles_json(
   text : String,
   documents : String,
@@ -316,6 +324,7 @@ pub fn validate_data_package_profiles_json(
 }
 
 ///|
+#export_name("check_mixed_descriptor_json")
 pub fn check_mixed_descriptor_json(text : String) -> String {
   match @core.parse_mixed_descriptor(text) {
     Ok(_) => "{\"ok\":true}"
@@ -325,6 +334,7 @@ pub fn check_mixed_descriptor_json(text : String) -> String {
 }
 
 ///|
+#export_name("validate_mixed_json")
 pub fn validate_mixed_json(descriptor : String, inputs : String) -> String {
   validate_mixed_result(@core.parse_mixed_descriptor(descriptor), inputs)
 }
@@ -386,6 +396,7 @@ fn validate_mixed_result(
 }
 
 ///|
+#export_name("validate_profiled_tables_json")
 pub fn validate_profiled_tables_json(
   descriptor : String,
   documents : String,
@@ -434,6 +445,7 @@ fn resolved_descriptor(
 }
 
 ///|
+#export_name("relationship_plan_json")
 pub fn relationship_plan_json(
   descriptor : String,
   documents : String,

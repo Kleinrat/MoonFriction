@@ -36,6 +36,7 @@ pub struct CsvSession {
 }
 
 ///|
+#export_name("open_csv_stream")
 pub fn open_csv_stream(
   schema_text : String,
   name : String,
@@ -52,6 +53,7 @@ pub fn open_csv_stream(
 }
 
 ///|
+#export_name("open_csv_stream_dialect")
 pub fn open_csv_stream_dialect(
   schema_text : String,
   name : String,
@@ -225,6 +227,7 @@ fn CsvSession::write_content(self : CsvSession, c : Char) -> Unit {
 
 ///|
 /// Text must already be decoded with a stateful UTF-8 decoder.
+#export_name("push_csv_chunk")
 pub fn push_csv_chunk(session : CsvSession, text : String) -> Bool {
   if !session.fatal.is_empty() {
     return false
@@ -331,6 +334,7 @@ fn CsvSession::push_csv_chars(session : CsvSession, text : StringView) -> Bool {
 }
 
 ///|
+#export_name("finish_csv_stream")
 pub fn finish_csv_stream(session : CsvSession) -> String {
   let at_boundary = session.position == Start && session.record.is_empty()
   if session.fatal.is_empty() {

@@ -5,6 +5,7 @@ pub struct SnapshotHandle {
 }
 
 ///|
+#export_name("open_snapshot_plan")
 pub fn open_snapshot_plan(
   text : String,
   target : String,
@@ -24,6 +25,7 @@ pub fn open_snapshot_plan(
 }
 
 ///|
+#export_name("snapshot_plan_info")
 pub fn snapshot_plan_info(handle : SnapshotHandle) -> String {
   match handle.plan {
     Some(p) =>
@@ -36,6 +38,7 @@ pub fn snapshot_plan_info(handle : SnapshotHandle) -> String {
 }
 
 ///|
+#export_name("open_snapshot_csv")
 pub fn open_snapshot_csv(
   handle : SnapshotHandle,
   table : Int32,

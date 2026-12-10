@@ -4,6 +4,7 @@ pub struct LookupCsv {
 }
 
 ///|
+#export_name("open_lookup_csv")
 pub fn open_lookup_csv(name : String, csv : String) -> LookupCsv {
   { value: @core.LookupTable::from_csv(name, csv), }
 }
@@ -14,6 +15,7 @@ fn lookup_error(message : String) -> String {
 }
 
 ///|
+#export_name("lookup_columns_json")
 pub fn lookup_columns_json(file : LookupCsv) -> String {
   match file.value {
     Err(message) => lookup_error(message)
@@ -23,6 +25,7 @@ pub fn lookup_columns_json(file : LookupCsv) -> String {
 }
 
 ///|
+#export_name("lookup_preview_json")
 pub fn lookup_preview_json(file : LookupCsv, keys : String) -> String {
   let table = match file.value {
     Ok(t) => t
@@ -39,6 +42,7 @@ pub fn lookup_preview_json(file : LookupCsv, keys : String) -> String {
 }
 
 ///|
+#export_name("reconcile_csv_json")
 pub fn reconcile_csv_json(
   master : LookupCsv,
   detail : LookupCsv,
@@ -52,6 +56,7 @@ pub fn reconcile_csv_json(
 }
 
 ///|
+#export_name("reconcile_csv_options")
 pub fn reconcile_csv_options(
   master : LookupCsv,
   detail : LookupCsv,
@@ -66,6 +71,7 @@ pub fn reconcile_csv_options(
 }
 
 ///|
+#export_name("write_reconcile_csv_sarif")
 pub fn write_reconcile_csv_sarif(
   master : LookupCsv,
   detail : LookupCsv,

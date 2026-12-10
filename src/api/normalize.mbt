@@ -10,6 +10,7 @@ priv struct CsvNormalizer {
 /// The callback receives one complete, CRLF-terminated record at a time.
 /// Feed chunks with push_csv_chunk, then read the result with finish_csv_stream.
 /// On an error the callback may already have received earlier valid records.
+#export_name("open_csv_normalizer")
 pub fn open_csv_normalizer(
   name : String,
   dialect_json : String,

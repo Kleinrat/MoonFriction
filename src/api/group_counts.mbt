@@ -10,6 +10,7 @@ priv struct CsvGroupCounts {
 ///|
 /// Start one input of a grouped count comparison. Stateful UTF-8 decoding and
 /// CSV framing use the same host/session path as streamed schema validation.
+#export_name("open_group_count_csv")
 pub fn open_group_count_csv(name : String, groups_json : String) -> CsvSession {
   let session = new_csv_session(name, "{}")
   let group_by : Array[String] = @json.from_json(@json.parse(groups_json)) catch {
@@ -283,6 +284,7 @@ fn CsvSession::push_group_chunk(
 
 ///|
 /// Return a comparison only after both inputs have successfully reached EOF.
+#export_name("compare_group_count_streams")
 pub fn compare_group_count_streams(
   before : CsvSession,
   after : CsvSession,

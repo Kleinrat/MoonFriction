@@ -21,7 +21,20 @@ try {
   const page = await browser.newPage({viewport:{width:390,height:844}});
   page.setDefaultTimeout(90000);
   const url = 'http://127.0.0.1:' + server.address().port;
-  await page.goto(url);
+  let releaseScript;
+  const scriptGate = new Promise(resolve => { releaseScript = resolve; });
+  await page.route('**/page.js', async route => {
+    await scriptGate;
+    await route.continue();
+  });
+  await page.goto(url, {waitUntil:'commit'});
+  try {
+    await page.locator('#run').waitFor();
+    assert.equal(await page.locator('#run').isDisabled(),true);
+    assert.match(await page.locator('#status').innerText(),/正在加载/);
+  } finally {
+    releaseScript();
+  }
   await page.getByRole('button',{name:'运行复验'}).click();
   await page.locator('#status').filter({hasText:/复验通过|复验失败/}).waitFor();
   assert.match(await page.locator('#status').innerText(),/^复验通过/);

@@ -41,3 +41,5 @@ get('download').onclick = () => {
   const link = document.createElement('a'); link.href = url; link.download = 'austria-correction.json'; link.click();
   setTimeout(() => URL.revokeObjectURL(url),1000);
 };
+get('status').textContent = '点击后将在浏览器内运行 MoonFriction 和 SQLite，并核对两份原始文件的 SHA-256。';
+get('run').disabled = false;

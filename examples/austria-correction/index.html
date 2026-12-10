@@ -7,8 +7,8 @@
 <main><a href="../">MoonFriction 试验台</a>
 <h1>奥地利队漏记的 11 场比赛</h1>
 <p>2021 年 2 月 7 日，国际足球赛果数据集补录了一批历史比赛。用更正前后的两份完整 CSV，看看哪些比赛曾被漏记。</p>
-<button id="run">运行复验</button>
-<p id="status" role="status" aria-live="polite">点击后将在浏览器内运行 MoonFriction 和 SQLite，并核对两份原始文件的 SHA-256。</p>
+<button id="run" disabled>运行复验</button>
+<p id="status" role="status" aria-live="polite">正在加载复验程序。若长时间未就绪，请刷新页面或<a href="./verified.json">查看最近一次复验结果</a>。</p>
 <section id="result" hidden><h2>更正前后</h2><p id="total"></p>
 <div class="scroll"><table><thead><tr><th>场地所在国 / 城市</th><th>更正前</th><th>更正后</th><th>补回</th></tr></thead><tbody id="venues"></tbody></table></div>
 <h2>什么时候会提醒漏报？</h2><p id="directions"></p>

@@ -398,9 +398,134 @@ try {
     const singleReport = JSON.parse(await download('下载完整结果 JSON')).report;
     assert.deepEqual(singleReport.group_by, ['商品']);
     assert.equal(singleReport.alert_count, 0);
+
+    // The diagnosis demo connects a missing stable key with actual child impact,
+    // without attributing new, changed, or already-missing references to that loss.
+    const diagResult = page.locator('#diagnosis-result');
+    const diagStatus = page.locator('#diagnosis-status');
+    const diagRun = btn('开始缺失与关联诊断');
+    const diagDownload = page.locator('#diagnosis-download');
+    const diagReport = async () => JSON.parse(await download('下载完整诊断 JSON'));
+    const diagKey = page.locator('#diagnosis-key');
+    const diagSecond = page.locator('#diagnosis-second');
+    const withChild = page.locator('#diagnosis-with-child');
+    await btn('试用门店缺失与关联诊断').click();
+    assert.match(await page.locator('#diagnosis-lead').innerText(), /上期第 3 行.*B02.*订单号「A」/);
+    assert.equal(await diagKey.inputValue(),'流水号');
+    assert.equal(await countsKey.inputValue(),'商品');
+    assert.equal(await second.inputValue(),'门店');
+    assert.equal(await page.locator('#diagnosis-child-key').inputValue(),'订单号');
+    assert.equal(await page.locator('#diagnosis-reference').inputValue(),'流水号');
+    assert.equal(await page.locator('#diagnosis-impact-count').textContent(),'1');
+    assert.match(await page.locator('#diagnosis-totals').innerText(), /上期 6 条，本期 6 条，1 组达到条数提醒阈值/);
+    assert.match(await page.locator('#diagnosis-missing li').filter({hasText:'B02'}).innerText(), /上期第 3 行.*分组.*北店.*因这条记录缺失而失去匹配的编号.*「A」/);
+    assert.match(await page.locator('#diagnosis-impact').innerText(), /上期已缺失，本期仍缺失/);
+    assert.match(await page.locator('#diagnosis-impact').innerText(), /本期新增的关联记录找不到目标/);
+    assert.match(await page.locator('#diagnosis-impact').innerText(), /原引用未变，但原有目标已缺失/);
+    assert.match(await diagResult.innerText(), /不能判定.*真实业务原因/);
+    const storeDiag = await diagReport();
+    assert.equal(storeDiag.complete,true);
+    assert.equal(storeDiag.report.counts.alert_count,1);
+    assert.deepEqual(storeDiag.report.missing.find(m=>m.key[0]==='B02').affected_keys,[['A']]);
+    assert.deepEqual(storeDiag.report.impact.findings.filter(f=>f.reason==='target_removed').map(f=>f.key),[['A']]);
+    assert.ok(await fits(), 'diagnosis result overflows on mobile');
+
+    // Disabling child analysis disables the stale diagnosis download. A plain
+    // group-count comparison still works independently of optional child inputs.
+    await compareCounts.click();
+    assert.ok(await diagResult.isVisible());
+    await page.locator('#diagnosis-details summary').click();
+    await withChild.uncheck();
+    assert.ok(await countsResult.isVisible());
+    assert.ok(await diagResult.isHidden());
+    assert.ok(await diagDownload.isDisabled());
+    await diagRun.click();
+    assert.equal((await diagReport()).report.impact,null);
+    assert.equal(await page.locator('#diagnosis-impact-count').textContent(),'未检查');
+
+    // Replace demo files with custom snapshots, including a header reorder,
+    // a multi-line record, a move, and two kinds of identity conflict.
+    await countsFile('old','上期实际.csv','\uFEFF区域,编号,备注\n北,001,"跨\n行"\n东,移,甲\n冲,重复,乙\n冲,重复,丙\n冲,,丁\n常,保留,戊\n');
+    assert.ok(await diagResult.isHidden());
+    assert.ok(await page.locator('#diagnosis-panel').isHidden(), 'sample mixed with user snapshot');
+    await countsFile('new','本期实际.csv','编号,备注,区域\n1,己,北\n移,甲,西\n重复,乙,冲\n,丁,冲\n保留,戊,常\n');
+    await page.locator('#diagnosis-panel').waitFor();
+    await countsKey.fill('区域');
+    await page.locator('#counts-min').fill('2');
+    await page.locator('#diagnosis-details summary').click();
+    await diagKey.fill('编号');
+    await diagRun.click();
+    const actualDiag = (await diagReport()).report;
+    assert.equal(actualDiag.counts.alert_count,0);
+    assert.deepEqual(actualDiag.missing.map(m=>[m.key,m.old_lines,m.reason]),[[['001'],[2,3],'count_offset']]);
+    assert.deepEqual(actualDiag.added.map(m=>m.key),[['1']]);
+    assert.deepEqual(actualDiag.moved.map(m=>m.key),[['移']]);
+    assert.deepEqual(actualDiag.conflicts.map(m=>m.reason).sort(),['duplicate_key','empty_key']);
+    assert.match(await page.locator('#diagnosis-missing').innerText(), /001.*上期第 2–3 行.*该分组条数没有净减少/);
+    assert.match(await page.locator('#diagnosis-groups li').filter({hasText:'北'}).innerText(), /上期 1 条 → 本期 1 条.*缺失 1，新增 1/);
+    assert.match(await page.locator('#diagnosis-moved li').innerText(), /移.*东.*西/);
+    assert.match(await page.locator('#diagnosis-conflicts').innerText(), /编号为空.*编号重复/s);
+    assert.match(await page.locator('#diagnosis-caution').innerText(), /先核对冲突/);
+    await diagSecond.fill('编号');
+    assert.ok(await diagResult.isHidden());
+    await diagRun.click();
+    assert.match(await diagStatus.innerText(), /不同的列/);
+    await diagSecond.fill('');
+
+    // Composite identity and mapped two-column reference; partial files or a
+    // missing reference component must not silently run a reduced diagnosis.
+    await countsFile('old','组合上期.csv','site,id,grp\nN,001,north\nS,001,south\n');
+    await countsFile('new','组合本期.csv','id,grp,site\n001,south,S\n');
+    await countsKey.fill('grp');
+    await diagKey.fill('site');
+    await diagSecond.fill('id');
+    await withChild.check();
+    await diagRun.click();
+    assert.match(await diagStatus.innerText(), /请选择两期关联 CSV/);
+    const childFile = (side, name, content) => page.locator('#diagnosis-' + side + '-file').setInputFiles({
+      name, mimeType:'text/csv', buffer:Buffer.from(content)
+    });
+    await childFile('old','明细上期.csv','order,part,site_ref,id_ref\nQ,1,N,001\nQ,2,S,001\n');
+    await childFile('new','明细本期.csv','id_ref,part,site_ref,order\n001,1,N,Q\n001,2,S,Q\n');
+    await page.locator('#diagnosis-child-key-columns option[value="order"]').waitFor({state:'attached'});
+    await page.locator('#diagnosis-child-key').fill('order');
+    await page.locator('#diagnosis-child-second').fill('part');
+    await page.locator('#diagnosis-reference').fill('site_ref');
+    await diagRun.click();
+    assert.match(await diagStatus.innerText(), /完整选择引用主表编号列/);
+    await page.locator('#diagnosis-reference-second').fill('id_ref');
+    await diagRun.click();
+    const compositeDiag = (await diagReport()).report;
+    assert.deepEqual(compositeDiag.key_columns,['site','id']);
+    assert.deepEqual(compositeDiag.reference_columns,['site_ref','id_ref']);
+    assert.deepEqual(compositeDiag.missing[0].key,['N','001']);
+    assert.deepEqual(compositeDiag.missing[0].affected_keys,[['Q','1']]);
+    await childFile('new','关联损坏.csv','order,part,site_ref,id_ref\n"未闭合');
+    await diagStatus.getByText(/关联损坏.csv.*引号没有闭合/).waitFor();
+    assert.ok(await diagResult.isHidden());
+    assert.ok(await diagDownload.isDisabled());
+    await diagRun.click();
+    assert.match(await diagStatus.innerText(), /关联损坏.csv/);
+
+    // A bounded screen is only a preview. All missing rows remain in the JSON.
+    await withChild.uncheck();
+    await diagSecond.fill('');
+    await countsFile('old','许多记录.csv','id,grp\n'+Array.from({length:25},(_,i)=>'A'+i+',one').join('\n'));
+    await countsFile('new','仅表头.csv','id,grp\n');
+    await page.locator('#diagnosis-panel').waitFor();
+    await diagKey.fill('id');
+    await diagRun.click();
+    assert.equal(await page.locator('#diagnosis-missing li').count(),20);
+    assert.match(await page.locator('#diagnosis-missing .note').innerText(), /全部 25 项/);
+    assert.equal((await diagReport()).report.missing.length,25);
+    assert.ok(await fits(), 'diagnosis preview overflows on mobile');
+    await btn('运行门店样例').click();
+    assert.ok(await diagResult.isHidden());
+    assert.ok(await diagDownload.isDisabled());
+    assert.ok(await countsResult.isVisible());
     assert.deepEqual(unexpected,[]);
     await context.close();
-    console.log((offline ? 'Offline HTML' : 'HTTP site') + ': demo, reverse, custom CSV, duplicate evidence, two-table fixtures, composite-key correction, downloads, composite store counts, group-count thresholds, incomplete inputs and bounded results passed');
+    console.log((offline ? 'Offline HTML' : 'HTTP site') + ': demo, reverse, custom CSV, duplicate evidence, two-table fixtures, composite-key correction, downloads, composite store counts, group-count thresholds, incomplete inputs, bounded results and cross-version diagnoses passed');
   }
   assert.deepEqual(errors, []);
 } finally {

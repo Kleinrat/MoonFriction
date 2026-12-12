@@ -33,6 +33,9 @@ function loadTable(db, parser, table, text) {
   const csv = parser.parse(text, {delimiter:',', skipEmptyLines:true});
   check(!csv.errors.length, '独立 CSV 解析失败');
   equal(csv.data.shift(), columns, '表头');
+  // Only these pinned snapshots are known to have one physical line per row.
+  // Guard that invariant before comparing SQLite rowid + the header with CSV spans.
+  check(text.trimEnd().split(/\r\n|\r|\n/).length === csv.data.length + 1, '原档有空行或跨行记录');
   db.run(`CREATE TABLE ${table} (${columns.map(c => c + ' TEXT NOT NULL').join(',')})`);
   db.run('BEGIN');
   const insert = db.prepare(`INSERT INTO ${table} VALUES (${columns.map(() => '?')})`);
@@ -89,7 +92,21 @@ export function replay(mf, SQL, parser, texts) {
     equal(duplicateKeys('fixed'), duplicateKeys('prior'), '更正版重复业务键');
     equal([diff.added.length,diff.removed.length,diff.changed.length,diff.conflicts.length], [11,0,0,2], '上游更正范围');
     check(diff.added.every(({values:r}) => r.home_team === 'Austria' || r.away_team === 'Austria'), '补回范围与上游说明不符');
+    // Reverse direction deliberately: use the corrected file as a known reference.
+    const diagnosis = report(mf.diagnose_versions_json(handles[1], handles[0], handles[1], handles[0],
+      JSON.stringify({keys:key, groups:group, child_keys:[], references:[], min_loss:1, min_percent:0})));
+    db.run('CREATE INDEX game_key ON prior(date,home_team,away_team)');
+    const absent = sqlRows(db, `SELECT f.date,f.home_team,f.away_team,f.country,f.city,f.rowid+1
+      FROM fixed f WHERE NOT EXISTS (SELECT 1 FROM prior p
+      WHERE p.date=f.date AND p.home_team=f.home_team AND p.away_team=f.away_team)`);
+    equal(ordered(diagnosis.missing.map(r => [...r.key,...r.group,...r.old_lines])),
+      ordered(absent.map(row => [...row,row[5]])), '逐场定位与原始行号');
+    equal([diagnosis.missing.length, diagnosis.added.length, diagnosis.moved.length,
+      diagnosis.conflicts.length, diagnosis.counts.alert_count], [11,0,0,2,4], '反向诊断范围');
+    equal(ordered(diagnosis.balances.filter(b => b.missing).map(b => [...b.group,b.missing])),
+      ordered(changed.map(([c,v,a,b]) => [c,v,b-a])), '各地点缺失明细');
     return {totals, venues:venues.length, groups:forward.changes, games:diff.added,
+      diagnosisAgainstCorrected:diagnosis,
       conflicts:diff.conflicts, alerts:[forward.alert_count,backward.alert_count,control.alert_count],
       sqlite:sqlRows(db,'SELECT sqlite_version()')[0][0], snapshots};
   } finally { db.close(); }

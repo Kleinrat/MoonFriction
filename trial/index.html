@@ -70,9 +70,10 @@
 </section>
 <section id="counts-pane" aria-labelledby="counts-title" hidden>
 <h1 id="counts-title" tabindex="-1">哪些编号少了记录？</h1>
-<p class="intro">按编号比较两期 CSV。总数没变时，可以再选一列，检查每家门店、每条线路的变化。</p>
+<p class="intro">按编号比较两期 CSV。总数没变时，可以再选一列，检查每家门店、每条线路的变化。还可以进一步定位缺失记录、移组和关联影响。</p>
 <div class="actions"><button id="counts-store-demo" type="button">运行门店样例</button>
-<button id="counts-demo" class="secondary" type="button">运行公交缺站样例</button></div>
+<button id="counts-demo" class="secondary" type="button">运行公交缺站样例</button>
+<button id="diagnosis-demo" class="secondary" type="button">试用门店缺失与关联诊断</button></div>
 <section class="panel" aria-label="选择两期 CSV">
 <div class="lookup-files">
 <div><button id="counts-old-choose" class="secondary" type="button">选择上期 CSV</button><input id="counts-old-file" type="file" accept=".csv,.txt,text/csv" hidden><span id="counts-old-name"></span></div>
@@ -85,12 +86,46 @@
 <label>最低降幅（%）<input id="counts-percent" type="number" min="0" max="100" step="1" value="0" required></label></div>
 <p class="note">降幅按上期条数计算。两项门槛都达到才提醒。</p><button type="submit">按编号比较条数</button></form>
 <p id="counts-status" role="status" aria-live="polite"></p></section>
+<section class="panel" id="diagnosis-panel" hidden>
+<details id="diagnosis-details"><summary><strong>进一步诊断，查缺失记录和关联影响</strong></summary>
+<p>在上方选择业务分组后，指定跨两期稳定且唯一的记录编号，以原文匹配（保留前导零、空白和大小写）。空编号或重号单独报告，不猜测配对。</p>
+<form id="diagnosis-form">
+<div class="controls">
+<label>唯一记录编号列<input id="diagnosis-key" list="diagnosis-key-columns" required autocomplete="off" placeholder="如流水号"><datalist id="diagnosis-key-columns"></datalist></label>
+<label>记录编号第二列（可选）<input id="diagnosis-second" list="diagnosis-second-columns" autocomplete="off"><datalist id="diagnosis-second-columns"></datalist></label></div>
+<label class="pair-toggle"><input id="diagnosis-with-child" type="checkbox">检查关联表影响（可选）</label>
+<div id="diagnosis-child" hidden>
+<p class="note">选两期关联表（如订单），每份最多 1 MiB，并指定其自身稳定记录编号和引用主表编号的列。复合主键的引用列顺序须一一对应。</p>
+<div class="lookup-files">
+<div><button id="diagnosis-old-choose" class="secondary" type="button">选择上期关联 CSV</button><input id="diagnosis-old-file" type="file" accept=".csv,.txt,text/csv" hidden><span id="diagnosis-old-name"></span></div>
+<div><button id="diagnosis-new-choose" class="secondary" type="button">选择本期关联 CSV</button><input id="diagnosis-new-file" type="file" accept=".csv,.txt,text/csv" hidden><span id="diagnosis-new-name"></span></div></div>
+<div class="controls">
+<label>关联记录编号列<input id="diagnosis-child-key" list="diagnosis-child-key-columns" autocomplete="off" placeholder="如订单号"><datalist id="diagnosis-child-key-columns"></datalist></label>
+<label>关联记录编号第二列（可选）<input id="diagnosis-child-second" list="diagnosis-child-second-columns" autocomplete="off"><datalist id="diagnosis-child-second-columns"></datalist></label>
+<label>引用主表编号列<input id="diagnosis-reference" list="diagnosis-reference-columns" autocomplete="off" placeholder="如流水号"><datalist id="diagnosis-reference-columns"></datalist></label>
+<label id="diagnosis-reference-extra" hidden>引用主表编号第二列<input id="diagnosis-reference-second" list="diagnosis-reference-second-columns" autocomplete="off"><datalist id="diagnosis-reference-second-columns"></datalist></label></div></div>
+<p class="note">条数提醒沿用上方分组与门槛，具体缺失记录不受提醒门槛过滤。分析只在当前浏览器进行。</p>
+<button type="submit">开始缺失与关联诊断</button>
+</form><p id="diagnosis-status" role="status" aria-live="polite"></p>
+</details></section>
 <section id="counts-result" class="panel" aria-labelledby="counts-result-title" hidden>
 <h2 id="counts-result-title" tabindex="-1"></h2><p id="counts-totals"></p><p id="counts-detail" class="note"></p>
 <label class="pair-toggle" id="counts-show-all" hidden><input type="checkbox" id="counts-all">同时查看增加和未达阈值的变化</label>
 <table id="counts-table" hidden><thead><tr></tr></thead><tbody></tbody></table>
 <div class="actions"><button type="button" class="secondary" id="counts-download" disabled>下载完整结果 JSON</button></div>
 <p class="note">可对照原始清单确认是否漏导或正常删减。同一编号下，一条被另一条替换时，条数仍可能相同。</p></section>
+<section id="diagnosis-result" class="panel" aria-labelledby="diagnosis-result-title" hidden>
+<h2 id="diagnosis-result-title" tabindex="-1">跨版本异常诊断</h2>
+<p id="diagnosis-lead"></p><p id="diagnosis-totals" class="note"></p><div class="metrics">
+<div><strong id="diagnosis-missing-count"></strong><span>缺失记录</span></div>
+<div><strong id="diagnosis-added-count"></strong><span>新增记录</span></div>
+<div><strong id="diagnosis-moved-count"></strong><span>移组记录</span></div>
+<div><strong id="diagnosis-impact-count"></strong><span>受影响的关联记录</span></div></div>
+<p id="diagnosis-caution" class="note"></p>
+<div id="diagnosis-findings"></div>
+<div class="actions"><button type="button" class="secondary" id="diagnosis-download" disabled>下载完整诊断 JSON</button></div>
+<p class="note">原因只根据两期快照和引用关系给出排查线索，不能判定漏导、删除、编号修改或其他真实业务原因，需与原始清单核实。下载包含实际编号和行号，请妥善保管。</p>
+</section>
 </section></main>
 <footer><a href="https://github.com/Kleinrat/MoonFriction/issues/new?template=trial.yml" target="_blank" rel="noopener noreferrer">填写试用反馈</a>
 <a href="https://github.com/Kleinrat/MoonFriction" target="_blank" rel="noopener noreferrer">项目源码</a>

@@ -42,6 +42,12 @@ td details{margin-top:.22rem}td pre{background:#f0f4fa;padding:.5rem;border-radi
 #counts-table th:nth-last-child(-n+3){width:18%}
 #counts-table td{white-space:pre-wrap}
 #counts-table :is(th,td):nth-last-child(-n+3){text-align:right;font-variant-numeric:tabular-nums}
+#diagnosis-status:empty{display:none}#diagnosis-status{color:#87340c}
+#diagnosis-panel .controls{margin:.8rem 0}
+#diagnosis-panel .pair-toggle{align-items:flex-start}#diagnosis-panel .pair-toggle input{flex-shrink:0;margin-top:.17rem}
+#diagnosis-findings>section{padding:.8rem 0;border-top:1px solid #d4deeb}
+#diagnosis-findings ul{margin:.45rem 0;padding-left:1.2rem}
+#diagnosis-findings li{white-space:pre-wrap;overflow-wrap:anywhere;margin:.35rem 0;font-size:.95rem}
 @media(max-width:480px){#counts-table :is(th,td){padding:.45rem .15rem;font-size:.87rem}}
 @media(min-width:22rem) and (max-width:38rem){
   #counts-pane .lookup-files, #counts-form .controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
@@ -49,3 +55,7 @@ td details{margin-top:.22rem}td pre{background:#f0f4fa;padding:.5rem;border-radi
   #counts-pane .lookup-files button {padding-inline:.3rem}
   #counts-pane .lookup-files>div {align-content:start}
 }
+
+#diagnosis-lead{font-size:1.06rem;font-weight:600;color:#173869;overflow-wrap:anywhere}
+#diagnosis-result-title{scroll-margin-top:1.2rem}
+#diagnosis-panel summary{cursor:pointer}

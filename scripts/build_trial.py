@@ -49,8 +49,10 @@ def main(output):
     stores = ROOT / "examples/store-counts"
     store_example = {side: (stores / filename).read_text(encoding="utf-8")
                      for side, filename in [("old", "before.csv"), ("new", "after.csv")]}
+    order_example = {side: (stores / filename).read_text(encoding="utf-8")
+                     for side, filename in [("old", "before-orders.csv"), ("new", "after-orders.csv")]}
     app += "\n" + (ROOT / "trial/counts.mjs").read_text(encoding="utf-8").replace(
-        "@@COUNTS@@", json.dumps({"bus": count_example, "stores": store_example}).replace("<", r"\u003c"))
+        "@@COUNTS@@", json.dumps({"bus": count_example, "stores": store_example, "orders": order_example}).replace("<", r"\u003c"))
     style = (ROOT / "trial/style.css").read_text(encoding="utf-8")
     policy = (f"default-src 'none'; script-src {digest(app)} data:; style-src {digest(style)}; "
               "connect-src 'none'; base-uri 'none'; form-action 'none'")

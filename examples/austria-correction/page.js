@@ -27,7 +27,7 @@ get('run').onclick = () => {
     rows('games', latest.games.map(({values:v,lines}) => [v.date,v.home_team,v.home_score + ' – ' + v.away_score,v.away_team,lines[0]]));
     const [chronological, reversed, fixed] = latest.alerts;
     get('directions').textContent = '按发布时间比较，记录增加，减少提醒为 ' + chronological + '。事后把更正版作为完整基准，检查旧版时有 ' + reversed + ' 个地点记录偏少；用同一基准检查更正版，提醒回到 ' + fixed + '。';
-    get('comparison').textContent = 'SQLite ' + latest.sqlite + ' 用独立 CSV 解析器读入原始文件，按国家和城市核对全部 ' + latest.venues + ' 个地点，再按九列完整内容计算每种记录的出现次数。两版都有以下重复的「日期、主队、客队」组合；逐行计数确认它们没有变化。';
+    get('comparison').textContent = '以更正版为基准，诊断定位了旧版缺少的 ' + latest.diagnosisAgainstCorrected.missing.length + ' 场比赛，逐场核对了地点和更正版行号。SQLite ' + latest.sqlite + ' 用独立 CSV 解析器读入原始文件，按国家和城市核对全部 ' + latest.venues + ' 个地点，再按九列完整内容计算每种记录的出现次数。两版都有以下重复的「日期、主队、客队」组合；逐行计数确认它们没有变化。';
     get('conflicts').replaceChildren(...latest.conflicts.map(c => {
       const li = document.createElement('li'); li.textContent = c.key.join(' / '); return li;
     }));

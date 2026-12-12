@@ -51,6 +51,13 @@ try {
   assert.deepEqual(result.alerts,[0,4,0]);
   assert.equal(result.groups.length,4);
   assert.equal(result.conflicts.length,2);
+  const diagnosis = result.diagnosisAgainstCorrected;
+  assert.equal(diagnosis.missing.length,11);
+  assert.equal(diagnosis.conflicts.length,2);
+  assert.deepEqual(diagnosis.missing.map(r => [r.key, r.old_lines]), result.games.map(g => [g.key, g.lines]));
+  assert.equal(diagnosis.impact, null);
+  await page.locator('#result summary').click();
+  await page.getByText(/逐场核对了地点和更正版行号/).waitFor();
   corrupt = true;
   await page.getByRole('button',{name:'运行复验'}).click();
   await page.getByText(/复验失败.*SHA-256/).waitFor();

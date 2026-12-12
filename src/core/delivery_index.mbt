@@ -85,6 +85,12 @@ fn delivery_head_load(
       item.0.revision < 0 {
       return Err("Unordered delivery baseline")
     }
+    // The current sample may be empty. Match the first group to the stored
+    // width here. The count validator checks that all other widths agree.
+    if !item.1.partitions.is_empty() &&
+      item.1.partitions[0].group.length() != w.group {
+      return Err("Invalid group width in head")
+    }
     last = item.0.period
     m.history.push(item)
   }

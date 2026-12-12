@@ -96,3 +96,33 @@ test "indexed: projection and replay agree through an unverified child and recov
     }
   }
 }
+
+///|
+test "indexed: empty current sample cannot hide a different group width in history" {
+  let first = DeliveryMonitor::stage_index(
+    empty_projection(),
+    delivery_batch(1, [delivery_put("1")]),
+  ).unwrap()
+  let deleted = DeliveryMonitor::stage_index(
+    {
+      ..empty_projection(),
+      sequence: 1,
+      head: first.head,
+      rows: [{ key: ["1"], group: ["N"], values: ["v"], }],
+    },
+    delivery_batch(2, [Delete(["1"])]),
+  ).unwrap()
+  let pair : (String, Int32) = @json.from_json(@json.parse(deleted.head))
+  let state : DeliveryHead = @json.from_json(@json.parse(pair.0))
+  assert_true(state.sample.partitions.is_empty())
+  let page = { ..empty_projection(), sequence: 2, head: deleted.head, }
+  let insert = delivery_batch(3, [delivery_put("2")])
+  assert_true(DeliveryMonitor::stage_index(page, insert) is Ok(_))
+  state.history[0].1.partitions[0].group.push("unexpected")
+  let body = @json.to_json(state).stringify()
+  let head = @json.to_json((body, delivery_checksum(body))).stringify()
+  assert_true(
+    DeliveryMonitor::stage_index({ ..page, head, }, insert)
+    is Err("Invalid group width in head"),
+  )
+}

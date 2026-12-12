@@ -19,6 +19,7 @@ pub struct LookupAccumulator {
   priv blank : LookupGroup
   priv unused : LookupGroup
   priv mut visit : ((LookupFinding, LookupExample) -> Unit)?
+  priv mut close_output : (() -> Unit)?
   priv mut failure : String?
   priv mut finished : Bool
 }
@@ -48,6 +49,7 @@ pub fn LookupAccumulator::new(
     blank: LookupGroup::new(),
     unused: LookupGroup::new(),
     visit: None,
+    close_output: None,
     failure: None,
     finished: false,
   })
@@ -219,6 +221,11 @@ pub fn LookupAccumulator::finish(
       }
     }
     self.index = LookupIndex::new()
+    self.visit = None
+    if self.close_output is Some(close) {
+      self.close_output = None
+      close()
+    }
   }
   Ok({
     master_rows: self.masters,

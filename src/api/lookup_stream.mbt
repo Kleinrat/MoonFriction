@@ -48,6 +48,45 @@ pub fn open_reconcile_master(
   limit : Int32,
   trim_keys : Bool,
 ) -> CsvSession {
+  make_lookup_master(name, keys_json, n => {
+    @core.LookupAccumulator::new(n, max_examples=limit, trim_keys~)
+  })
+}
+
+///|
+/// The caller must discard staged output unless both streams finish successfully.
+#export_name("open_reconcile_export")
+pub fn open_reconcile_export(
+  name : String,
+  keys_json : String,
+  trim_keys : Bool,
+  format : String,
+  master_uri : String,
+  detail_uri : String,
+  write_chunk : (String) -> Unit,
+) -> CsvSession {
+  make_lookup_master(name, keys_json, n => {
+    match format {
+      "csv" => @core.LookupAccumulator::csv_writer(n, write_chunk, trim_keys~)
+      "sarif" =>
+        @core.LookupAccumulator::sarif_writer(
+          n,
+          write_chunk,
+          master_uri~,
+          detail_uri~,
+          trim_keys~,
+        )
+      _ => Err("Expected csv or sarif")
+    }
+  })
+}
+
+///|
+fn make_lookup_master(
+  name : String,
+  keys_json : String,
+  build : (Int32) -> Result[@core.LookupAccumulator, String],
+) -> CsvSession {
   let session = new_csv_session(name, "{}")
   let keys : Array[String] = @json.from_json(@json.parse(keys_json)) catch {
     _ => {
@@ -55,8 +94,7 @@ pub fn open_reconcile_master(
       return session
     }
   }
-  match
-    @core.LookupAccumulator::new(keys.length(), max_examples=limit, trim_keys~) {
+  match build(keys.length()) {
     Err(e) => {
       session.error(e)
       session

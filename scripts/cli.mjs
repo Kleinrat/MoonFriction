@@ -2,11 +2,10 @@
 import {readFile,realpath,stat,lstat,link,mkdtemp,mkdir,open,writeFile,rename,rm} from 'node:fs/promises';
 import {createReadStream,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {pipeline} from 'node:stream/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {safe_resource_path as safeRelative,open_group_count_csv,compare_group_count_streams,compare_versions_json,reference_impact_json,diagnose_versions_json,open_lookup_csv,open_reconcile_master,open_reconcile_detail,reconcile_csv_options,write_reconcile_csv_sarif,relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,open_csv_normalizer,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
+import {safe_resource_path as safeRelative,open_group_count_csv,compare_group_count_streams,compare_versions_json,reference_impact_json,diagnose_versions_json,open_lookup_csv,open_reconcile_master,open_reconcile_detail,open_reconcile_export,relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,open_csv_normalizer,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
 const packageFileLimit = 16 * 1024 * 1024;
 const decode = (bytes, encoding = 'utf-8') => new TextDecoder(encoding, {fatal: true}).decode(bytes);
 // Batch table parsers consume one leading signature themselves.
@@ -414,31 +413,67 @@ function artifactUri(file) {
   return segments.map(encodeURIComponent).join('/');
 }
 
-async function writeReconciliationSarif(handles, keys, trimKeys, master, detail) {
-  const directory = await mkdtemp(path.join(tmpdir(), 'moonfriction-sarif-'));
-  const reportPath = path.join(directory, 'report.sarif');
+async function readReconciliation(source, master, detail, detailKeys) {
+  const parent = await readLookupStream(source, master);
+  if (!parent.complete) return parent;
+  const child = open_reconcile_detail(source, path.basename(detail), detailKeys);
+  return readLookupStream(child, detail);
+}
+
+// Wait for each write callback before reusing the same bytes. A closed pipe
+// can report an error both through the callback and an 'error' event.
+async function copyReport(reportPath, output) {
+  const input = await open(reportPath, 'r');
+  let pipeError;
+  const onError = error => { pipeError = error; };
+  output.on('error', onError);
+  try {
+    const bytes = Buffer.allocUnsafe(65536);
+    while (true) {
+      const {bytesRead} = await input.read(bytes, 0, bytes.length, null);
+      if (pipeError) throw pipeError;
+      if (!bytesRead) break;
+      await new Promise((resolve, reject) => {
+        output.write(bytes.subarray(0, bytesRead), error => error ? reject(error) : resolve());
+      });
+    }
+  } finally {
+    output.removeListener('error', onError);
+    await input.close();
+  }
+}
+
+async function writeReconciliation(format, keys, trimKeys, master, detail) {
+  const directory = await mkdtemp(path.join(tmpdir(), 'moonfriction-export-'));
+  const reportPath = path.join(directory, 'report.' + format);
   try {
     const file = await open(reportPath, 'wx', 0o600);
     let result;
     try {
-      // The MoonBit visitor is synchronous. Stage bounded chunks before copying to a slow pipe.
-      let buffer = '';
-      const append = chunk => {
-        buffer += chunk;
-        if (buffer.length >= 65536) {
-          writeFileSync(file.fd, buffer);
-          buffer = '';
-        }
+      // Each synchronous callback provides a complete string. Encode once into
+      // reusable space, routing oversized records directly to the private file.
+      const buffer = Buffer.allocUnsafe(256 * 1024);
+      let used = 0;
+      const flush = () => {
+        if (used) writeFileSync(file.fd, buffer.subarray(0, used));
+        used = 0;
       };
-      result = JSON.parse(write_reconcile_csv_sarif(
-        ...handles, ...keys, trimKeys, artifactUri(master), artifactUri(detail), append
-      ));
+      const append = chunk => {
+        const size = Buffer.byteLength(chunk);
+        if (used + size > buffer.length) flush();
+        if (size > buffer.length) writeFileSync(file.fd, chunk);
+        else used += buffer.write(chunk, used);
+      };
+      const source = open_reconcile_export(path.basename(master), keys[0], trimKeys,
+        format, artifactUri(master), artifactUri(detail), append);
+      result = await readReconciliation(source, master, detail, keys[1]);
       if (!result.complete) throw Error(result.message);
-      writeFileSync(file.fd, buffer + '\n');
+      if (format === 'sarif') append('\n');
+      flush();
     } finally {
       await file.close();
     }
-    await pipeline(createReadStream(reportPath), process.stdout, {end:false});
+    await copyReport(reportPath, process.stdout);
     return result;
   } finally {
     await rm(directory, {recursive:true, force:true});
@@ -631,22 +666,11 @@ async function reconcileFiles(master, detail, options) {
   const keys = [JSON.stringify(masterKeys), JSON.stringify(detailKeys)];
   if (!format || format === 'json') {
     const source = open_reconcile_master(path.basename(master), keys[0], limit ?? 5, trimKeys);
-    let result = await readLookupStream(source, master);
-    if (result.complete) {
-      const child = open_reconcile_detail(source, path.basename(detail), keys[1]);
-      result = await readLookupStream(child, detail);
-    }
+    const result = await readReconciliation(source, master, detail, keys[1]);
     console.log(JSON.stringify(result, null, 2));
     return result;
   }
-  const handles = await Promise.all([master, detail].map(loadLookupCsv));
-  if (format === 'sarif') {
-    return writeReconciliationSarif(handles, keys, trimKeys, master, detail);
-  }
-  const result = JSON.parse(reconcile_csv_options(...handles, ...keys, limit ?? 5, trimKeys, format === 'csv'));
-  if (typeof result.csv === 'string') process.stdout.write(result.csv);
-  else console.log(JSON.stringify(result, null, 2));
-  return result;
+  return writeReconciliation(format, keys, trimKeys, master, detail);
 }
 
 export async function schemaImpact(oldPath, newPath, csvPath, args = [], highWaterMark = 65536) {

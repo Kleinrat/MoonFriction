@@ -129,6 +129,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.37.0
           python scripts/test_embedding.py --upgrade-from 0.38.0
           python scripts/test_embedding.py --upgrade-from 0.39.0
+          python scripts/test_embedding.py --upgrade-from 0.40.0
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl
           python scripts/test_monitor_series.py > monitor-series.json
@@ -193,6 +194,8 @@ jobs:
           curl -fsSL --retry 3 https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json -o "$RUNNER_TEMP/sarif-schema.json"
           echo "c3b4bb2d6093897483348925aaa73af03b3e3f4bd4ca38cef26dcb4212a2682e  $RUNNER_TEMP/sarif-schema.json" | sha256sum --check
           python scripts/test_reconcile_sarif.py --stress --schema "$RUNNER_TEMP/sarif-schema.json"
+          python scripts/test_stream_exports.py --stress
+          python scripts/benchmark_export_memory.py --quick --rounds 1 > export-memory.json
           python scripts/verify_sarif_consumer.py work/interop
           python examples/moonframe-audit/run.py > work/interop/moonframe.txt
           cat work/interop/moonframe.txt
@@ -271,6 +274,7 @@ jobs:
             corrections.json
             same-task.json
             lookup-memory.json
+            export-memory.json
             openflights.json
             exchange-regression.json
             chinook-exchange.json

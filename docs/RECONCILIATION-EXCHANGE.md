@@ -39,7 +39,7 @@ node scripts/cli.mjs reconcile examples/equipment-audit/master.csv examples/equi
 
 - 六类对账结果都有稳定的规则编号。未被引用的台账编号使用 `note`，其他五类使用 `error`。干净的数据会产生合法的空结果数组。`--max-examples` 仅控制 JSON 摘要的样本数，SARIF 和 CSV 均导出全部发现。
 - 从两张表的共同上级目录运行可得到相对文件 URI，空格、中文和保留字符按路径段编码。工作目录之外的文件使用绝对 `file:` URI。分享报告前可核对路径。SARIF 记录规则、位置和关联行号，原始编号可在源文件或问题 CSV 中查看。
-- 命令行将 SARIF 分块写入临时文件，校验正常完成后向标准输出传送，再删除临时文件。临时磁盘用量随报告大小增长。两张 CSV 及台账索引仍在内存中，命令行每张输入表上限为 16 MiB。参数、读取或解析失败时退出 2，错误写入标准错误。
+- 命令行将 CSV 或 SARIF 分块写入私有临时文件，校验正常完成后向标准输出传送，再删除临时文件。临时磁盘用量随报告大小增长。[逐块读取两表](EXPORT-MEMORY.md)仍需在内存中维护台账索引，每张输入表上限为 16 MiB。参数、读取或解析失败时退出 2，错误写入标准错误。
 - 自动验证覆盖官方 OASIS Schema、六类规则、多行字段、同名文件位于不同目录、无问题和输入损坏。仓库在 Linux 上实际读回两种报告，Windows 上另测命令行及便携版。可在持续集成运行的 `iana-interoperability` 附件中下载公开数据样例的报告。[OASIS SARIF 2.1.0 标准](https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/sarif-v2.1.0-os.html) · [自动验证](../scripts/test_reconcile_sarif.py)
 
 

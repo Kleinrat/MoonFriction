@@ -96,6 +96,8 @@ pub fn open_projected_scan(String, Int32, FixedArray[String], (FixedArray[String
 
 pub fn open_reconcile_detail(CsvSession, String, String) -> CsvSession
 
+pub fn open_reconcile_export(String, String, Bool, String, String, String, (String) -> Unit) -> CsvSession
+
 pub fn open_reconcile_master(String, String, Int32, Bool) -> CsvSession
 
 pub fn open_record_scan(String, Int32, (FixedArray[String]) -> Unit, (FixedArray[String], Int32, Int32, Int32) -> Unit) -> CsvSession

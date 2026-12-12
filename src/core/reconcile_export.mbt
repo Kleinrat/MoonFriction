@@ -9,7 +9,28 @@ pub fn reconcile_issue_csv(
   trim_keys~ : Bool = false,
 ) -> Result[(String, Bool), String] {
   let out = StringBuilder()
-  out.write_string(
+  let emit = issue_csv_encoder(trim_keys, chunk => out.write_string(chunk))
+  match
+    run_lookup(
+      master,
+      master_columns,
+      detail,
+      detail_columns,
+      0,
+      trim_keys,
+      Some(emit),
+    ) {
+    Err(e) => Err(e)
+    Ok(report) => Ok((out.to_string(), report.is_clean()))
+  }
+}
+
+///|
+fn issue_csv_encoder(
+  trim_keys : Bool,
+  write_chunk : (String) -> Unit,
+) -> (LookupFinding, LookupExample) -> Unit {
+  write_chunk(
     "\uFEFF问题分类,所在表,起始行,结束行,原始编号（JSON数组）,关联台账行号,匹配方式\r\n",
   )
   let policy = if trim_keys { "忽略首尾空白" } else { "严格匹配" }
@@ -40,21 +61,27 @@ pub fn reconcile_issue_csv(
     } else {
       "第 " + sources.join("、") + " 行"
     }
-    out.write_string(
+    write_chunk(
       "\{category},\{side},\{first},\{last},\"\{raw_key}\",\{locations},\{policy}\r\n",
     )
   }
-  match
-    run_lookup(
-      master,
-      master_columns,
-      detail,
-      detail_columns,
-      0,
-      trim_keys,
-      Some(emit),
-    ) {
-    Err(e) => Err(e)
-    Ok(report) => Ok((out.to_string(), report.is_clean()))
+  emit
+}
+
+///|
+/// Stream all six groups in discovery order, including unused keys on finish.
+/// The sink receives the header immediately. Stage the bytes privately and
+/// discard them if any input, feed, or finish fails. No examples are retained.
+pub fn LookupAccumulator::csv_writer(
+  key_width : Int32,
+  write_chunk : (String) -> Unit,
+  trim_keys~ : Bool = false,
+) -> Result[LookupAccumulator, String] {
+  let acc = match
+    LookupAccumulator::new(key_width, max_examples=0, trim_keys~) {
+    Err(e) => return Err(e)
+    Ok(acc) => acc
   }
+  acc.visit = Some(issue_csv_encoder(trim_keys, write_chunk))
+  Ok(acc)
 }

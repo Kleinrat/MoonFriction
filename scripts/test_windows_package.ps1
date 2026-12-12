@@ -68,6 +68,27 @@ try {
         $byStore = Run-Cli 1 ($byProduct + @('--group', '门店'))
         $loss = $byStore.report.changes[0]
         Require ($byStore.report.alert_count -eq 1 -and $loss.key[0] -ceq '001' -and $loss.key[1] -ceq '北店' -and $loss.delta -eq -2) 'Store loss hidden by product totals'
+        $diagnoseFiles = @('csv', 'diagnose', (Join-Path $stores 'before.csv'), (Join-Path $stores 'after.csv'))
+        $childFiles = @((Join-Path $stores 'before-orders.csv'), (Join-Path $stores 'after-orders.csv'))
+        $diagnoseOptions = @('--key', '流水号', '--group', '商品', '--group', '门店')
+        $childOptions = @('--child-key', '订单号', '--ref', '流水号')
+        $diagnosis = Run-Cli 1 ($diagnoseFiles + $childFiles + $diagnoseOptions + $childOptions)
+        $missing = @($diagnosis.report.missing | Where-Object { $_.key[0] -ceq 'B02' })
+        Require ($diagnosis.complete -and -not $diagnosis.ok -and $missing.Count -eq 1 -and
+                 ($missing[0].old_lines -join ',') -ceq '3,3' -and
+                 ($missing[0].group -join ',') -ceq '001,北店' -and
+                 $missing[0].affected_keys.Count -eq 1 -and $missing[0].affected_keys[0][0] -ceq 'A') 'CSV diagnosis lost missing record B02 or its attributable reference'
+        $removed = @($diagnosis.report.impact.findings | Where-Object { $_.reason -eq 'target_removed' })
+        Require ($removed.Count -eq 1 -and $removed[0].key[0] -ceq 'A') 'CSV diagnosis attributed unrelated missing references to a record deletion'
+        $belowThreshold = Run-Cli 1 ($diagnoseFiles + $diagnoseOptions + @('--min-drop', '3'))
+        Require ($belowThreshold.report.counts.alert_count -eq 0 -and $belowThreshold.report.missing.Count -eq 2) 'Threshold hid a missing record'
+        $diagnosedClean = Run-Cli 0 (@('csv', 'diagnose', $diagnoseFiles[2], $diagnoseFiles[2]) + $diagnoseOptions)
+        Require ($diagnosedClean.complete -and $diagnosedClean.ok -and $null -eq $diagnosedClean.report.impact) 'CSV diagnosis threshold or optional child tables failed'
+        $null = Run-Cli 2 ($diagnoseFiles + $childFiles[0] + $diagnoseOptions + $childOptions)
+        $null = Run-Cli 2 ($diagnoseFiles + $childFiles + $diagnoseOptions)
+        $null = Run-Cli 2 ($diagnoseFiles + $diagnoseOptions + $childOptions)
+        $missingChild = Run-Cli 2 ($diagnoseFiles + $childFiles[0] + @('missing-orders.csv') + $diagnoseOptions + $childOptions)
+        Require ($missingChild -match 'missing-orders\.csv') 'CSV diagnosis failed to identify the missing child input'
         $cycleDir = Join-Path $app 'examples/row-rules'
         $rule = Join-Path $cycleDir 'cycles.schema.json'
         $cycleFile = Join-Path $cycleDir 'cycles.csv'
@@ -122,4 +143,4 @@ try {
     $env:Path = $originalPath
     Remove-Item -LiteralPath $work -Recurse -Force
 }
-Write-Output 'Windows portable CLI passed: offline launch, paths, BOM/CRLF, diagnostics, grouped transit counts and thresholds, export, external validation and indexed updates.'
+Write-Output 'Windows portable CLI passed: offline launch, paths, BOM/CRLF, diagnostics, grouped transit counts and thresholds, CSV diagnosis, export, external validation and indexed updates.'

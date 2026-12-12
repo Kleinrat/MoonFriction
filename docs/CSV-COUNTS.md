@@ -14,6 +14,8 @@ node scripts/cli.mjs csv counts examples/store-counts/before.csv examples/store-
 python3 scripts/test_csv_counts.py
 ```
 
+想查看北店少的是哪两条流水、哪些订单需要复核，可直接用[跨版本异常诊断](CSV-DIAGNOSIS.md)。
+
 ## 用自己的文件检查
 
 在试验台选择上期和本期 CSV，再选择或填写业务编号列。也可以先点「运行公交缺站样例」。网页支持每份最多 1 MiB 的文件，表格预览前 20 个提醒，「下载完整结果 JSON」保留所有变化。同一份文件按相同列组合检查时，调整提醒阈值会复用已经统计好的条数。换文件或改用其他列时会重新统计对应输入。[打开浏览器试验台](https://kleinrat.github.io/MoonFriction/#counts)

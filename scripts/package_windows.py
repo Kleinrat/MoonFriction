@@ -11,6 +11,9 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 API = "_build/js/release/build/src/api/api.js"
 HOST = ("cli.mjs", "external.mjs", "spill.mjs", "index-snapshot.mjs", "snapshot-store.mjs")
+STORE_EXAMPLES = tuple("examples/store-counts/" + name for name in (
+    "before.csv", "after.csv", "before-orders.csv", "after-orders.csv",
+))
 
 
 def build(out):
@@ -32,7 +35,7 @@ def build(out):
 
     version = re.search(r'^version = "([^"]+)"', (ROOT / "moon.mod").read_text(), re.M)[1]
     core = Path(os.environ["MOON_HOME"]) / "lib/core"
-    files = {name: ROOT / name for name in ("LICENSE", "NOTICE.md", "package.json", API)}
+    files = {name: ROOT / name for name in ("LICENSE", "NOTICE.md", "package.json", API, "docs/CSV-DIAGNOSIS.md", *STORE_EXAMPLES)}
     files.update({f"scripts/{name}": ROOT / "scripts" / name for name in HOST})
     for directory in ("examples/shop", "examples/broken-foreign-key", "examples/escaped-csv", "examples/row-rules",
                       "examples/csv-versions", "examples/store-counts", "examples/transit-replay/week-1",

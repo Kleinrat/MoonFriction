@@ -91,6 +91,9 @@ try {
         Require ($fixed.file_match) 'Repaired delivery was not recognized'
         $timeline = Run-Cli 0 @('csv','monitor',(Join-Path $app 'examples/csv-monitor/plan.json'),'--history',(Join-Path $work '历史'))
         Require ($timeline.flagged_deliveries -eq 3 -and $timeline.timeline[8].status -eq 'recovered') 'Monitor failed to recover'
+        $onDisk = Run-Cli 0 @('csv','monitor',(Join-Path $app 'examples/csv-monitor/plan.json'),'--external','--memory-mib','1','--history',(Join-Path $work '历史'),'--expect-history',$timeline.history_sha256)
+        Require ($onDisk.mode -eq 'external' -and $onDisk.history_sha256 -eq $timeline.history_sha256) 'Disk replay lost the pinned history'
+        Require ($onDisk.timeline[3].counts.affected_pairs -eq 4 -and $onDisk.timeline[7].status -eq 'recurring' -and $onDisk.timeline[8].status -eq 'recovered') 'Disk replay lost affected pairs or recurrence'
         $childFiles = @((Join-Path $stores 'before-orders.csv'), (Join-Path $stores 'after-orders.csv'))
         $diagnoseOptions = @('--key', '流水号', '--group', '商品', '--group', '门店')
         $childOptions = @('--child-key', '订单号', '--ref', '流水号')

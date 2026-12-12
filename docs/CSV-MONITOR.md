@@ -4,7 +4,7 @@
 
 ## 七天示例
 
-在 [离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.33.0/MoonFriction-0.33.0-transit-replay.zip) 解压目录运行，需 Node.js 24。源码用户先运行 `moon update` 和 `sh scripts/build.sh`。
+在 [离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.34.0/MoonFriction-0.34.0-transit-replay.zip) 解压目录运行，需 Node.js 24。源码用户先运行 `moon update` 和 `sh scripts/build.sh`。
 
 ```sh
 node scripts/cli.mjs csv monitor examples/csv-monitor/plan.json --history receipts
@@ -54,8 +54,15 @@ node scripts/cli.mjs csv monitor examples/csv-monitor/plan.json --history receip
 
 ## 规模与独立复验
 
-本命令对每次比较使用内存模式，每个 CSV 至多 16 MiB，两期合计至多 64 MiB，沿用内存追踪的图限制。计划至多 1 MiB、1000 次交付、64 个周期，历史最多存 10 万个分组计数，时间线条目合计最多 32 MiB。千万行检验适用于[单独的外存追踪和清单命令](DELIVERY-SCALE.md)。
+默认内存模式保留完整明细，每个 CSV 至多 16 MiB，两期合计至多 64 MiB，沿用内存追踪的图限制。历史最多存 10 万个分组计数，时间线条目合计最多 32 MiB。
 
+大表加 `--external`，临时索引和问题历史存放在磁盘，时间线分段写入。各次交付的 `counts` 保留完整计数，样例有数量和字节限制。遇到 `examples_truncated: true` 时按计数判断规模。历史回执可跨模式使用。两种模式的计划均至多 1 MiB、1000 次交付、64 个周期、256 张表、1024 条关系。详见[千万行实测与资源限制](MONITOR-SCALE.md)。
+
+```sh
+node scripts/cli.mjs csv monitor examples/csv-monitor/plan.json --external --memory-mib 16 --history receipts > report.json
+```
+
+- `python3 scripts/test_monitor_external.py` 检查跨模式回执、同日修订、疑似恢复、超过 16 MiB 的跨行 CSV 和超过 10 万个分组的监控。
 - `python3 scripts/test_monitor_series.py` 以独立 Python 计算核对三种周期及两种身份策略的 572 次交付。
-- `python3 scripts/test_monitor_transit.py work/transit-replay` 需要先按[公交复验说明](TRANSIT-REPLAY.md)下载五份归档。五期原始站点表在示例阈值下没有告警。另从第四期人工删除 50 个类型 3 的站点，检查下降、同日补交和下一周期。[记录](benchmarks/monitor-transit-0.33.0.json)
+- `python3 scripts/test_monitor_transit.py work/transit-replay` 需要先按[公交复验说明](TRANSIT-REPLAY.md)下载五份归档。五期原始站点表在示例阈值下没有告警。另从第四期人工删除 50 个类型 3 的站点，检查下降、同日补交和下一周期。[记录](benchmarks/monitor-transit-0.34.0.json)
 - 只需在自己的 MoonBit 项目中检查数量时，可使用 [review_volumes 示例](../examples/history-consumer/main.mbt)，运行 `moon run examples/history-consumer --target wasm-gc`。

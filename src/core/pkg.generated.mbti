@@ -71,6 +71,8 @@ pub fn reconcile_issue_sarif(LookupTable, Array[String], LookupTable, Array[Stri
 
 pub fn reconcile_tables(LookupTable, Array[String], LookupTable, Array[String], max_examples? : Int32, trim_keys? : Bool) -> Result[LookupReport, String]
 
+pub fn review_volume_window(Array[Int32], Int32, min_drop? : Int32, mad_multiplier? : Int32) -> Result[VolumeFinding, String]
+
 pub fn review_volumes(Array[VolumeSample], VolumeSample, min_history? : Int32, min_drop? : Int32, mad_multiplier? : Int32) -> Result[VolumeReview, String]
 
 pub fn safe_resource_path(String) -> Bool

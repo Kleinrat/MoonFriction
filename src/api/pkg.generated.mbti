@@ -54,6 +54,10 @@ pub fn merge_disk_runs(Int32, (Int32) -> String, (String) -> Unit) -> Unit
 
 pub fn monitor_csv_json(CsvTraceInput, String) -> String
 
+pub fn monitor_loss_reason(Int32, Int32) -> String
+
+pub fn monitor_volume_window(FixedArray[Int32], Int32, Int32, Int32, Bool) -> String
+
 pub fn new_diagnosis_merge((String, String) -> Unit, (String, String, String, String, String, String) -> Unit) -> @core.CsvMergeCursor
 
 pub fn new_disk_cursor() -> @core.ExternalKeyCursor

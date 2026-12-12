@@ -39,7 +39,17 @@ def replay(directory):
             observed.append(dict(date=day,rows=sum(counts.values()),by_type=dict(counts),sha256=item['sha256']))
         path=work/'plan.json'
         path.write_text(json.dumps(plan),encoding='utf-8')
-        normal=run(path,0)
+        def both():
+            ram=run(path,0)
+            disk=run(path,0,'--external','--memory-mib',1)
+            assert ram['history_sha256']==disk['history_sha256']
+            assert ram['flagged_deliveries']==disk['flagged_deliveries']
+            assert len(disk['timeline'])==len(ram['timeline'])
+            for x,y in zip(ram['timeline'],disk['timeline']):
+                for k in ['period','baseline','delivery','rows','input_sha256','volume','active_count','status']:
+                    assert x[k]==y[k], (k,x['delivery'])
+            return disk
+        normal=both()
         assert len(observed)==5 and not normal['flagged_deliveries']
         assert [r['rows'] for r in normal['timeline']]==[r['rows'] for r in observed]
         frame=plan['snapshots'][3]
@@ -58,7 +68,7 @@ def replay(directory):
         frame['revision']=1
         plan['snapshots'].insert(3,dict(date=frame['date'],revision=0,files={'stations':copy.name}))
         path.write_text(json.dumps(plan),encoding='utf-8')
-        controlled=run(path,0)
+        controlled=both()
         alert,repair,next_period=controlled['timeline'][3:]
         assert controlled['flagged_deliveries']==1 and skipped==50
         assert [r['status'] for r in (alert,repair,next_period)]==['alert','recovered','normal']
@@ -68,7 +78,7 @@ def replay(directory):
         assert drop['median']==baseline and drop['drop']==50
         assert repair['baseline']==alert['baseline']
         assert next_period['baseline'][-1]==repair['delivery']
-        return dict(source='MBTA archived stops.txt, January 2025',original=observed,
+        return dict(external_and_ram_agree=True,source='MBTA archived stops.txt, January 2025',original=observed,
                     original_alerts=normal['flagged_deliveries'],test='controlled omission, not an upstream error',
                     controlled_removed=skipped,day=frame['date'],finding=drop,
                     controlled_status=[r['status'] for r in (alert,repair,next_period)],

@@ -58,6 +58,7 @@ jobs:
           python scripts/test_trace_external.py > csv-trace-external.json
           python scripts/test_manifest_external.py > csv-manifest-external.json
           python scripts/test_csv_monitor.py > csv-monitor.json
+          python scripts/test_monitor_external.py > csv-monitor-external.json
           python scripts/test_diagnose_external.py > csv-diagnose-external.json
           python scripts/replay_delivery.py
           node scripts/test_group_counts_stream.mjs
@@ -75,7 +76,10 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.30.7
           python scripts/test_embedding.py --upgrade-from 0.31.0
           python scripts/test_embedding.py --upgrade-from 0.32.0
-          python scripts/test_monitor_series.py
+          python scripts/test_embedding.py --upgrade-from 0.33.0
+          python scripts/test_monitor_series.py > monitor-series.json
+          python scripts/benchmark_monitor_scale.py > monitor-smoke.jsonl
+          python scripts/benchmark_monitor_burst.py > monitor-burst.json
           python scripts/benchmark_public.py --report public-benchmark.json
           python scripts/test_public_benchmark.py
           python scripts/benchmark_delivery_scale.py --sizes 10000 > delivery-smoke.jsonl
@@ -168,6 +172,7 @@ jobs:
       - name: Full external validation and pinned MBTA data
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         run: |
+          python scripts/benchmark_monitor_scale.py --sizes 1000000 > external-monitor.jsonl
           python scripts/benchmark_delivery_scale.py --sizes 1000000 > external-delivery.jsonl
           python scripts/benchmark_diagnose_external.py --sizes 1000000 --cache > external-diagnosis.jsonl
           python scripts/benchmark_external.py --repeat 3 > external-full.json
@@ -187,6 +192,10 @@ jobs:
             csv-trace-external.json
             csv-manifest-external.json
             csv-monitor.json
+            csv-monitor-external.json
+            monitor-series.json
+            monitor-smoke.jsonl
+            monitor-burst.json
             public-benchmark.json
             delivery-smoke.jsonl
             csv-diagnose-external.json
@@ -269,6 +278,7 @@ jobs:
           python scripts/test_trace_external.py > csv-trace-external.json
           python scripts/test_manifest_external.py > csv-manifest-external.json
           python scripts/test_csv_monitor.py > csv-monitor.json
+          python scripts/test_monitor_external.py > csv-monitor-external.json
           python scripts/test_diagnose_external.py > csv-diagnose-external.json
           python scripts/replay_delivery.py
           node scripts/test_group_counts_stream.mjs

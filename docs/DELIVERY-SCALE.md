@@ -4,7 +4,7 @@
 
 ## 运行
 
-使用 macOS 或 Linux、Node.js 24 和 Python 3.9+。解压 [0.33.0 离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.33.0/MoonFriction-0.33.0-transit-replay.zip) 即可运行。若使用源码，先执行 `moon update` 和 `sh scripts/build.sh`。
+使用 macOS 或 Linux、Node.js 24 和 Python 3.9+。解压 [0.34.0 离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.34.0/MoonFriction-0.34.0-transit-replay.zip) 即可运行。若使用源码，先执行 `moon update` 和 `sh scripts/build.sh`。
 
 ```sh
 python3 scripts/benchmark_delivery_scale.py
@@ -32,4 +32,4 @@ python3 scripts/benchmark_delivery_scale.py --sizes 1000000 5000000 10000000 > d
 
 测试环境为 macOS arm64、Node.js 24.22.3、Python 3.9.6。每个命令使用独立进程，`--memory-mib 16` 配置工作缓冲和索引缓存，V8 老生代上限为 256 MiB。用 `wait4` 读取子进程峰值 RSS，用墙钟计时，生成数据和 Python 独立核对另计。每档各跑一次，未清空操作系统缓存，其他负载也会影响时间。
 
-千万行时清单约 1.00 GiB，临时目录可见文件采样最高约 2.48 GiB。每 100 毫秒采样会漏掉短暂峰值和已取消目录链接的文件，未统计最终清单和输入文件。不同键长度、图中删除根与可达目标的组合数量都会改变资源开销。该实验没有覆盖所有图的最坏情况。命令输出完整计数和有上限的明细样例。网页与 `csv monitor` 使用各自的内存限制。
+千万行时清单约 1.00 GiB，临时目录可见文件采样最高约 2.48 GiB。每 100 毫秒采样会漏掉短暂峰值和已取消目录链接的文件，未统计最终清单和输入文件。不同键长度、图中删除根与可达目标的组合数量都会改变资源开销。该实验没有覆盖所有图的最坏情况。命令输出完整计数和有上限的明细样例。从 0.34.0 起，连续交付可用 [`csv monitor --external`](MONITOR-SCALE.md) 复验，网页仍用于小表试用。

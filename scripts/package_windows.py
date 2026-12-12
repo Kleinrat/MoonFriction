@@ -10,8 +10,16 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 API = "_build/js/release/build/src/api/api.js"
-HOST = ("cli.mjs", "monitor.mjs", "trace-external.mjs", "manifest-external.mjs", "disk-csv.mjs", "manifest.mjs", "trace.mjs", "diagnose-external.mjs", "external.mjs", "spill.mjs", "index-snapshot.mjs", "snapshot-store.mjs")
-DIAGNOSIS_DOCS = ("docs/CSV-MONITOR.md", "docs/DELIVERY-SCALE.md", "docs/CSV-TRACE.md","docs/CSV-MANIFEST.md","docs/CSV-EXTERNAL-DIAGNOSIS.md")
+HOST = ("cli.mjs", "monitor.mjs", "monitor-external.mjs", "trace-external.mjs", "manifest-external.mjs", "disk-csv.mjs", "manifest.mjs", "trace.mjs", "diagnose-external.mjs", "external.mjs", "spill.mjs", "index-snapshot.mjs", "snapshot-store.mjs")
+DIAGNOSIS_DOCS = (
+    "docs/MONITOR-SCALE.md", "docs/CSV-MONITOR.md", "docs/DELIVERY-SCALE.md",
+    "docs/CSV-TRACE.md", "docs/CSV-MANIFEST.md", "docs/CSV-EXTERNAL-DIAGNOSIS.md",
+    "docs/zh/windows.md", "docs/benchmarks/monitor-0.34.0.jsonl",
+    "docs/benchmarks/monitor-burst-0.34.0.json", "docs/benchmarks/monitor-transit-0.34.0.json",
+    "docs/benchmarks/delivery-0.33.0.jsonl",
+    "examples/window-consumer/main.mbt", "examples/window-consumer/moon.pkg",
+    "examples/history-consumer/main.mbt", "examples/history-consumer/moon.pkg",
+)
 STORE_EXAMPLES = tuple("examples/store-counts/" + name for name in (
     "before.csv", "after.csv", "before-orders.csv", "after-orders.csv",
 ))

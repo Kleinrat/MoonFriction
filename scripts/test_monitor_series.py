@@ -35,6 +35,17 @@ def compare(work, mode, cycle, rng):
         assert q.returncode!=2,q.stderr
         return q.returncode,json.loads(q.stdout)
     code,result=invoke()
+    disk_code,disk=invoke('--external','--memory-mib','1')
+    assert disk_code==code and disk['history_sha256']==result['history_sha256']
+    assert len(disk['timeline'])==len(result['timeline'])
+    for row,peer in zip(disk['timeline'],result['timeline']):
+        for key in ('baseline','status','active_count','ok','rows','input_sha256','period','delivery'):
+            assert row[key]==peer[key],(key,row['delivery'])
+        assert row['volume'].get('total')==peer['volume'].get('total')
+        order=lambda entry: json.dumps(entry,sort_keys=True)
+        assert sorted(row['volume']['drops'],key=order)==sorted(peer['volume']['drops'],key=order)
+        for key in ('opened','resolved','recurring','missing'):
+            assert sorted(row[key],key=order)==sorted(peer[key],key=order)
     assert invoke()==(code,result)
     strict,details=invoke('--fail-on-history')
     assert strict==1 and details['timeline']==result['timeline']

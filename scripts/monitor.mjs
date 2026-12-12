@@ -60,7 +60,10 @@ async function load(base, file) {
   const absolute = await realpath(path.resolve(base,file));
   const rel = path.relative(base,absolute);
   if (rel==='..'||rel.startsWith('..'+path.sep)||path.isAbsolute(rel)) throw Error('CSV escapes monitor directory: '+file);
-  const bytes = await readRegular(absolute,16*MiB,file);
+  const bytes = await readRegular(absolute,16*MiB,file).catch(error=>{
+    if (error.message.includes('at most')) throw Error(error.message+'. For large CSVs use csv monitor PLAN.json --external');
+    throw error;
+  });
   try {
     const text = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
     return {csv:open_lookup_csv(file,text),sha:digest(bytes),bytes:bytes.length};
@@ -76,7 +79,7 @@ async function compare(base, policy, frame, history, active) {
     const old = reference ? await load(base,reference.frame.files[name]) : now;
     if (reference && reference.hashes[hashes.length] !== old.sha) throw Error('Reference CSV changed during replay');
     size+=now.bytes+old.bytes;
-    if (size>64*MiB) throw Error('Snapshot pair exceeds 64 MiB');
+    if (size>64*MiB) throw Error('Snapshot pair exceeds 64 MiB. Use --external');
     add_trace_csv(session, old.csv);
     add_trace_csv(session, now.csv);
     hashes.push(now.sha);
@@ -84,7 +87,7 @@ async function compare(base, policy, frame, history, active) {
   const watch = [...active.values()].filter(v=>v[0]==='reference').map(([,relationship,key])=>({relationship,key}));
   const options = {...policy,watch,stable_keys:policy.identity==='stable',history:history.map(h=>h.sample)};
   const raw = monitor_csv_json(session,asJSON(options));
-  if (raw.length>32*MiB) throw Error('Detailed comparison exceeds monitor report budget');
+  if (raw.length>32*MiB) throw Error('Detailed comparison exceeds monitor report budget. Use --external');
   const answer = JSON.parse(raw);
   if (!answer.complete) throw Error(label(frame)+' '+answer.message);
   return {...answer, hashes};
@@ -110,6 +113,13 @@ function issues(step) {
   return result;
 }
 
+export function deliveryStatus(current,prior,ready,recurring,resolved) {
+  return !current ? (prior ? 'recovered' : ready ? 'normal' : 'warming_up') :
+    recurring ? 'recurring' :
+    resolved && current<prior ? 'partial_recovery' :
+    prior ? 'ongoing' : 'alert';
+}
+
 function update(state, frame, answer) {
   const step = answer.report, current = issues(step), prior = state.active;
   if (answer.ok !== (current.size===0)) throw Error('Monitor issue ledger and MoonBit verdict disagree');
@@ -128,11 +138,7 @@ function update(state, frame, answer) {
     if (state.lastSeen.has(id)) recurring.push({issue,previous:state.lastSeen.get(id)});
     else opened.push(issue);
   }
-  const status = !current.size ?
-    (prior.size ? 'recovered' : step.volume.ready ? 'normal' : 'warming_up') :
-    recurring.length ? 'recurring' :
-    resolved.length && current.size<prior.size ? 'partial_recovery' :
-    prior.size ? 'ongoing' : 'alert';
+  const status=deliveryStatus(current.size,prior.size,step.volume.ready,recurring.length,resolved.length);
   const stamp = label(frame);
   for (const id of current.keys()) state.lastSeen.set(id,stamp);
   state.active=current;
@@ -172,8 +178,14 @@ async function receipts(dir, items, pin) {
 }
 
 export async function monitorCsv(args) {
+  let options;
+  if (args.includes('--external')) {
+    const {diskOptions}=await import('./disk-csv.mjs');
+    options=diskOptions(args);
+    args=options.args;
+  }
   const [input,...flags] = args;
-  if (!input || input.startsWith('--')) throw Error('Usage: csv monitor PLAN.json [--history DIR] [--expect-history SHA256] [--fail-on-history]');
+  if (!input || input.startsWith('--')) throw Error('Usage: csv monitor PLAN.json [--external] [--memory-mib N] [--temp-dir DIR] [--history DIR] [--expect-history SHA256] [--fail-on-history]');
   let dir, pin, strict=false;
   for (let i=0; i<flags.length; i++) {
     if (flags[i]==='--history' && !dir && flags[i+1] && !flags[i+1].startsWith('--')) dir=flags[++i];
@@ -185,41 +197,64 @@ export async function monitorCsv(args) {
   const plan = await realpath(input), base = path.dirname(plan);
   const config = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readRegular(plan,MiB,'Monitor plan')));
   validate(config);
+  if (options) {
+    const {withDiskMonitor}=await import('./monitor-external.mjs');
+    return withDiskMonitor(options, disk=>replay(base,config,dir,pin,strict,disk));
+  }
+  return replay(base,config,dir,pin,strict);
+}
+
+// All engines share the chronology, accepted windows and receipt chain.
+async function replay(base,config,dir,pin,strict,disk) {
   const {snapshots,...policy}=config, policyHash=digest(canonical(policy));
   const timeline=[], states=new Map(), ledger=[];
   let previous=null, flagged=0, outputBytes=0, storedPartitions=0;
   for (const frame of snapshots) {
     const lane=bucket(config.cycle,frame);
-    if (!states.has(lane)) states.set(lane,{history:[],active:new Map(),lastSeen:new Map()});
+    if (!states.has(lane)) states.set(lane,{id:states.size,history:[],active:new Map(),lastSeen:new Map(),activeCount:0});
     const state=states.get(lane), history=state.history;
     // All revisions of one date are scored against earlier dates, even if
     // the original was clean. Only the latest clean version may occupy a slot.
-    if (history.at(-1)?.frame.date===frame.date) storedPartitions-=history.pop().sample.partitions.length;
+    if (history.at(-1)?.frame.date===frame.date) {
+      const prior=history.pop();
+      if (!disk) storedPartitions-=prior.sample.partitions.length;
+    }
     const peers=history.slice(-config.window);
-    const answer=await compare(base,policy,frame,peers,state.active);
-    const row=update(state,frame,answer);
+    const answer=disk ? await disk.compare(base,policy,frame,peers,state) :
+      await compare(base,policy,frame,peers,state.active);
+    const row=disk ? answer.row : update(state,frame,answer);
+    state.activeCount=row.active_count;
     row.period=lane;
     row.baseline=peers.map(h=>label(h.frame));
     row.input_sha256=answer.hashes;
-    outputBytes+=Buffer.byteLength(asJSON(row));
-    if (outputBytes>32*MiB) throw Error('Timeline exceeds 32 MiB. Shorten the replay or reduce the groups.');
-    timeline.push(row);
+    if (disk) disk.write(row);
+    else {
+      outputBytes+=Buffer.byteLength(asJSON(row));
+      if (outputBytes>32*MiB) throw Error('Timeline exceeds 32 MiB. Use --external or reduce the groups.');
+      timeline.push(row);
+    }
     if (answer.ok) {
-      const sample=answer.report.sample;
+      const sample=disk ? answer.sample : answer.report.sample;
       history.push({frame,hashes:answer.hashes,sample});
-      storedPartitions+=sample.partitions.length;
+      if (!disk) storedPartitions+=sample.partitions.length;
       // Keep the displaced peer until we know there is no revision for this date.
-      if (history.length>config.window+1) storedPartitions-=history.shift().sample.partitions.length;
-      if (storedPartitions>100000) throw Error('History exceeds 100000 stored partition counts');
+      if (history.length>config.window+1) {
+        const expired=history.shift();
+        if (!disk) storedPartitions-=expired.sample.partitions.length;
+      }
+      if (storedPartitions>100000) throw Error('History exceeds 100000 stored partition counts. Use --external');
     } else flagged++;
+    if (disk) disk.prune(states);
     const entry=canonical({format:'moonfriction.history.v1',policy_sha256:policyHash,
       previous,frame,input_sha256:answer.hashes})+'\n';
     ledger.push(entry);
     previous=digest(entry);
   }
   if (dir) await receipts(dir,ledger,pin);
-  const open_periods=[...states].filter(([,s])=>s.active.size).map(([period,s])=>({period,active:s.active.size}));
+  const open_periods=[...states].filter(([,s])=>s.activeCount).map(([period,s])=>({period,active:s.activeCount}));
   const ok=!open_periods.length && (!strict || !flagged);
-  return {report:{ok,complete:true,history_sha256:previous,fail_on_history:strict,
-    deliveries:timeline.length,flagged_deliveries:flagged,open_periods,timeline},exitCode:ok?0:1};
+  const summary={ok,complete:true,history_sha256:previous,fail_on_history:strict,
+    deliveries:snapshots.length,flagged_deliveries:flagged,open_periods};
+  if (disk) return disk.emit(summary);
+  return {report:{...summary,timeline},exitCode:ok?0:1};
 }

@@ -1,0 +1,20 @@
+{
+  "os": "Darwin",
+  "machine": "arm64",
+  "node": "v24.22.3",
+  "full_sha256": "4f0c5767411506d18a6ec526ff1d6dc937c6fdc5af27dbcfe73d5e0e711391a2",
+  "empty_sha256": "088e686d0fc4148285e6a75f1d06768c3f9de2ac811c53de6eff025a211cd4e2",
+  "groups": 1000000,
+  "deliveries": 5,
+  "resolved": 2000001,
+  "recurring": 2000001,
+  "full_counts_verified": true,
+  "measurements": {
+    "wall_seconds": 26.177,
+    "peak_rss_mib": 215.53,
+    "sampled_temp_bytes": 633727412,
+    "exit_code": 1
+  },
+  "memory_mib": 16,
+  "node_old_space_mib": 256
+}

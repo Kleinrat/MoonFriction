@@ -35,6 +35,58 @@ fn volume_median(values : Array[Double]) -> Double {
 }
 
 ///|
+fn volume_score(
+  group : Array[String],
+  old : Array[Double],
+  observed : Int32,
+  min_drop : Int32,
+  mad_multiplier : Int32,
+) -> VolumeFinding {
+  let median = volume_median(old)
+  let mad = volume_median(old.map(n => (n - median).abs()))
+  let drop = median - observed.to_double()
+  {
+    group,
+    observed,
+    median,
+    mad,
+    drop,
+    alert: drop >= min_drop.to_double() &&
+    drop > mad_multiplier.to_double() * mad,
+  }
+}
+
+///|
+/// Evaluate one complete comparable window at a time. The caller supplies
+/// zeroes for dates where this partition is absent, in chronological order.
+/// At most 64 counts are materialized regardless of the number of groups.
+pub fn review_volume_window(
+  previous : Array[Int32],
+  observed : Int32,
+  min_drop~ : Int32 = 1,
+  mad_multiplier~ : Int32 = 3,
+) -> Result[VolumeFinding, String] {
+  if previous.length() < 2 ||
+    previous.length() > 64 ||
+    min_drop < 1 ||
+    mad_multiplier < 0 ||
+    mad_multiplier > 100 ||
+    observed < 0 ||
+    previous.iter().any(n => n < 0) {
+    return Err("Invalid volume window")
+  }
+  Ok(
+    volume_score(
+      [],
+      previous.map(n => n.to_double()),
+      observed,
+      min_drop,
+      mad_multiplier,
+    ),
+  )
+}
+
+///|
 /// A downward change must meet the minimum absolute loss and strictly exceed
 /// the configured multiple of the median absolute deviation. Never divide by
 /// MAD: a perfectly flat past is a common, valid input.
@@ -89,30 +141,24 @@ pub fn review_volumes(
   if history_size < min_history {
     return Ok({ ready: false, history_size, total: None, drops: [], })
   }
-  fn score(
-    group : Array[String],
-    old : Array[Double],
-    observed : Int32,
-  ) -> VolumeFinding {
-    let median = volume_median(old)
-    let mad = volume_median(old.map(n => (n - median).abs()))
-    let drop = median - observed.to_double()
-    {
-      group,
-      observed,
-      median,
-      mad,
-      drop,
-      alert: drop >= min_drop.to_double() &&
-      drop > mad_multiplier.to_double() * mad,
-    }
-  }
-  let total = score([], previous.map(s => s.total.to_double()), current.total)
+  let total = volume_score(
+    [],
+    previous.map(s => s.total.to_double()),
+    current.total,
+    min_drop,
+    mad_multiplier,
+  )
   let drops = []
   let latest = indexes.pop().unwrap()
   for group, _ in groups {
     let old = indexes.map(m => m.get(group).unwrap_or(0).to_double())
-    let result = score(group, old, latest.get(group).unwrap_or(0))
+    let result = volume_score(
+      group,
+      old,
+      latest.get(group).unwrap_or(0),
+      min_drop,
+      mad_multiplier,
+    )
     if result.alert {
       drops.push(result)
     }

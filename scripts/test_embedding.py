@@ -36,7 +36,10 @@ CASES_032 = {**CASES_031, "examples/trace-consumer": [
 ]}
 
 
-CURRENT_CASES = {**CASES_032, "examples/history-consumer": ["north: 60 rows, alert=true"]}
+CASES_033 = {**CASES_032, "examples/history-consumer": ["north: 60 rows, alert=true"]}
+
+
+CURRENT_CASES = {**CASES_033, "examples/window-consumer": ["window: 99 rows, alert=true"]}
 
 
 def version_of(package):
@@ -110,6 +113,7 @@ def main():
                 "0.30.7": CASES_030,
                 "0.31.0": CASES_031,
                 "0.32.0": CASES_032,
+                "0.33.0": CASES_033,
             }.get(args.upgrade_from, CASES_028)
             baseline = exercise(work / "baseline", args.upgrade_from, cases)
             historical_sources = {case: baseline / case / "main.mbt" for case in cases}

@@ -1,5 +1,11 @@
 # 更新记录
 
+## 0.34.0 — 2026-12-12
+
+- [连续交付监控](docs/CSV-MONITOR.md)新增 `--external`。用临时磁盘索引处理大表，跨期保留异常历史，按完整计数识别恢复和复发。完整明细仍可使用原有小表模式。两种模式共用规则与回执。
+- 增加 [MoonBit 单窗口数量检查](examples/window-consumer/main.mbt)。监控按序归并历史分组，含缺席分组补零、同日修订和未核实引用的回归验证。
+- 新增[八次交付与百万分组压力测试](docs/MONITOR-SCALE.md)。提供 Python 独立复核、合成数据的资源记录和五期公交数据的跨模式比对。同步更新 Windows 命令包、离线复验包和持续集成。
+
 ## 0.33.0 — 2026-12-12
 
 - `csv trace --external` 用磁盘索引和分层遍历追踪多表引用，区分直接断链与潜在影响。`csv manifest create/verify --external` 增加独立的 v2 流式清单。两种命令均分开报告完整计数、证据示例和截减状态。[规模复验](docs/DELIVERY-SCALE.md)

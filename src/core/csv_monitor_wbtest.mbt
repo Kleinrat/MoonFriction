@@ -80,3 +80,25 @@ test "stable identifiers expose a replacement with identical counts" {
     .is_clean(),
   )
 }
+
+///|
+test "sparse external windows preserve the in-memory score without materializing a group map" {
+  for old in [[0, 0], [2, 0, 3, 1], [3, 3, 3, 3, 3], [2147483647, 2147483647]] {
+    for now in [0, 1, 4, 2147483647] {
+      let a = review_volume_window(old, now, mad_multiplier=1).unwrap()
+      let b = review_volumes(
+        old.map(n => volume_day(n)),
+        volume_day(now),
+        min_history=2,
+        mad_multiplier=1,
+      ).unwrap()
+      assert_eq(a, b.total.unwrap())
+    }
+  }
+  assert_true(review_volume_window([1], 0) is Err(_))
+  assert_true(review_volume_window([0, -1], 0) is Err(_))
+  assert_true(review_volume_window([1, 2], -1) is Err(_))
+  assert_true(review_volume_window([1, 2], 0, min_drop=0) is Err(_))
+  assert_true(review_volume_window([1, 2], 0, mad_multiplier=101) is Err(_))
+  assert_true(review_volume_window(Array::make(65, 1), 0) is Err(_))
+}

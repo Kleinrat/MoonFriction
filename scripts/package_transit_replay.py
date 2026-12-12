@@ -15,8 +15,6 @@ def package(destination):
     files = {
         name: ROOT / name for name in [
             "docs/PUBLIC-BENCHMARK.md", "docs/benchmarks/public-0.33.0.json",
-            "examples/history-consumer/main.mbt", "examples/history-consumer/moon.pkg",
-            "docs/benchmarks/monitor-transit-0.33.0.json", "docs/benchmarks/delivery-0.33.0.jsonl",
             "examples/austria-correction/before.csv.gz", "examples/austria-correction/after.csv.gz",
             "examples/austria-correction/DATA-LICENSE", "examples/austria-correction/README.md",
             "examples/iana-tzdb/zones.csv", "examples/iana-tzdb/memberships.csv", "examples/iana-tzdb/README.md",
@@ -26,7 +24,8 @@ def package(destination):
             "docs/benchmarks/diagnosis-mbta-0.32.0.json", "docs/CSV-DIAGNOSIS.md", *DIAGNOSIS_DOCS, *STORE_EXAMPLES,
         ]
     }
-    for name in (*HOST, "test_manifest_external.py", "test_trace_external.py", "test_csv_monitor.py",
+    for name in (*HOST, "benchmark_monitor_scale.py", "benchmark_monitor_burst.py", "test_monitor_external.py",
+                 "test_manifest_external.py", "test_trace_external.py", "test_csv_monitor.py",
                  "test_monitor_transit.py", "test_monitor_series.py", "benchmark_delivery_scale.py",
                  "benchmark_public.py", "test_public_benchmark.py", "test_diagnosis_transit.py", "replay_delivery.py", "test_csv_manifest.py", "test_csv_trace.py", "test_diagnose_external.py", "benchmark_diagnose_external.py", "benchmark_external.py", "compare_transit_replay.py", "replay_transit.py", "fetch_transit_replay.py", "test_transit_replay.py", "test_csv_counts.py", "test_csv_diagnosis.py"):
         files["scripts/" + name] = ROOT / "scripts" / name
@@ -45,6 +44,9 @@ def package(destination):
             bundle.writestr("README.txt", "需要 Node.js 24 和 Python 3.9 或更高版本。\n"
                             "python3 scripts/benchmark_public.py 复验公开异常基准。\n"
                             "python3 scripts/test_csv_monitor.py 复验七天监控、补交和复发。\n"
+                            "python3 scripts/test_monitor_external.py 对照内存与磁盘监控结果。\n"
+                            "python3 scripts/benchmark_monitor_scale.py 在 macOS 或 Linux 上验证连续交付。\n"
+                            "完整千万行实验和大批异常复验见 docs/MONITOR-SCALE.md。\n"
                             "python3 scripts/benchmark_delivery_scale.py 在 macOS 或 Linux 复验外存模式。\n"
                             "在解压目录运行 python3 scripts/test_transit_replay.py 即可离线核对三期样例。\n"
                             "运行 python3 scripts/test_csv_counts.py 可核对公交缺站和门店分组的条数变化。\n"
@@ -58,11 +60,13 @@ def package(destination):
         subprocess.run([sys.executable, "scripts/test_transit_replay.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_csv_counts.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_csv_diagnosis.py"], cwd=extracted, check=True)
-        for name in ("test_csv_monitor", "test_csv_manifest", "test_csv_trace", "test_diagnose_external", "replay_delivery"):
+        for name in ("test_csv_monitor", "test_monitor_external", "test_csv_manifest", "test_csv_trace", "test_diagnose_external", "replay_delivery"):
             subprocess.run([sys.executable, f"scripts/{name}.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/benchmark_public.py", "--report", "evidence.json"],
                        cwd=extracted, check=True)
         if sys.platform.startswith(("darwin", "linux")):
+            for exercise in ("benchmark_monitor_scale", "benchmark_monitor_burst"):
+                subprocess.run([sys.executable, f"scripts/{exercise}.py"], cwd=extracted, check=True)
             subprocess.run([sys.executable, "scripts/benchmark_delivery_scale.py"],
                            cwd=extracted, check=True)
         archive.replace(destination)

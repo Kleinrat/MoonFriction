@@ -95,6 +95,18 @@ fn CsvSnapshotIndex::describe_row(
 }
 
 ///|
+/// Compare two textual keys of the same arity without joining their components.
+fn compare_csv_key(a : Array[String], b : Array[String]) -> Int32 {
+  for i in 0..<a.length() {
+    let order = a[i].lexical_compare(b[i])
+    if order != 0 {
+      return order
+    }
+  }
+  0
+}
+
+///|
 /// Visit aligned keys in component-wise lexical order, independent of CSV or map order.
 /// Refuse to pair a duplicate on either side, even when the other side is unique.
 fn visit_csv_keys(
@@ -108,15 +120,7 @@ fn visit_csv_keys(
       keys.push(key)
     }
   }
-  keys.sort_by((a, b) => {
-    for i in 0..<a.length() {
-      let order = a[i].lexical_compare(b[i])
-      if order != 0 {
-        return order
-      }
-    }
-    0
-  })
+  keys.sort_by(compare_csv_key)
   let conflicts = []
   for key in keys {
     let before = old.by_key.get(key).unwrap_or([])

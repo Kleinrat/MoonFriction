@@ -14,6 +14,8 @@ pub fn compare_group_count_streams(CsvSession, CsvSession, Int32, Int32) -> Stri
 
 pub fn compare_versions_json(LookupCsv, LookupCsv, String) -> String
 
+pub fn diagnose_versions_json(LookupCsv, LookupCsv, LookupCsv, LookupCsv, String) -> String
+
 pub fn disk_plan_info(DiskPlan) -> String
 
 pub fn finish_csv_stream(CsvSession) -> String

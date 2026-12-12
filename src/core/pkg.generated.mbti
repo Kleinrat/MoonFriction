@@ -23,6 +23,8 @@ pub fn compare_temporal(String, String, String) -> Int32
 
 pub fn compile_field_pattern(String) -> Result[FieldPattern, String]
 
+pub fn diagnose_csv_versions(LookupTable, LookupTable, Array[String], Array[String], related? : CsvDependents, min_loss? : Int32, min_percent? : Int32) -> Result[CsvDiagnosis, String]
+
 pub fn diff_table_schemas(TableSchema, TableSchema) -> Array[SchemaChange]
 
 pub fn encode_csv_record(Array[String]) -> String
@@ -109,12 +111,41 @@ pub(all) enum Cell {
 }
 
 #derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct CsvAddedRecord {
+  key : Array[String]
+  group : Array[String]
+  new_lines : (Int32, Int32)
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CsvChangedRow {
   key : Array[String]
   old_lines : (Int32, Int32)
   new_lines : (Int32, Int32)
   fields : Array[CsvFieldChange]
 }
+
+pub(all) struct CsvDependents {
+  before : LookupTable
+  after : LookupTable
+  keys : Array[String]
+  references : Array[String]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct CsvDiagnosis {
+  key_columns : Array[String]
+  child_key_columns : Array[String]
+  reference_columns : Array[String]
+  counts : GroupCountReport
+  balances : Array[CsvGroupBalance]
+  missing : Array[CsvMissingRecord]
+  added : Array[CsvAddedRecord]
+  moved : Array[CsvMovedRecord]
+  conflicts : Array[CsvKeyConflict]
+  impact : ReferenceImpact?
+}
+pub fn CsvDiagnosis::is_clean(Self) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub(all) struct CsvDialect {
@@ -131,11 +162,42 @@ pub(all) struct CsvFieldChange {
 }
 
 #derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct CsvGroupBalance {
+  group : Array[String]
+  old_count : Int32
+  new_count : Int32
+  mut missing : Int32
+  mut added : Int32
+  mut moved_out : Int32
+  mut moved_in : Int32
+  mut conflict_old : Int32
+  mut conflict_new : Int32
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CsvKeyConflict {
   key : Array[String]
   reason : String
   old_lines : Array[(Int32, Int32)]
   new_lines : Array[(Int32, Int32)]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct CsvMissingRecord {
+  key : Array[String]
+  group : Array[String]
+  old_lines : (Int32, Int32)
+  reason : String
+  affected_keys : Array[Array[String]]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct CsvMovedRecord {
+  key : Array[String]
+  old_group : Array[String]
+  new_group : Array[String]
+  old_lines : (Int32, Int32)
+  new_lines : (Int32, Int32)
 }
 
 #derive(Eq, @debug.Debug, @json.ToJson)

@@ -178,15 +178,7 @@ pub fn compare_group_counts(
       })
     }
   }
-  changes.sort_by((left, right) => {
-    for i in 0..<left.key.length() {
-      let order = left.key[i].lexical_compare(right.key[i])
-      if order != 0 {
-        return order
-      }
-    }
-    0
-  })
+  changes.sort_by((left, right) => compare_csv_key(left.key, right.key))
   Ok({
     group_by: before.group_by.copy(),
     min_loss,

@@ -139,6 +139,26 @@ pub fn compare_reference_impact(
     Ok(index) => index
     Err(e) => return Err(e)
   }
+  let parent_conflicts = visit_csv_keys(before_parent, after_parent, (_, _, _) => {
+    ()
+  })
+  reference_impact_indexed(
+    before_parent, after_parent, parent_conflicts, old_child, new_child, child_key,
+    references,
+  )
+}
+
+///|
+/// Diagnosis already visited the same parent indexes. Share that pass and its conflicts.
+fn reference_impact_indexed(
+  before_parent : CsvSnapshotIndex,
+  after_parent : CsvSnapshotIndex,
+  parent_conflicts : Array[CsvKeyConflict],
+  old_child : LookupTable,
+  new_child : LookupTable,
+  child_key : Array[String],
+  references : Array[String],
+) -> Result[ReferenceImpact, String] {
   let before_child = match CsvSnapshotIndex::new(old_child, child_key) {
     Ok(index) => index
     Err(e) => return Err(e)
@@ -156,9 +176,6 @@ pub fn compare_reference_impact(
     Err(e) => return Err(e)
   }
   let findings = []
-  let parent_conflicts = visit_csv_keys(before_parent, after_parent, (_, _, _) => {
-    ()
-  })
   let child_conflicts = visit_csv_keys(before_child, after_child, (key, i, j) => {
     let old_reference = i.map(row => {
       before_fk.map(col => old_child.table.rows[row][col])

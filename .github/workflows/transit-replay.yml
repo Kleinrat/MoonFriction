@@ -12,6 +12,10 @@ on:
       - 'scripts/test_csv_counts.py'
       - 'scripts/test_csv_diagnosis.py'
       - 'scripts/test_diagnosis_transit.py'
+      - 'scripts/test_monitor_transit.py'
+      - 'scripts/monitor.mjs'
+      - 'src/core/csv_monitor.mbt'
+      - 'src/api/csv_monitor.mbt'
       - 'scripts/diagnose-external.mjs'
       - 'scripts/spill.mjs'
       - 'src/core/disk_diagnosis.mbt'
@@ -53,6 +57,8 @@ jobs:
       - name: Replay five pinned MBTA feeds against SQLite
         run: |
           python scripts/fetch_transit_replay.py --cache work/transit-replay
+          python scripts/test_monitor_transit.py work/transit-replay > monitor-transit.json
+          python scripts/benchmark_public.py --mbta-archives work/transit-replay --report public-with-mbta.json
           python scripts/replay_transit.py work/transit-replay/202501*.zip > transit-replay.json
           python scripts/compare_transit_replay.py docs/benchmarks/transit-replay-0.28.0.json transit-replay.json
       - name: Compare two published stop directories with csv-diff
@@ -83,6 +89,8 @@ jobs:
             version-comparison.json
             csv-counts.json
             mbta-diagnosis.json
+            monitor-transit.json
+            public-with-mbta.json
             csv-counts-performance.json
             csv-counts-notes-performance.json
             work/transit-replay-kit.zip

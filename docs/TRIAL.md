@@ -1,6 +1,6 @@
 # CSV 试用与反馈
 
-[打开试验台](https://kleinrat.github.io/MoonFriction/)。首次使用可先点「运行时区样例」，看一条规则如何影响 312 条记录。要试自己的表，选择带表头、用逗号分隔的 UTF-8 CSV（最多 1 MiB），选一个字段和一条规则，再点「比较新旧规则」。网页在当前设备上运行 MoonBit 编译出的校验器。下载发布页里的 [离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.32.0/MoonFriction-0.32.0-trial.html)，也可以断网打开。
+[打开试验台](https://kleinrat.github.io/MoonFriction/)。首次使用可先点「运行时区样例」，看一条规则如何影响 312 条记录。要试自己的表，选择带表头、用逗号分隔的 UTF-8 CSV（最多 1 MiB），选一个字段和一条规则，再点「比较新旧规则」。网页在当前设备上运行 MoonBit 编译出的校验器。下载发布页里的 [离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.33.0/MoonFriction-0.33.0-trial.html)，也可以断网打开。
 
 在[两期条数](https://kleinrat.github.io/MoonFriction/#counts)点「试用门店缺失与关联诊断」，查看两条缺失流水和订单 A。展开「进一步诊断」可改用自己的记录编号、分组与关联表。[如何判断缺失与移组](CSV-DIAGNOSIS.md)
 

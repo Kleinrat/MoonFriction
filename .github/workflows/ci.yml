@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -55,6 +55,9 @@ jobs:
           python scripts/test_csv_diagnosis.py > csv-diagnosis.json
           python scripts/test_csv_trace.py > csv-trace.json
           python scripts/test_csv_manifest.py > csv-manifest.json
+          python scripts/test_trace_external.py > csv-trace-external.json
+          python scripts/test_manifest_external.py > csv-manifest-external.json
+          python scripts/test_csv_monitor.py > csv-monitor.json
           python scripts/test_diagnose_external.py > csv-diagnose-external.json
           python scripts/replay_delivery.py
           node scripts/test_group_counts_stream.mjs
@@ -71,6 +74,11 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.30.2
           python scripts/test_embedding.py --upgrade-from 0.30.7
           python scripts/test_embedding.py --upgrade-from 0.31.0
+          python scripts/test_embedding.py --upgrade-from 0.32.0
+          python scripts/test_monitor_series.py
+          python scripts/benchmark_public.py --report public-benchmark.json
+          python scripts/test_public_benchmark.py
+          python scripts/benchmark_delivery_scale.py --sizes 10000 > delivery-smoke.jsonl
           python scripts/test_foreign_key_mutation.py
           python scripts/benchmark_foreign_keys.py --sizes 1000 4000 8000 --repeat 3 > foreign-key-benchmark.json
       - name: Build and test the shareable CSV trial
@@ -160,6 +168,7 @@ jobs:
       - name: Full external validation and pinned MBTA data
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         run: |
+          python scripts/benchmark_delivery_scale.py --sizes 1000000 > external-delivery.jsonl
           python scripts/benchmark_diagnose_external.py --sizes 1000000 --cache > external-diagnosis.jsonl
           python scripts/benchmark_external.py --repeat 3 > external-full.json
           curl -fL --retry 2 https://cdn.mbtace.com/archive/20250131.zip -o "$RUNNER_TEMP/mbta.zip"
@@ -175,6 +184,11 @@ jobs:
             csv-diagnosis.json
             csv-trace.json
             csv-manifest.json
+            csv-trace-external.json
+            csv-manifest-external.json
+            csv-monitor.json
+            public-benchmark.json
+            delivery-smoke.jsonl
             csv-diagnose-external.json
             row-rules.json
             foreign-key-benchmark.json
@@ -252,6 +266,9 @@ jobs:
           python scripts/test_csv_diagnosis.py > csv-diagnosis.json
           python scripts/test_csv_trace.py > csv-trace.json
           python scripts/test_csv_manifest.py > csv-manifest.json
+          python scripts/test_trace_external.py > csv-trace-external.json
+          python scripts/test_manifest_external.py > csv-manifest-external.json
+          python scripts/test_csv_monitor.py > csv-monitor.json
           python scripts/test_diagnose_external.py > csv-diagnose-external.json
           python scripts/replay_delivery.py
           node scripts/test_group_counts_stream.mjs

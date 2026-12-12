@@ -80,6 +80,17 @@ try {
         Require ($checked.file_match) 'Bundled producer bytes do not match manifest'
         $brokenDelivery = Run-Cli 1 @('csv','manifest','verify',(Join-Path $delivery 'manifest.json'),(Join-Path $delivery 'received.csv'))
         Require ($brokenDelivery.report.missing.Count -eq 4) 'Incomplete delivery was not diagnosed'
+        $graphDisk = Run-Cli 1 @('csv','trace',(Join-Path $app 'examples/csv-trace/plan.json'),'--external')
+        Require ($graphDisk.report.affected_count -eq 5) 'External propagation count changed'
+        $ledger = Join-Path $work '收件.ndjson'
+        $producer = Join-Path $delivery 'producer.csv'
+        $issued = Run-Cli 0 @('csv','manifest','create',$producer,$ledger,'--external','--key','tenant','--key','order','--group','date','--group','store','--batch-id','batch1')
+        $received = Run-Cli 1 @('csv','manifest','verify',$ledger,(Join-Path $delivery 'received.csv'),'--external','--manifest-sha256',$issued.manifest_sha256)
+        Require ($received.integrity_pin_checked -and $received.report.counts.missing -eq 4) 'External manifest counts changed'
+        $fixed = Run-Cli 0 @('csv','manifest','verify',$ledger,$producer,'--external','--manifest-sha256',$issued.manifest_sha256)
+        Require ($fixed.file_match) 'Repaired delivery was not recognized'
+        $timeline = Run-Cli 0 @('csv','monitor',(Join-Path $app 'examples/csv-monitor/plan.json'),'--history',(Join-Path $work '历史'))
+        Require ($timeline.flagged_deliveries -eq 3 -and $timeline.timeline[8].status -eq 'recovered') 'Monitor failed to recover'
         $childFiles = @((Join-Path $stores 'before-orders.csv'), (Join-Path $stores 'after-orders.csv'))
         $diagnoseOptions = @('--key', '流水号', '--group', '商品', '--group', '门店')
         $childOptions = @('--child-key', '订单号', '--ref', '流水号')

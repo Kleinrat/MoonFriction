@@ -56,7 +56,7 @@ def generate():
     app = app.replace("@@CORE@@", module+b64((ROOT/"_build/js/release/build/src/api/api.js").read_bytes()))
     app = app.replace("@@CASES@@", json.dumps(items, ensure_ascii=False).replace("<", r"\u003c"))
     css = (source/"style.css").read_text(encoding="utf8")
-    policy = (f"default-src 'none'; script-src {digest(app)} data: 'wasm-unsafe-eval'; "
+    policy = (f"default-src 'none'; img-src data:; script-src {digest(app)} data: 'wasm-unsafe-eval'; "
               f"style-src {digest(css)}; connect-src 'none'; base-uri 'none'; form-action 'none'")
     page = (source/"index.html").read_text(encoding="utf8")
     for key, val in [("STYLE",css), ("POLICY",html.escape(policy,quote=True)), ("VERSION",version),

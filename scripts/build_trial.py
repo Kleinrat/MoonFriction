@@ -54,7 +54,7 @@ def main(output):
     app += "\n" + (ROOT / "trial/counts.mjs").read_text(encoding="utf-8").replace(
         "@@COUNTS@@", json.dumps({"bus": count_example, "stores": store_example, "orders": order_example}).replace("<", r"\u003c"))
     style = (ROOT / "trial/style.css").read_text(encoding="utf-8")
-    policy = (f"default-src 'none'; script-src {digest(app)} data:; style-src {digest(style)}; "
+    policy = (f"default-src 'none'; img-src data:; script-src {digest(app)} data:; style-src {digest(style)}; "
               "connect-src 'none'; base-uri 'none'; form-action 'none'")
     notices = ["IANA tzdb 2025b · zone1970.tab (public domain)\nhttps://data.iana.org/time-zones/releases/tzdata2025b.tar.gz"]
     core_dir = Path(os.environ.get("MOON_CORE_OVERRIDE") or

@@ -140,6 +140,12 @@ for (const side of sides) {
     const file = input.files[0];
     input.value = '';
     if (!file) return;
+    // A reload drops the CSV handles, but can restore checkbox values.
+    // Forget stale match policies only on the first file of a new session.
+    if (sides.every(s => revisions[s] === 0)) {
+      get('lookup-composite').checked = false;
+      get('lookup-trim').checked = false;
+    }
     const revision = ++revisions[side];
     ledger[side] = null;
     readFailures[side] = null;

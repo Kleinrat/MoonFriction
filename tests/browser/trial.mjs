@@ -179,12 +179,18 @@ try {
     assert.match(await page.locator('#lookup-totals').innerText(), /2 条明细唯一匹配，0 条明细需要处理/);
     // Start exactly as a first-time uploader. A demo's preselected keys must not mask default selection bugs.
     await page.reload();
+    // Browsers can restore checkboxes after a reload, even though the two
+    // uploaded CSV handles no longer exist. Simulate this on every engine.
+    await page.locator('#lookup-composite').evaluate(el => { el.checked = true; });
+    await page.locator('#lookup-trim').evaluate(el => { el.checked = true; });
     const prepared = async (side, csv) => {
       await upload(side, csv);
       await page.locator('#'+side+'-name').getByText(side+'.csv',{exact:false}).waitFor();
     };
     await prepared('detail','借用编号,设备号\nL1,001  \nL2,002');
     await prepared('master','设备编号,名称\n001,投影仪\n002,相机');
+    assert.equal(await page.locator('#lookup-composite').isChecked(), false);
+    assert.equal(await page.locator('#master-key').inputValue(), '设备编号');
     assert.equal(await page.locator('#detail-key').inputValue(),'设备号');
     assert.match(await page.locator('#detail-preview').innerText(), /"001  "/);
     assert.ok(!(await page.locator('#lookup-trim').isChecked()));

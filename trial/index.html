@@ -44,7 +44,7 @@
 <div><button id="master-choose" class="secondary" type="button">选择台账 CSV</button><input id="master-file" type="file" accept=".csv,text/csv" hidden><span id="master-name"></span></div>
 <div><button id="detail-choose" class="secondary" type="button">选择明细 CSV</button><input id="detail-file" type="file" accept=".csv,text/csv" hidden><span id="detail-name"></span></div></div>
 <p class="note">支持带表头的 UTF-8 CSV，每份最多 1 MiB。文件只在本机处理。</p>
-<form id="lookup-form" hidden><div class="controls"><label>台账编号列<select id="master-key"></select></label><label>明细编号列<select id="detail-key"></select></label></div>
+<form id="lookup-form" autocomplete="off" hidden><div class="controls"><label>台账编号列<select id="master-key"></select></label><label>明细编号列<select id="detail-key"></select></label></div>
 <label class="pair-toggle"><input id="lookup-composite" type="checkbox">按两列组合匹配</label>
 <div id="lookup-extra" class="controls" hidden><label>台账第二列<select id="master-extra"></select></label><label>明细第二列<select id="detail-extra"></select></label></div>
 <div id="lookup-preview" aria-live="polite"><p id="master-preview"></p><p id="detail-preview"></p></div>

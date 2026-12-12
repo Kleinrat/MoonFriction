@@ -1,0 +1,60 @@
+{
+  "dates": [
+    "20250110",
+    "20250117"
+  ],
+  "keys": [
+    "trip_id",
+    "stop_sequence"
+  ],
+  "groups": [
+    "stop_id"
+  ],
+  "summary": {
+    "type": "summary",
+    "complete": true,
+    "old_rows": 1646031,
+    "new_rows": 1676839,
+    "missing": 429,
+    "added": 31237,
+    "moved": 0,
+    "conflicts": 0,
+    "alerts": 0,
+    "cache_hits": 0,
+    "peak_temp_bytes": 232225926,
+    "ok": false
+  },
+  "samples": {
+    "missing": {
+      "type": "missing",
+      "key": [
+        "AirportWonderland-Weekday-7bee0-0-00:00:00",
+        "1"
+      ],
+      "group": [
+        "15797"
+      ],
+      "old_lines": [
+        1612844,
+        1612844
+      ],
+      "reason": "count_offset"
+    },
+    "added": {
+      "type": "added",
+      "key": [
+        "67538930",
+        "110"
+      ],
+      "group": [
+        "70084"
+      ],
+      "new_lines": [
+        1612823,
+        1612823
+      ]
+    }
+  },
+  "sqlite_verified": true,
+  "meaning": "Snapshot differences only. A changed service schedule may be intentional."
+}

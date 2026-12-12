@@ -61,6 +61,13 @@ try {
         Require ($counts.complete -and $counts.report.alert_count -eq 1 -and $group.key[0] -ceq 'T1' -and $group.old_count -eq 3 -and $group.new_count -eq 2 -and $group.alert) 'Transit T1 should have one fewer stop'
         $tolerated = Run-Cli 0 ($countArgs + @('--min-drop', '2'))
         Require ($tolerated.ok -and $tolerated.report.alert_count -eq 0 -and $tolerated.report.changes[0].delta -eq -1) 'Threshold should suppress only the alert'
+        $stores = Join-Path $app 'examples/store-counts'
+        $byProduct = @('csv', 'counts', (Join-Path $stores 'before.csv'), (Join-Path $stores 'after.csv'), '--group', '商品')
+        $totals = Run-Cli 0 $byProduct
+        Require ($totals.report.unchanged_groups -eq 2) 'Product totals should be unchanged'
+        $byStore = Run-Cli 1 ($byProduct + @('--group', '门店'))
+        $loss = $byStore.report.changes[0]
+        Require ($byStore.report.alert_count -eq 1 -and $loss.key[0] -ceq '001' -and $loss.key[1] -ceq '北店' -and $loss.delta -eq -2) 'Store loss hidden by product totals'
         $cycleDir = Join-Path $app 'examples/row-rules'
         $rule = Join-Path $cycleDir 'cycles.schema.json'
         $cycleFile = Join-Path $cycleDir 'cycles.csv'

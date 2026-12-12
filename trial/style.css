@@ -38,5 +38,14 @@ td details{margin-top:.22rem}td pre{background:#f0f4fa;padding:.5rem;border-radi
 #counts-status:empty,#counts-detail:empty{display:none}
 #counts-status{color:#87340c}
 #counts-table{table-layout:fixed}
-#counts-table th:first-child{width:46%}
-#counts-table td:first-child{white-space:pre-wrap}
+#counts-show-all[hidden]{display:none}
+#counts-table th:nth-last-child(-n+3){width:18%}
+#counts-table td{white-space:pre-wrap}
+#counts-table :is(th,td):nth-last-child(-n+3){text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:480px){#counts-table :is(th,td){padding:.45rem .15rem;font-size:.87rem}}
+@media(min-width:22rem) and (max-width:38rem){
+  #counts-pane .lookup-files, #counts-form .controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+  #counts-pane .lookup-files>div, #counts-form .controls label, #counts-form input {min-width:0}
+  #counts-pane .lookup-files button {padding-inline:.3rem}
+  #counts-pane .lookup-files>div {align-content:start}
+}

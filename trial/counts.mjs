@@ -7,6 +7,8 @@
   const files = {};
   const revision = {old:0, new:0};
   const key = get('counts-key');
+  const second = get('counts-second');
+  const showAll = get('counts-all');
   const status = get('counts-status');
   const table = get('counts-table');
   let sample = false;
@@ -15,6 +17,7 @@
 
   function clearResult() {
     latest = null;
+    showAll.checked = false;
     get('counts-download').disabled = true;
     get('counts-result').hidden = true;
     table.tBodies[0].replaceChildren();
@@ -39,17 +42,34 @@
     const newNames = new Set(files.new?.columns);
     columns = ready ? files.old.columns.filter(name => newNames.has(name)) : [];
     get('counts-form').hidden = !columns.length;
-    options(get('counts-columns'), columns.slice(0, 100).map(name => [name,name]));
-    if (ready && !columns.includes(key.value)) key.value = columns.length === 1 ? columns[0] : '';
+    if (ready && !key.value && columns.length === 1 && !second.value) key.value = columns[0];
+    for (const input of [key, second]) suggestColumns(input);
     if (failures.length) status.textContent = '无法完成比较。' + failures.join(' ');
     else if (ready && !columns.length) status.textContent = '无法完成比较。两期表头中没有同名编号列。';
+    else if (ready) {
+      const missing = [key, second].find(input => input.value && !columns.includes(input.value));
+      if (missing) status.textContent = missingColumnMessage(missing);
+    }
   }
 
-  // Keep suggestions bounded even for very wide input; typed columns remain available.
-  key.oninput = () => {
-    clearResult();
-    options(get('counts-columns'), columns.filter(name => name.includes(key.value)).slice(0, 100).map(name => [name,name]));
-  };
+  function missingColumnMessage(input) {
+    const action = input === second ? '请重新选择，或清空第二列改用单列。' : '请选择两期表头中都有的编号列。';
+    return '无法完成比较。两期表头没有共同的「' + input.value + '」列。' + action;
+  }
+
+  // Bound the suggestions, but keep every shared column available by typing.
+  function suggestColumns(input) {
+    const other = input === key ? second : key;
+    const names = columns.filter(name => name !== other.value && name.includes(input.value));
+    options(input.list, names.slice(0, 100).map(name => [name, name]));
+  }
+  for (const input of [key, second]) {
+    input.oninput = () => {
+      clearResult();
+      suggestColumns(input);
+    };
+    input.onfocus = () => suggestColumns(input);
+  }
   for (const id of ['counts-min', 'counts-percent']) get(id).oninput = clearResult;
 
   for (const side of periods) {
@@ -62,7 +82,7 @@
       if (sample) {
         for (const period of periods) delete files[period];
         sample = false;
-        key.value = '';
+        key.value = second.value = '';
       }
       const ticket = ++revision[side];
       files[side] = {name:file.name};
@@ -91,41 +111,79 @@
       const error = out.errors[0];
       const span = error.source;
       const where = span ? '第 ' + lineSpan([span.startLine, span.endLine]) + ' 行' : '';
-      const message = error.message.endsWith('empty grouping column ' + key.value) ?
-        '业务编号为空，请补齐后重新比较。' : error.message;
+      const empty = [key.value, second.value].find(field =>
+        field && error.message.endsWith('empty grouping column ' + field));
+      const message = empty ? '业务编号为空，请补齐「' + empty + '」列后重新比较。' : error.message;
       throw Error(name + where + '：' + message);
     }
     file.grouping = {columns:groups, session};
     return session;
   }
 
+  function renderChanges() {
+    const report = latest.report;
+    const all = showAll.checked;
+    const total = all ? report.changes.length : report.alert_count;
+    const limit = 20;
+    const unit = all ? '项变化' : '个提醒';
+    get('counts-detail').textContent = total > limit ?
+      '下表展示前 ' + limit + ' ' + unit + '，共 ' + total + ' ' + unit + '。完整结果可下载。' : '';
+    table.hidden = !total;
+    const header = table.tHead.rows[0];
+    header.replaceChildren();
+    for (const label of [...report.group_by, '上期', '本期', all ? '增减' : '减少']) {
+      const cell = document.createElement('th');
+      cell.scope = 'col';
+      cell.textContent = label;
+      header.append(cell);
+    }
+    const body = table.tBodies[0];
+    body.replaceChildren();
+    for (const item of report.changes) {
+      if (!all && !item.alert) continue;
+      const row = body.insertRow();
+      const delta = item.delta > 0 ? '+' + item.delta : item.delta;
+      for (const value of [...item.key, item.old_count, item.new_count, all ? delta : -item.delta]) {
+        row.insertCell().textContent = value;
+      }
+      if (body.rows.length === limit) break;
+    }
+  }
+
+  showAll.onchange = renderChanges;
+
   function run() {
     clearResult();
-    if (!columns.includes(key.value)) {
-      status.textContent = '无法完成比较。请选择两期表头中都有的编号列。';
-      key.focus();
+    for (const input of [key, second]) {
+      if (input.value && !columns.includes(input.value)) {
+        status.textContent = missingColumnMessage(input);
+        input.focus();
+        return;
+      }
+    }
+    if (key.value === second.value) {
+      status.textContent = '请选择两个不同的列，或清空第二列改用单列。';
+      second.focus();
       return;
     }
     try {
-      const groups = JSON.stringify([key.value]);
+      const groups = JSON.stringify(second.value ? [key.value, second.value] : [key.value]);
       const [before, after] = periods.map(side => countSession(side, groups));
       const out = JSON.parse(compare_group_count_streams(before, after,
         get('counts-min').valueAsNumber, get('counts-percent').valueAsNumber));
       if (!out.complete) throw Error(out.message);
       const r = out.report;
-      get('counts-result-title').textContent = r.alert_count ? r.alert_count + ' 个编号可能漏了记录' : '没有编号达到漏数提醒阈值';
-      get('counts-totals').textContent = '按 ' + key.value + ' 比较：上期 ' + r.old_rows + ' 条，本期 ' + r.new_rows + ' 条。';
-      const limit = 20;
-      get('counts-detail').textContent = r.alert_count > limit ? '下表展示前 ' + limit + ' 个提醒，共 ' + r.alert_count + ' 个。' : '';
-      table.hidden = !r.alert_count;
-      let shown = 0;
-      for (const item of r.changes) {
-        if (!item.alert) continue;
-        const row = table.tBodies[0].insertRow();
-        for (const value of [item.key[0],item.old_count,item.new_count,-item.delta]) row.insertCell().textContent = value;
-        if (++shown === limit) break;
-      }
+      const unit = r.group_by.length === 2 ? '组合' : '编号';
+      get('counts-result-title').textContent = r.alert_count ?
+        r.alert_count + ' 个' + unit + '可能漏了记录' : '没有' + unit + '达到漏数提醒阈值';
+      const fewer = r.changes.reduce((n, item) => n + Number(item.delta < 0), 0);
+      const more = r.changes.length - fewer;
+      const summary = '按 ' + r.group_by.join(' + ') + ' 比较：上期 ' + r.old_rows + ' 条，本期 ' + r.new_rows + ' 条。';
+      get('counts-totals').textContent = summary + (r.changes.length ?
+        '其中 ' + fewer + ' 组减少，' + more + ' 组增加。' : '各组条数相同。');
+      get('counts-show-all').hidden = r.changes.length === r.alert_count;
       latest = out;
+      renderChanges();
       get('counts-download').disabled = false;
       get('counts-result').hidden = false;
       get('counts-result-title').focus();
@@ -138,16 +196,19 @@
     if (latest) download('moonfriction-group-counts.json', 'application/json', JSON.stringify(latest,null,2) + '\n');
   };
   get('counts-form').onsubmit = event => { event.preventDefault(); run(); };
-  get('counts-demo').onclick = () => {
+  function runDemo(data, name, primary, extra = '') {
     sample = true;
     for (const side of periods) {
       revision[side]++;
-      files[side] = snapshot('公交样例 · ' + labels[side], demoFiles[side]);
+      files[side] = snapshot(name + ' · ' + labels[side], data[side]);
     }
+    key.value = primary;
+    second.value = extra;
     refreshFiles();
-    key.value = 'trip_id';
     get('counts-min').value = '1';
     get('counts-percent').value = '0';
     run();
-  };
+  }
+  get('counts-demo').onclick = () => runDemo(demoFiles.bus, '公交样例', 'trip_id');
+  get('counts-store-demo').onclick = () => runDemo(demoFiles.stores, '门店样例', '商品', '门店');
 }

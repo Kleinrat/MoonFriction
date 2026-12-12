@@ -46,8 +46,11 @@ def main(output):
     transit = ROOT / "examples/transit-replay"
     count_example = {side: (transit / period / "stop_times.txt").read_text(encoding="utf-8")
                      for side, period in [("old", "week-1"), ("new", "missing-stop")]}
+    stores = ROOT / "examples/store-counts"
+    store_example = {side: (stores / filename).read_text(encoding="utf-8")
+                     for side, filename in [("old", "before.csv"), ("new", "after.csv")]}
     app += "\n" + (ROOT / "trial/counts.mjs").read_text(encoding="utf-8").replace(
-        "@@COUNTS@@", json.dumps(count_example).replace("<", r"\u003c"))
+        "@@COUNTS@@", json.dumps({"bus": count_example, "stores": store_example}).replace("<", r"\u003c"))
     style = (ROOT / "trial/style.css").read_text(encoding="utf-8")
     policy = (f"default-src 'none'; script-src {digest(app)} data:; style-src {digest(style)}; "
               "connect-src 'none'; base-uri 'none'; form-action 'none'")

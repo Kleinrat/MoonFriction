@@ -35,7 +35,7 @@ def build(out):
     files = {name: ROOT / name for name in ("LICENSE", "NOTICE.md", "package.json", API)}
     files.update({f"scripts/{name}": ROOT / "scripts" / name for name in HOST})
     for directory in ("examples/shop", "examples/broken-foreign-key", "examples/escaped-csv", "examples/row-rules",
-                      "examples/csv-versions", "examples/transit-replay/week-1",
+                      "examples/csv-versions", "examples/store-counts", "examples/transit-replay/week-1",
                       "examples/transit-replay/missing-stop", "third_party"):
         for path in sorted((ROOT / directory).rglob("*")):
             if path.is_file():

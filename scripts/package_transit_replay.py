@@ -21,7 +21,7 @@ def package(destination):
     }
     for name in (*HOST, "benchmark_external.py", "compare_transit_replay.py", "replay_transit.py", "fetch_transit_replay.py", "test_transit_replay.py", "test_csv_counts.py"):
         files["scripts/" + name] = ROOT / "scripts" / name
-    for directory in ("examples/transit-replay", "third_party", "action/notices"):
+    for directory in ("examples/transit-replay", "examples/store-counts", "third_party", "action/notices"):
         for path in sorted((ROOT / directory).rglob("*")):
             if path.is_file():
                 files[path.relative_to(ROOT).as_posix()] = path
@@ -35,7 +35,7 @@ def package(destination):
                 bundle.write(source, name)
             bundle.writestr("README.txt", "需要 Node.js 24 和 Python 3.9 或更高版本。\n"
                             "在解压目录运行 python3 scripts/test_transit_replay.py 即可离线核对三期样例。\n"
-                            "运行 python3 scripts/test_csv_counts.py 可核对班次 T1 的停靠记录减少提醒。\n"
+                            "运行 python3 scripts/test_csv_counts.py 可核对公交缺站和门店分组的条数变化。\n"
                             "完整五期公交数据的下载与复跑命令见 docs/TRANSIT-REPLAY.md。\n")
         extracted = working / "extracted"
         with ZipFile(archive) as bundle:

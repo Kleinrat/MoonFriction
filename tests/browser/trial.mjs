@@ -340,9 +340,67 @@ try {
     await page.locator('#counts-min').fill('2');
     assert.ok(await countsResult.isHidden());
     assert.ok(await page.locator('#counts-download').isDisabled());
+    // Stable product totals can hide a loss at one store and a gain at another.
+    const countsKey = page.locator('#counts-key');
+    const second = page.locator('#counts-second');
+    const compareCounts = btn('按编号比较条数');
+    await page.locator('#counts-store-demo').click();
+    assert.equal(await countsKey.inputValue(),'商品');
+    assert.equal(await second.inputValue(),'门店');
+    assert.deepEqual((await page.locator('#counts-table thead th').allTextContents()).slice(0,2), ['商品','门店']);
+    assert.deepEqual(await countRows.locator('td').allTextContents(), ['001','北店','3','1','2']);
+    assert.match(await page.locator('#counts-totals').innerText(), /1 组减少，1 组增加/);
+    await page.locator('#counts-all').check();
+    assert.deepEqual(await countRows.locator('td').allTextContents(),
+      ['001','北店','3','1','-2','001','南店','1','3','+2']);
+    await page.locator('#counts-all').uncheck();
+    assert.equal(await countRows.count(),1);
+    const storeReport = JSON.parse(await download('下载完整结果 JSON')).report;
+    assert.deepEqual(storeReport.group_by, ['商品','门店']);
+    assert.deepEqual([storeReport.old_rows, storeReport.new_rows, storeReport.alert_count], [6,6,1]);
+    assert.equal(storeReport.changes.find(c => c.key[0] === '001' && c.key[1] === '南店')?.delta, 2);
+    assert.ok(await fits(), 'composite count results overflow on mobile');
+    await page.locator('#counts-percent').fill('67');
+    await compareCounts.click();
+    assert.equal(await countRows.count(),0);
+    await page.locator('#counts-all').check();
+    assert.equal(await countRows.count(),2);
+    await page.locator('#counts-percent').fill('0');
+    await second.fill('');
+    assert.ok(await countsResult.isHidden());
+    await compareCounts.click();
+    assert.match(await countsResult.innerText(), /没有编号达到漏数提醒阈值/);
+    await second.fill('商品');
+    await compareCounts.click();
+    assert.match(await countStatus.innerText(), /不同|重复|相同/);
+    assert.ok(await countsResult.isHidden());
+
+    // Use file uploads to check both ordered key components against reordered headers.
+    await countsFile('old','旧库存.csv','商品,门店,备注\n001,北店,一\n1,北店,二\n');
+    await countsFile('new','新库存.csv','门店,备注,商品\n北店,一,1\n北店,二,1\n');
+    await countsKey.fill('商品');
+    await second.fill('门店');
+    await compareCounts.click();
+    assert.deepEqual(await countRows.locator('td').allTextContents(), ['001','北店','1','0','1']);
+    await countsFile('new','空门店.csv','门店,备注,商品\n,"分成\n两行",001\n');
+    await compareCounts.click();
+    assert.match(await countStatus.innerText(), /空门店\.csv.*第 2–3 行/);
+    assert.ok(await countsResult.isHidden());
+    assert.ok(await page.locator('#counts-download').isDisabled());
+
+    // A replacement file must never silently turn a composite comparison into a product-only one.
+    await countsFile('new','只有商品.csv','商品\n001\n1\n');
+    await countStatus.filter({hasText:'门店'}).waitFor();
+    assert.equal(await second.inputValue(), '门店');
+    assert.ok(await countsResult.isHidden());
+    await second.fill('');
+    await compareCounts.click();
+    const singleReport = JSON.parse(await download('下载完整结果 JSON')).report;
+    assert.deepEqual(singleReport.group_by, ['商品']);
+    assert.equal(singleReport.alert_count, 0);
     assert.deepEqual(unexpected,[]);
     await context.close();
-    console.log((offline ? 'Offline HTML' : 'HTTP site') + ': demo, reverse, custom CSV, duplicate evidence, two-table fixtures, composite-key correction, downloads, group-count thresholds, incomplete inputs and bounded results passed');
+    console.log((offline ? 'Offline HTML' : 'HTTP site') + ': demo, reverse, custom CSV, duplicate evidence, two-table fixtures, composite-key correction, downloads, composite store counts, group-count thresholds, incomplete inputs and bounded results passed');
   }
   assert.deepEqual(errors, []);
 } finally {

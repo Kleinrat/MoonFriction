@@ -10,6 +10,7 @@ priv enum CsvPosition {
 ///|
 /// Opaque JS-host session. Only a partial record and RowValidator state survive a chunk.
 pub struct CsvSession {
+  priv scan_header : ((Array[String]) -> Unit)?
   priv record_limit : Int32
   priv mut record_size : Int32
   priv visit : ((Array[String], Int32, Int32, Int32) -> Unit)?
@@ -101,6 +102,7 @@ fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
     Err(_) => @core.parse_tabular_csv_settings(Json::null()).unwrap()
   }
   let session : CsvSession = {
+    scan_header: None,
     visit: None,
     record_limit: 0,
     record_size: 0,
@@ -167,7 +169,36 @@ fn CsvSession::end_field(self : CsvSession) -> Unit {
 ///|
 fn CsvSession::end_record(self : CsvSession) -> Unit {
   self.end_field()
-  if self.projection is Some(project) {
+  if self.scan_header is Some(header) {
+    if self.line <= 0 || self.first_line <= 0 || self.line < self.first_line {
+      self.error("CSV exceeds the 32-bit physical line limit")
+      return
+    }
+    if !self.saw_header {
+      let used : Map[String, Bool] = Map([])
+      for name in self.record {
+        if name.trim().is_empty() || used.contains(name) {
+          self.error("CSV requires nonempty unique header names", code="header")
+          return
+        }
+        used[name] = true
+      }
+      self.header.append(self.record)
+      self.saw_header = true
+      header(self.record)
+    } else {
+      if self.record.length() != self.header.length() {
+        self.error("unexpected number of columns", code="row-width")
+        return
+      }
+      if self.rows == 2147483647 {
+        self.error("CSV exceeds the 32-bit row limit")
+        return
+      }
+      self.rows += 1
+      self.visit.unwrap()(self.record, self.rows, self.first_line, self.line)
+    }
+  } else if self.projection is Some(project) {
     self.project_disk_row(project)
   } else if self.group_counts is Some(state) {
     self.count_record(state)
@@ -435,4 +466,28 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
         summary.errors.map(e => located(e, session.samples.get(e.row))),
       ),
     } : Json).stringify()
+}
+
+///|
+/// Emit complete records without holding a table. The header callback runs once.
+/// Data row numbers and physical start/end lines are all one-based.
+#export_name("open_record_scan")
+pub fn open_record_scan(
+  name : String,
+  max_record : Int32,
+  header : (FixedArray[String]) -> Unit,
+  row : (FixedArray[String], Int32, Int32, Int32) -> Unit,
+) -> CsvSession {
+  let session = new_csv_session(name, "{}")
+  if max_record <= 0 {
+    session.error("Expected a positive CSV record limit")
+  }
+  {
+    ..session,
+    scan_header: Some(cells => header(FixedArray::from_array(cells))),
+    visit: Some((cells, index, first, last) => {
+      row(FixedArray::from_array(cells), first, last, index)
+    }),
+    record_limit: max_record,
+  }
 }

@@ -1,0 +1,7 @@
+region,id,description
+north,001,item
+north,002,"boxed
+item"
+north,003,item
+south,001,other
+south,002,other

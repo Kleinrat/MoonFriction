@@ -1,0 +1,132 @@
+{
+  "tables": [
+    {
+      "name": "products",
+      "keys": [
+        "region",
+        "id"
+      ]
+    },
+    {
+      "name": "orders",
+      "keys": [
+        "order"
+      ]
+    },
+    {
+      "name": "parcels",
+      "keys": [
+        "parcel"
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "parent": "products",
+      "child": "orders",
+      "references": [
+        "region",
+        "sku"
+      ]
+    },
+    {
+      "parent": "orders",
+      "child": "parcels",
+      "references": [
+        "order"
+      ]
+    }
+  ],
+  "groups": [
+    "region"
+  ],
+  "cycle": "all",
+  "identity": "stable",
+  "window": 4,
+  "min_history": 3,
+  "min_drop": 1,
+  "mad_multiplier": 3,
+  "snapshots": [
+    {
+      "date": "2026-12-01",
+      "revision": 0,
+      "files": {
+        "products": "complete.csv",
+        "orders": "orders.csv",
+        "parcels": "parcels.csv"
+      }
+    },
+    {
+      "date": "2026-12-02",
+      "revision": 0,
+      "files": {
+        "products": "complete.csv",
+        "orders": "orders.csv",
+        "parcels": "parcels.csv"
+      }
+    },
+    {
+      "date": "2026-12-03",
+      "revision": 0,
+      "files": {
+        "products": "complete.csv",
+        "orders": "orders.csv",
+        "parcels": "parcels.csv"
+      }
+    },
+    {
+      "date": "2026-12-04",
+      "revision": 0,
+      "files": {
+        "products": "short.csv",
+        "orders": "orders.csv",
+        "parcels": "parcels.csv"
+      }
+    },
+    {
+      "date": "2026-12-04",
+      "revision": 1,
+      "files": {
+        "products": "partial.csv",
+        "orders": "orders.csv",
+        "parcels": "parcels.csv"
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "revision": 0,
+      "files": {
+        "products": "complete.csv",
+        "orders": "orders.csv",
+        "parcels": "parcels.csv"
+      }
+    },
+    {
+      "date": "2026-12-06",
+      "revision": 0,
+      "files": {
+        "products": "complete.csv",
+        "orders": "orders.csv",
+        "parcels": "parcels.csv"
+      }
+    },
+    {
+      "date": "2026-12-07",
+      "revision": 0,
+      "files": {
+        "products": "swapped.csv",
+        "orders": "orders.csv",
+        "parcels": "parcels.csv"
+      }
+    },
+    {
+      "date": "2026-12-07",
+      "revision": 1,
+      "files": {
+        "products": "complete.csv",
+        "orders": "orders.csv",
+        "parcels": "parcels.csv"
+      }
+    }
+  ]
+}

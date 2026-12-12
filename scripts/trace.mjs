@@ -12,7 +12,7 @@ const MAX_TOTAL_CSV = 64 * 1024 * 1024;
 const decode = (bytes, preserveBOM = false) =>
   new TextDecoder('utf-8', {fatal: true, ignoreBOM: preserveBOM}).decode(bytes);
 
-function shape(object, keys, label) {
+export function shape(object, keys, label) {
   if (!object || typeof object !== 'object' || Array.isArray(object) ||
       Object.keys(object).length !== keys.length ||
       !keys.every(key => Object.hasOwn(object, key))) {
@@ -20,20 +20,20 @@ function shape(object, keys, label) {
   }
 }
 
-function name(value, label) {
+export function name(value, label) {
   if (typeof value !== 'string' || !value.trim()) {
     throw Error(label + ': expected a nonempty string');
   }
 }
 
-function columns(value, label) {
+export function columns(value, label) {
   if (!Array.isArray(value) || !value.length || new Set(value).size !== value.length) {
     throw Error(label + ': expected nonempty, unique column names');
   }
   for (const item of value) name(item, label);
 }
 
-function relativePath(value, label) {
+export function relativePath(value, label) {
   name(value, label);
   if (!safe_resource_path(value) || path.isAbsolute(value) ||
       /[\\\x00-\x1f\x7f]/.test(value)) {
@@ -46,7 +46,7 @@ function relativePath(value, label) {
   }
 }
 
-function validatePlan(plan) {
+export function validatePlan(plan) {
   shape(plan, ['tables', 'relationships'], 'Plan');
   if (!Array.isArray(plan.tables) || !plan.tables.length || !Array.isArray(plan.relationships)) {
     throw Error('Plan must declare at least one table and an array of relationships');
@@ -82,7 +82,7 @@ function validatePlan(plan) {
   }
 }
 
-async function readRegular(file, max, label) {
+export async function readRegular(file, max, label) {
   const info = await stat(file);
   if (!info.isFile() || info.size > max) {
     throw Error(label + ': expected a regular file of at most ' + max + ' bytes');
@@ -93,6 +93,13 @@ async function readRegular(file, max, label) {
 }
 
 export async function traceCsv(args) {
+  const external = args.includes('--external');
+  let options;
+  if (external) {
+    const {diskOptions} = await import('./disk-csv.mjs');
+    options = diskOptions(args);
+    args = options.args;
+  }
   if (args.length !== 1 || !args[0] || args[0].startsWith('--')) {
     throw Error('Usage: csv trace PLAN.json');
   }
@@ -100,6 +107,10 @@ export async function traceCsv(args) {
   const base = path.dirname(manifest);
   const plan = JSON.parse(decode(await readRegular(manifest, MAX_PLAN, 'Plan')));
   validatePlan(plan);
+  if (external) {
+    const {traceExternal} = await import('./trace-external.mjs');
+    return traceExternal(plan, base, options);
+  }
   const session = open_csv_trace();
   let loadedBytes = 0;
   for (const table of plan.tables) {

@@ -12,6 +12,8 @@ pub fn add_trace_csv(CsvTraceInput, LookupCsv) -> Unit
 
 pub fn check_mixed_descriptor_json(String) -> String
 
+pub fn classify_manifest_external(Bool, Int32, Bool, String, String, String, String, Bool) -> Int32
+
 pub fn compare_group_count_streams(CsvSession, CsvSession, Int32, Int32) -> String
 
 pub fn compare_versions_json(LookupCsv, LookupCsv, String) -> String
@@ -40,15 +42,25 @@ pub fn lookup_columns_json(LookupCsv) -> String
 
 pub fn lookup_preview_json(LookupCsv, String) -> String
 
+pub fn manifest_external_next_number(String, String) -> Bool
+
+pub fn manifest_external_projection_error(@core.ManifestExternalProjection) -> String
+
+pub fn manifest_external_value_columns(@core.ManifestExternalProjection) -> FixedArray[String]
+
 pub fn merge_diagnosis_row(@core.CsvMergeCursor, String, Bool, Bool, String, String) -> Unit
 
 pub fn merge_disk_runs(Int32, (Int32) -> String, (String) -> Unit) -> Unit
+
+pub fn monitor_csv_json(CsvTraceInput, String) -> String
 
 pub fn new_diagnosis_merge((String, String) -> Unit, (String, String, String, String, String, String) -> Unit) -> @core.CsvMergeCursor
 
 pub fn new_disk_cursor() -> @core.ExternalKeyCursor
 
 pub fn new_disk_run() -> @core.ExternalRun
+
+pub fn new_manifest_external_projection(FixedArray[String], FixedArray[String], FixedArray[String]) -> @core.ManifestExternalProjection
 
 pub fn open_csv_normalizer(String, String, (String) -> Unit) -> CsvSession
 
@@ -68,11 +80,15 @@ pub fn open_group_count_csv(String, String) -> CsvSession
 
 pub fn open_lookup_csv(String, String) -> LookupCsv
 
+pub fn open_record_scan(String, Int32, (FixedArray[String]) -> Unit, (FixedArray[String], Int32, Int32, Int32) -> Unit) -> CsvSession
+
 pub fn open_schema_impact_csv(String, String, String, String, Int32) -> CsvSession
 
 pub fn open_snapshot_csv(SnapshotHandle, Int32, Bool, Int32, String, (String, String, Int32, Int32, Int32) -> Unit, (String, Int32, Int32) -> Unit) -> CsvSession
 
 pub fn open_snapshot_plan(String, String, String) -> SnapshotHandle
+
+pub fn project_manifest_external_row(@core.ManifestExternalProjection, FixedArray[String], Bool, (FixedArray[String], FixedArray[String], FixedArray[String], Bool) -> Unit) -> Bool
 
 pub fn push_csv_chunk(CsvSession, String) -> Bool
 
@@ -94,11 +110,17 @@ pub fn snapshot_plan_info(SnapshotHandle) -> String
 
 pub fn trace_csv_json(CsvTraceInput, String) -> String
 
+pub fn trace_disk_identity(Bool, Int32, Int32) -> Int32
+
+pub fn trace_disk_relation(Int32, Int32, Bool, Int32, Bool) -> Int32
+
 pub fn validate_data_package_profiles_json(String, String) -> String
 
 pub fn validate_json(String) -> String
 
 pub fn validate_json_files(String, String) -> String
+
+pub fn validate_manifest_external_record(@core.ManifestExternalProjection, FixedArray[String], FixedArray[String], String) -> Bool
 
 pub fn validate_mixed_json(String, String) -> String
 

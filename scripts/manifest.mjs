@@ -111,17 +111,27 @@ function validateEnvelope(envelope, pin) {
       strings(g.group) && boundedInt(g.count) && g.count > 0)) {
     throw Error('Invalid manifest snapshot structure');
   }
+  let lastEnd = 1 + s.header.reduce((n,c) => n + (c.match(/\r\n|\r|\n/g)?.length ?? 0), 0);
+  for (const {lines:[lo,hi]} of s.records) {
+    if (lo!==lastEnd+1 || hi<lo) throw Error('Invalid manifest physical line span');
+    lastEnd=hi;
+  }
+  if (lastEnd>p.file_bytes) throw Error('Physical lines exceed producer file bytes');
   // MoonBit separately validates selected columns, record identities/spans
   // and recomputes the complete partition ledger before any diagnosis.
   return p;
 }
 
 export async function manifestCsv(args) {
+  if (args.includes('--external')) {
+    return (await import('./manifest-external.mjs')).manifestExternal(args, parseOptions);
+  }
   const [operation, first, second, ...options] = args;
   if (!first || !second || first.startsWith('--') || second.startsWith('--')) {
     throw Error('Expected csv manifest create SOURCE.csv MANIFEST.json or csv manifest verify MANIFEST.json RECEIVED.csv');
   }
   if (operation === 'create') {
+    if (!path.basename(first).trim()) throw Error('Empty producer source name');
     const config = parseOptions(options, ['--batch-id','--key','--group']);
     const batch = config.get('--batch-id')?.[0];
     const keys = config.get('--key');

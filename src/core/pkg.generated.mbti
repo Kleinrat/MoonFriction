@@ -39,9 +39,15 @@ pub fn input_from_json(String, String) -> Result[JsonInputTable, String]
 
 pub fn kind_label(FieldType) -> String
 
+pub fn manifest_external_category(Bool, Int32, Bool, String, String, String, String, Bool) -> Int32
+
+pub fn manifest_external_next_number(String, String) -> Bool
+
 pub fn manifest_snapshot(LookupTable, Array[String], Array[String], Bool) -> Result[ManifestInputSnapshot, String]
 
 pub fn merge_external_runs(Int32, (Int32) -> String, (String) -> Unit) -> Unit
+
+pub fn monitor_csv_step(Array[TraceTableInput], Array[TraceRelationship], Array[String], Array[VolumeSample], stable_keys? : Bool, watch? : Array[ReferenceWatch], min_history? : Int32, min_drop? : Int32, mad_multiplier? : Int32) -> Result[CsvMonitorStep, String]
 
 pub fn normalize_temporal(String, String) -> Result[String, String]
 
@@ -65,6 +71,8 @@ pub fn reconcile_issue_sarif(LookupTable, Array[String], LookupTable, Array[Stri
 
 pub fn reconcile_tables(LookupTable, Array[String], LookupTable, Array[String], max_examples? : Int32, trim_keys? : Bool) -> Result[LookupReport, String]
 
+pub fn review_volumes(Array[VolumeSample], VolumeSample, min_history? : Int32, min_drop? : Int32, mad_multiplier? : Int32) -> Result[VolumeReview, String]
+
 pub fn safe_resource_path(String) -> Bool
 
 pub fn supports_temporal_format(String, String) -> Bool
@@ -72,6 +80,10 @@ pub fn supports_temporal_format(String, String) -> Bool
 pub fn temporal_order(String, String, String) -> Int32?
 
 pub fn trace_csv_dependencies(Array[TraceTableInput], Array[TraceRelationship]) -> Result[CsvTraceReport, String]
+
+pub fn trace_disk_identity(Bool, Int32, Int32) -> Int32
+
+pub fn trace_disk_relation(Int32, Int32, Bool, Int32, Bool) -> Int32
 
 pub fn validate_foreign_key(Table, Array[String], Table, Array[String]) -> Array[Diagnostic]
 
@@ -205,6 +217,17 @@ pub(all) struct CsvMissingRecord {
   reason : String
   affected_keys : Array[Array[String]]
 }
+
+#derive(@json.ToJson)
+pub(all) struct CsvMonitorStep {
+  sample : VolumeSample
+  volume : VolumeReview
+  missing : Array[CsvMissingRecord]
+  missing_sequences : Array[ManifestSequence]
+  unverified : Array[UnverifiedReference]
+  trace : CsvTraceReport
+}
+pub fn CsvMonitorStep::is_clean(Self) -> Bool
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CsvMovedRecord {
@@ -507,6 +530,19 @@ pub(all) struct ManifestAmbiguity {
   received : Array[ManifestRecord]
 }
 
+pub(all) struct ManifestExternalProjection {
+  key_positions : Array[Int32]
+  group_positions : Array[Int32]
+  value_positions : Array[Int32]
+  value_columns : Array[String]
+  key_group_overlap : Array[(Int32, Int32)]
+  width : Int32
+  error : String
+}
+pub fn ManifestExternalProjection::new(Array[String], Array[String], Array[String]) -> Self
+pub fn ManifestExternalProjection::project(Self, Array[String], Bool, (Array[String], Array[String], Array[String], Bool) -> Unit) -> Bool
+pub fn ManifestExternalProjection::valid_record(Self, Array[String], Array[String], String) -> Bool
+
 #derive(@json.ToJson)
 pub(all) struct ManifestGap {
   kind : String
@@ -657,6 +693,12 @@ pub(all) struct ReferenceImpact {
   parent_conflicts : Array[CsvKeyConflict]
 }
 pub fn ReferenceImpact::is_clean(Self) -> Bool
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct ReferenceWatch {
+  relationship : Int32
+  key : Array[String]
+}
 
 pub(all) struct RelationshipReport {
   errors : Array[Diagnostic]
@@ -874,6 +916,12 @@ pub(all) struct TraceTableReport {
   mut potential_affected_rows : Int32
 }
 
+#derive(@json.ToJson)
+pub(all) struct UnverifiedReference {
+  watch : ReferenceWatch
+  reason : String
+}
+
 pub struct ValidationPlan {
   // private fields
 }
@@ -881,6 +929,30 @@ pub fn ValidationPlan::estimate(Self, Map[String, Int32]) -> Result[Relationship
 pub fn ValidationPlan::explain(Self) -> @json.Json
 pub fn ValidationPlan::new(Descriptor) -> Result[Self, Array[Diagnostic]]
 pub fn ValidationPlan::validate(Self, Array[Table]) -> RelationshipReport
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct VolumeFinding {
+  group : Array[String]
+  observed : Int32
+  median : Double
+  mad : Double
+  drop : Double
+  alert : Bool
+}
+
+#derive(@json.ToJson)
+pub(all) struct VolumeReview {
+  ready : Bool
+  history_size : Int32
+  total : VolumeFinding?
+  drops : Array[VolumeFinding]
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct VolumeSample {
+  total : Int32
+  partitions : Array[ManifestPartition]
+}
 
 // Type aliases
 

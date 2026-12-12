@@ -1,0 +1,200 @@
+{
+  "format": "moonfriction.csv-delivery-manifest.v1",
+  "payload": {
+    "batch_id": "BATCH-2026-12-01",
+    "source_name": "producer.csv",
+    "file_sha256": "2d78beddd2fe6dd0d46500cb94b89827cbdd38d5a6495b34c4a4eb1c388b9aef",
+    "file_bytes": 371,
+    "snapshot": {
+      "header": [
+        "tenant",
+        "order",
+        "date",
+        "store",
+        "note",
+        "amount"
+      ],
+      "keys": [
+        "tenant",
+        "order"
+      ],
+      "groups": [
+        "date",
+        "store"
+      ],
+      "value_columns": [
+        "amount",
+        "note"
+      ],
+      "row_count": 9,
+      "partitions": [
+        {
+          "group": [
+            "2026-12-01",
+            "east"
+          ],
+          "count": 2
+        },
+        {
+          "group": [
+            "2026-12-01",
+            "north"
+          ],
+          "count": 5
+        },
+        {
+          "group": [
+            "2026-12-01",
+            "south"
+          ],
+          "count": 1
+        },
+        {
+          "group": [
+            "2026-12-01",
+            "west"
+          ],
+          "count": 1
+        }
+      ],
+      "records": [
+        {
+          "key": [
+            "A",
+            "001"
+          ],
+          "group": [
+            "2026-12-01",
+            "north"
+          ],
+          "lines": [
+            2,
+            2
+          ],
+          "value_sha256": "5e890d77300aabe22e90f40d726a92b6aa78eefbb53b41c122728bb3ed5b4a75"
+        },
+        {
+          "key": [
+            "A",
+            "002"
+          ],
+          "group": [
+            "2026-12-01",
+            "north"
+          ],
+          "lines": [
+            3,
+            3
+          ],
+          "value_sha256": "6e24bc9e8e403ca53634a201d7caeeaa4c29bd5e50e22350f115a189fcdef99f"
+        },
+        {
+          "key": [
+            "A",
+            "003"
+          ],
+          "group": [
+            "2026-12-01",
+            "south"
+          ],
+          "lines": [
+            4,
+            4
+          ],
+          "value_sha256": "1b99a6429892f1c8cfb46dcf084dd9efc4faf04da4ac7453633203ec59a8d70e"
+        },
+        {
+          "key": [
+            "A",
+            "004"
+          ],
+          "group": [
+            "2026-12-01",
+            "west"
+          ],
+          "lines": [
+            5,
+            5
+          ],
+          "value_sha256": "bac5e48c335e29855ce96f75f949d88f605e83b4def5b32e2fa758a51a0b462e"
+        },
+        {
+          "key": [
+            "A",
+            "005"
+          ],
+          "group": [
+            "2026-12-01",
+            "east"
+          ],
+          "lines": [
+            6,
+            6
+          ],
+          "value_sha256": "84becaa54a9fdaf219e73cb587ddf189aaea41f53a08c1980080c3a24eac5709"
+        },
+        {
+          "key": [
+            "A",
+            "006"
+          ],
+          "group": [
+            "2026-12-01",
+            "east"
+          ],
+          "lines": [
+            7,
+            7
+          ],
+          "value_sha256": "4189d82e08d9ea2374faae40e3deaeb0dde2d706d9fa4c8d4ecce44bfaa0bfed"
+        },
+        {
+          "key": [
+            "B",
+            "001"
+          ],
+          "group": [
+            "2026-12-01",
+            "north"
+          ],
+          "lines": [
+            8,
+            9
+          ],
+          "value_sha256": "e049a306af8dcd74668742027ce7a06b7dc7dabb420ae7f50b13cd954f897618"
+        },
+        {
+          "key": [
+            "B",
+            "002"
+          ],
+          "group": [
+            "2026-12-01",
+            "north"
+          ],
+          "lines": [
+            10,
+            10
+          ],
+          "value_sha256": "e9c28d3769686c3f865fb25ee205f13739674231e6fb51b4b43181f2f18da067"
+        },
+        {
+          "key": [
+            "B",
+            "003"
+          ],
+          "group": [
+            "2026-12-01",
+            "north"
+          ],
+          "lines": [
+            11,
+            11
+          ],
+          "value_sha256": "7dc4ab3f4f2f874f7d774cc9350b366c7cbc7af2a20d0dbba62a5ff55ae6030a"
+        }
+      ]
+    }
+  },
+  "manifest_sha256": "a3448f9157c317f2d698cf856033fa3ffe22af0a005cbf9308968a5856aeafc3"
+}

@@ -4,3 +4,6 @@ examples/csv-versions/new-products.csv text eol=lf
 examples/row-rules/cycles.csv text eol=lf
 action/validator.mjs text eol=lf linguist-generated=true
 action/notices/* text eol=lf
+# The producer digest covers exact bytes, including line endings.
+examples/csv-manifest/*.csv text eol=lf
+examples/csv-trace/**/*.csv text eol=lf

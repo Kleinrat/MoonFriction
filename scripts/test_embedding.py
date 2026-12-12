@@ -27,8 +27,12 @@ CASES_029 = {
 }
 
 CASES_030 = {**CASES_029, "examples/counts-consumer": ["T1: 3 -> 2"]}
-CURRENT_CASES = {**CASES_030, "examples/diagnosis-consumer": [
+CASES_031 = {**CASES_030, "examples/diagnosis-consumer": [
     "group alerts: 0", "missing 001 at line 2 affects order A",
+]}
+
+CURRENT_CASES = {**CASES_031, "examples/trace-consumer": [
+    "source -> extract (1): direct_broken", "source -> export (2): potential_downstream",
 ]}
 
 
@@ -101,6 +105,7 @@ def main():
                 "0.30.2": CASES_030,
                 "0.30.3": CASES_030,
                 "0.30.7": CASES_030,
+                "0.31.0": CASES_031,
             }.get(args.upgrade_from, CASES_028)
             baseline = exercise(work / "baseline", args.upgrade_from, cases)
             historical_sources = {case: baseline / case / "main.mbt" for case in cases}

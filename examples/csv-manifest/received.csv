@@ -1,0 +1,9 @@
+tenant,order,date,store,note,amount
+A,001,2026-12-01,north,normal,12
+A,202,2026-12-01,north,rekey candidate,15
+A,004,2026-12-01,east,moved,20
+A,005,2026-12-01,east,new note,25
+A,006,2026-12-01,east,duplicate candidate,30
+A,006,2026-12-01,east,duplicate candidate,31
+B,001,2026-12-01,north,"multi
+line",31

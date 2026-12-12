@@ -1,0 +1,17 @@
+{
+  "tables": [
+    {"name":"products","before":"before/products.csv","after":"after/products.csv","keys":["region","sku"]},
+    {"name":"orders","before":"before/orders.csv","after":"after/orders.csv","keys":["order_id"]},
+    {"name":"shipments","before":"before/shipments.csv","after":"after/shipments.csv","keys":["shipment_id"]},
+    {"name":"events","before":"before/events.csv","after":"after/events.csv","keys":["event_id"]},
+    {"name":"audits","before":"before/audits.csv","after":"after/audits.csv","keys":["audit_id"]}
+  ],
+  "relationships": [
+    {"parent":"products","child":"orders","references":["region","sku"]},
+    {"parent":"orders","child":"shipments","references":["order_id"]},
+    {"parent":"shipments","child":"events","references":["shipment_id"]},
+    {"parent":"orders","child":"events","references":["order_id"]},
+    {"parent":"events","child":"shipments","references":["first_event"]},
+    {"parent":"events","child":"audits","references":["event_id"]}
+  ]
+}

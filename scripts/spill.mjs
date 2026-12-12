@@ -7,7 +7,7 @@ import {new_disk_run, add_disk_line, flush_disk_run, merge_disk_runs} from '../_
 const block = 64 * 1024;
 const fanIn = 8;
 
-function reader(run, maxLine) {
+export function reader(run, maxLine) {
   const fd = openSync(run.path, 'r');
   const buffer = Buffer.allocUnsafe(block);
   const decoder = new StringDecoder('utf8');

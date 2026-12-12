@@ -162,13 +162,7 @@ pub fn diagnose_csv_versions(
       (Some(i), None) => {
         let b = balance(old_group(i))
         b.missing += 1
-        let reason = if b.new_count == 0 {
-          "group_disappeared"
-        } else if b.new_count < b.old_count {
-          "group_decreased"
-        } else {
-          "count_offset"
-        }
+        let reason = b.loss_reason()
         let affected_keys = []
         if related is Some(_) {
           affected[key] = affected_keys

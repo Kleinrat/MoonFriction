@@ -39,6 +39,8 @@ pub fn input_from_json(String, String) -> Result[JsonInputTable, String]
 
 pub fn kind_label(FieldType) -> String
 
+pub fn manifest_snapshot(LookupTable, Array[String], Array[String], Bool) -> Result[ManifestInputSnapshot, String]
+
 pub fn merge_external_runs(Int32, (Int32) -> String, (String) -> Unit) -> Unit
 
 pub fn normalize_temporal(String, String) -> Result[String, String]
@@ -69,6 +71,8 @@ pub fn supports_temporal_format(String, String) -> Bool
 
 pub fn temporal_order(String, String, String) -> Int32?
 
+pub fn trace_csv_dependencies(Array[TraceTableInput], Array[TraceRelationship]) -> Result[CsvTraceReport, String]
+
 pub fn validate_foreign_key(Table, Array[String], Table, Array[String]) -> Array[Diagnostic]
 
 pub fn validate_json_package(Descriptor, Array[JsonInputTable]) -> PackageReport
@@ -84,6 +88,8 @@ pub fn validate_primary_key(Table, Array[String], on_duplicate? : (String, Int32
 pub fn validate_table(String, Array[Field], Array[String], Array[Array[String]], missing_values? : Array[String], row_rules? : Array[RowRule]) -> TableReport
 
 pub fn validate_table_schema(String, TableSchema, Array[String], Array[Array[String]], missing_values? : Array[String]?) -> TableReport
+
+pub fn verify_csv_manifest(ManifestSnapshot, ManifestSnapshot) -> Result[ManifestVerification, String]
 
 pub fn write_reconcile_issue_sarif(LookupTable, Array[String], LookupTable, Array[String], (String) -> Unit, master_uri~ : String, detail_uri~ : String, trim_keys? : Bool) -> Result[Bool, String]
 
@@ -173,6 +179,8 @@ pub(all) struct CsvGroupBalance {
   mut conflict_old : Int32
   mut conflict_new : Int32
 }
+pub fn CsvGroupBalance::alert(Self, Int32, Int32) -> Bool
+pub fn CsvGroupBalance::loss_reason(Self) -> String
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CsvKeyConflict {
@@ -181,6 +189,13 @@ pub(all) struct CsvKeyConflict {
   old_lines : Array[(Int32, Int32)]
   new_lines : Array[(Int32, Int32)]
 }
+
+pub struct CsvMergeCursor {
+  // private fields
+}
+pub fn CsvMergeCursor::feed(Self, String, Bool, Bool, String, String) -> Unit
+pub fn CsvMergeCursor::finish(Self) -> Unit
+pub fn CsvMergeCursor::new((String, String) -> Unit, (String, String, String, String, String, String) -> Unit) -> Self
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CsvMissingRecord {
@@ -206,6 +221,14 @@ pub(all) struct CsvSnapshotRow {
   lines : (Int32, Int32)
   values : Map[String, String]
 }
+
+#derive(@json.ToJson)
+pub(all) struct CsvTraceReport {
+  tables : Array[TraceTableReport]
+  relationships : Array[TraceRelationshipReport]
+  roots : Array[TraceRootReport]
+}
+pub fn CsvTraceReport::is_clean(Self) -> Bool
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CsvVersionDiff {
@@ -476,6 +499,127 @@ pub fn LookupTable::columns(Self) -> Array[String]
 pub fn LookupTable::from_csv(String, String) -> Result[Self, String]
 pub fn LookupTable::preview_keys(Self, Array[String]) -> Result[LookupPreview, String]
 
+#derive(@json.ToJson)
+pub(all) struct ManifestAmbiguity {
+  key : Array[String]
+  reason : String
+  expected : Array[ManifestRecord]
+  received : Array[ManifestRecord]
+}
+
+#derive(@json.ToJson)
+pub(all) struct ManifestGap {
+  kind : String
+  expected_rows : Int32
+  expected_lines : (Int32, Int32)
+  first_key : Array[String]
+  last_key : Array[String]
+  previous_received_lines : Array[(Int32, Int32)]
+  next_received_lines : Array[(Int32, Int32)]
+}
+
+#derive(@json.ToJson)
+pub(all) struct ManifestInputRecord {
+  key : Array[String]
+  group : Array[String]
+  lines : (Int32, Int32)
+  values : Array[String]
+}
+
+#derive(@json.ToJson)
+pub(all) struct ManifestInputSnapshot {
+  header : Array[String]
+  keys : Array[String]
+  groups : Array[String]
+  value_columns : Array[String]
+  row_count : Int32
+  partitions : Array[ManifestPartition]
+  records : Array[ManifestInputRecord]
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct ManifestPartition {
+  group : Array[String]
+  count : Int32
+}
+
+#derive(@json.ToJson)
+pub(all) struct ManifestPartitionBalance {
+  group : Array[String]
+  expected_count : Int32
+  received_count : Int32
+  missing_count : Int32
+  added_count : Int32
+  moved_out : Int32
+  moved_in : Int32
+  ambiguous_expected : Int32
+  ambiguous_received : Int32
+  disappeared : Bool
+  count_offset : Bool
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct ManifestRecord {
+  key : Array[String]
+  group : Array[String]
+  lines : (Int32, Int32)
+  value_sha256 : String
+}
+
+#derive(@json.ToJson)
+pub(all) struct ManifestRecordChange {
+  key : Array[String]
+  expected : ManifestRecord
+  received : ManifestRecord
+}
+
+#derive(@json.ToJson)
+pub(all) struct ManifestRekeySuspicion {
+  hypothesis : String
+  expected : Array[ManifestRecord]
+  received : Array[ManifestRecord]
+  ambiguous : Bool
+}
+
+#derive(@json.ToJson)
+pub(all) struct ManifestSequence {
+  group : Array[String]
+  first_key : Array[String]
+  last_key : Array[String]
+  count : Int32
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct ManifestSnapshot {
+  header : Array[String]
+  keys : Array[String]
+  groups : Array[String]
+  value_columns : Array[String]
+  row_count : Int32
+  partitions : Array[ManifestPartition]
+  records : Array[ManifestRecord]
+}
+
+#derive(@json.ToJson)
+pub(all) struct ManifestVerification {
+  expected_rows : Int32
+  received_rows : Int32
+  expected_header : Array[String]
+  received_header : Array[String]
+  value_comparison_available : Bool
+  missing : Array[ManifestRecord]
+  added : Array[ManifestRecord]
+  moved : Array[ManifestRecordChange]
+  value_changed : Array[ManifestRecordChange]
+  ambiguous : Array[ManifestAmbiguity]
+  group_balances : Array[ManifestPartitionBalance]
+  missing_ranges : Array[ManifestGap]
+  missing_sequences : Array[ManifestSequence]
+  rekey_suspicions : Array[ManifestRekeySuspicion]
+  prefix_truncation_candidate : Bool
+}
+pub fn ManifestVerification::is_clean(Self) -> Bool
+
 #derive(@debug.Debug)
 pub(all) struct NumericFormat {
   bare : Bool
@@ -660,6 +804,74 @@ pub fn TabularCsvSettings::missing_values(Self, Array[String]) -> Array[String]
 pub(all) struct TabularResourceInput {
   name : String
   parts : Array[String]
+}
+
+#derive(@json.ToJson)
+pub(all) struct TraceAffected {
+  kind : String
+  hops : Int32
+  target : TraceRecord
+  path : Array[TracePathStep]
+}
+
+#derive(@json.ToJson)
+pub(all) struct TracePathStep {
+  record : TraceRecord
+  relationship_index : Int32?
+}
+
+#derive(@json.ToJson)
+pub(all) struct TraceRecord {
+  table : String
+  key : Array[String]
+  before_file : String
+  after_file : String
+  old_lines : (Int32, Int32)?
+  new_lines : (Int32, Int32)?
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct TraceRelationship {
+  parent : String
+  child : String
+  references : Array[String]
+}
+
+#derive(@json.ToJson)
+pub(all) struct TraceRelationshipReport {
+  relationship : TraceRelationship
+  findings : Array[ReferenceChange]
+  current_matched_links : Int32
+  excluded_conflicted_links : Int32
+}
+
+#derive(@json.ToJson)
+pub(all) struct TraceRootReport {
+  root : TraceRecord
+  affected : Array[TraceAffected]
+}
+
+pub(all) struct TraceTableInput {
+  name : String
+  before : LookupTable
+  after : LookupTable
+  keys : Array[String]
+}
+
+#derive(@json.ToJson)
+pub(all) struct TraceTableReport {
+  table : String
+  before_file : String
+  after_file : String
+  keys : Array[String]
+  old_rows : Int32
+  new_rows : Int32
+  added : Int32
+  removed : Int32
+  retained : Int32
+  conflicts : Array[CsvKeyConflict]
+  mut direct_affected_rows : Int32
+  mut potential_affected_rows : Int32
 }
 
 pub struct ValidationPlan {

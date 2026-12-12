@@ -1,0 +1,5 @@
+event_id,shipment_id,order_id,note
+E2,S2,B,dispatched
+E1,S1,A,"dispatch
+confirmed"
+E3,S1,A,scanned

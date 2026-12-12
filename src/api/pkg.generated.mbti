@@ -8,17 +8,25 @@ import {
 // Values
 pub fn add_disk_line(@core.ExternalRun, String) -> Unit
 
+pub fn add_trace_csv(CsvTraceInput, LookupCsv) -> Unit
+
 pub fn check_mixed_descriptor_json(String) -> String
 
 pub fn compare_group_count_streams(CsvSession, CsvSession, Int32, Int32) -> String
 
 pub fn compare_versions_json(LookupCsv, LookupCsv, String) -> String
 
+pub fn create_csv_manifest_json(LookupCsv, String, String, Bool) -> String
+
 pub fn diagnose_versions_json(LookupCsv, LookupCsv, LookupCsv, LookupCsv, String) -> String
+
+pub fn diagnosis_balance(String, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32) -> String
 
 pub fn disk_plan_info(DiskPlan) -> String
 
 pub fn finish_csv_stream(CsvSession) -> String
+
+pub fn finish_diagnosis_merge(@core.CsvMergeCursor) -> Unit
 
 pub fn flush_disk_run(@core.ExternalRun, (String) -> Unit) -> Unit
 
@@ -32,7 +40,11 @@ pub fn lookup_columns_json(LookupCsv) -> String
 
 pub fn lookup_preview_json(LookupCsv, String) -> String
 
+pub fn merge_diagnosis_row(@core.CsvMergeCursor, String, Bool, Bool, String, String) -> Unit
+
 pub fn merge_disk_runs(Int32, (Int32) -> String, (String) -> Unit) -> Unit
+
+pub fn new_diagnosis_merge((String, String) -> Unit, (String, String, String, String, String, String) -> Unit) -> @core.CsvMergeCursor
 
 pub fn new_disk_cursor() -> @core.ExternalKeyCursor
 
@@ -43,6 +55,10 @@ pub fn open_csv_normalizer(String, String, (String) -> Unit) -> CsvSession
 pub fn open_csv_stream(String, String, String, String, Int32) -> CsvSession
 
 pub fn open_csv_stream_dialect(String, String, String, Int32) -> CsvSession
+
+pub fn open_csv_trace() -> CsvTraceInput
+
+pub fn open_diagnosis_projection(String, String, String, Int32, (String, Bool, String, Int32, Int32) -> Unit) -> CsvSession
 
 pub fn open_disk_csv(DiskPlan, Int32, Int32, Int32, String, Int32, (String) -> Unit, (Int32, String, Int32, Int32) -> Unit) -> CsvSession
 
@@ -76,6 +92,8 @@ pub fn schema_diff_json(String, String) -> String
 
 pub fn snapshot_plan_info(SnapshotHandle) -> String
 
+pub fn trace_csv_json(CsvTraceInput, String) -> String
+
 pub fn validate_data_package_profiles_json(String, String) -> String
 
 pub fn validate_json(String) -> String
@@ -86,12 +104,18 @@ pub fn validate_mixed_json(String, String) -> String
 
 pub fn validate_profiled_tables_json(String, String, String, String) -> String
 
+pub fn verify_csv_manifest_json(String, String) -> String
+
 pub fn write_reconcile_csv_sarif(LookupCsv, LookupCsv, String, String, Bool, String, String, (String) -> Unit) -> String
 
 // Errors
 
 // Types and methods
 pub struct CsvSession {
+  // private fields
+}
+
+pub struct CsvTraceInput {
   // private fields
 }
 

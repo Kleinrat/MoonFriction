@@ -16,6 +16,7 @@ pub struct CsvSession {
   priv impact : @core.SchemaImpact?
   priv validator : @core.RowValidator?
   priv normalizer : CsvNormalizer?
+  priv projection : DiskProjection?
   priv group_counts : CsvGroupCounts?
   priv header : Array[String]
   priv name : String
@@ -105,6 +106,7 @@ fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
     record_size: 0,
     validator: None,
     normalizer: None,
+    projection: None,
     group_counts: None,
     impact: None,
     header: [],
@@ -165,7 +167,9 @@ fn CsvSession::end_field(self : CsvSession) -> Unit {
 ///|
 fn CsvSession::end_record(self : CsvSession) -> Unit {
   self.end_field()
-  if self.group_counts is Some(state) {
+  if self.projection is Some(project) {
+    self.project_disk_row(project)
+  } else if self.group_counts is Some(state) {
     self.count_record(state)
   } else if self.normalizer is Some(writer) {
     let width = self.record.length()
@@ -408,7 +412,9 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
   if session.group_counts is Some(state) {
     state.finished = true
   }
-  if session.visit is Some(_) || session.group_counts is Some(_) {
+  if session.visit is Some(_) ||
+    session.group_counts is Some(_) ||
+    session.projection is Some(_) {
     return (
       {
         "ok": true,

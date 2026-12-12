@@ -531,6 +531,7 @@ async function compareCsvFiles(operation, args) {
 }
 
 async function diagnoseCsvFiles(args) {
+  const disk = new Map();
   // All input paths must precede the flags: accept exactly two or four, never three.
   const firstOption = args.findIndex(arg => arg.startsWith('--'));
   const count = firstOption === -1 ? args.length : firstOption;
@@ -552,6 +553,13 @@ async function diagnoseCsvFiles(args) {
       columns.get(flag).push(value);
       continue;
     }
+    if (eq === -1 && ['--external', '--memory-mib', '--cache-dir', '--temp-dir'].includes(flag)) {
+      if (disk.has(flag)) throw Error('Repeated option: ' + flag);
+      const value = flag === '--external' ? true : args[i++];
+      if (!value || (value !== true && value.startsWith('--'))) throw Error('Missing value for ' + flag);
+      disk.set(flag, value);
+      continue;
+    }
     if (eq !== -1 || !['--min-drop', '--min-drop-percent'].includes(flag) || limits.has(flag)) {
       throw Error('Unknown or repeated option: ' + token);
     }
@@ -571,6 +579,14 @@ async function diagnoseCsvFiles(args) {
   } else if (child_keys.length || references.length) {
     throw Error('--child-key and --ref require OLD_CHILD.csv and NEW_CHILD.csv');
   }
+  const options = {keys, groups, child_keys, references,
+    min_loss: limits.get('--min-drop') ?? 1, min_percent: limits.get('--min-drop-percent') ?? 0};
+  if (disk.size) {
+    if (!disk.has('--external') || count !== 2) throw Error('External diagnosis requires --external and two input files');
+    const {diagnoseExternal} = await import('./diagnose-external.mjs');
+    process.exitCode = await diagnoseExternal(files, options, disk);
+    return null;
+  }
   const handles = await Promise.all(files.map(async file => {
     try {
       return await loadLookupCsv(file);
@@ -579,8 +595,6 @@ async function diagnoseCsvFiles(args) {
     }
   }));
   // The API uses empty child options to indicate that the last two handles are placeholders.
-  const options = {keys, groups, child_keys, references,
-    min_loss: limits.get('--min-drop') ?? 1, min_percent: limits.get('--min-drop-percent') ?? 0};
   return JSON.parse(diagnose_versions_json(handles[0], handles[1], handles[2] ?? handles[0],
     handles[3] ?? handles[1], JSON.stringify(options)));
 }
@@ -664,12 +678,24 @@ function packageOptions(options, planning = false) {
 if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLToPath(import.meta.url)){
   const [command,file,...args]=process.argv.slice(2);
   const [destination] = args;
-  if (command === 'csv' && (file === 'counts' || file === 'diagnose')) {
+  if (command === 'csv' && (file === 'trace' || file === 'manifest')) {
+    try {
+      const run = file === 'trace' ? (await import('./trace.mjs')).traceCsv : (await import('./manifest.mjs')).manifestCsv;
+      const {report, exitCode} = await run(args);
+      console.log(JSON.stringify(report, null, 2));
+      process.exitCode = exitCode;
+    } catch (error) {
+      console.error(JSON.stringify({ok:false, complete:false, message:error.message}));
+      process.exitCode = 2;
+    }
+  } else if (command === 'csv' && (file === 'counts' || file === 'diagnose')) {
     try {
       const result = await (file === 'counts' ? compareCsvCounts(args) : diagnoseCsvFiles(args));
+      if (result === null) { /* External diagnosis streamed the report. */ } else {
       const output = result.complete ? process.stdout : process.stderr;
       output.write(JSON.stringify(result, null, 2) + '\n');
       process.exitCode = result.complete ? (result.ok ? 0 : 1) : 2;
+      }
     } catch (error) {
       console.error(JSON.stringify({ok:false, complete:false, message:error.message}));
       process.exitCode = 2;
@@ -782,7 +808,7 @@ if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLT
       process.exitCode = 2;
     }
   } else if(!['inspect','validate','export','validate-json','validate-stream'].includes(command)||!file||((command==='export'||command==='validate-json'||command==='validate-stream')&&!destination)){
-    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs csv counts OLD.csv NEW.csv --group COLUMN [--group COLUMN ...] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diagnose OLD.csv NEW.csv [OLD_CHILD.csv NEW_CHILD.csv] --key COLUMN --group COLUMN [--child-key COLUMN --ref COLUMN] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diff OLD.csv NEW.csv --key COLUMN [--key COLUMN ...]\n       node scripts/cli.mjs csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key COLUMN --child-key COLUMN --ref COLUMN\n       node scripts/cli.mjs csv normalize INPUT.csv OUTPUT.csv [--dialect FILE]\n       node scripts/cli.mjs reconcile MASTER.csv DETAIL.csv --key MASTER_COLUMN DETAIL_COLUMN [--max-examples N] [--trim-keys] [--format json|csv|sarif]\n       node scripts/cli.mjs schema impact OLD.json NEW.json DATA.csv [--max-examples N] [--dialect FILE]\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
+    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs csv counts OLD.csv NEW.csv --group COLUMN [--group COLUMN ...] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diagnose OLD.csv NEW.csv [OLD_CHILD.csv NEW_CHILD.csv] --key COLUMN --group COLUMN [--child-key COLUMN --ref COLUMN] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diagnose OLD.csv NEW.csv --key COLUMN --group COLUMN --external [--memory-mib N] [--cache-dir DIR] [--temp-dir DIR]\n       node scripts/cli.mjs csv trace PLAN.json\n       node scripts/cli.mjs csv manifest create SOURCE.csv MANIFEST.json --batch-id ID --key COLUMN --group COLUMN\n       node scripts/cli.mjs csv manifest verify MANIFEST.json RECEIVED.csv [--manifest-sha256 HASH]\n       node scripts/cli.mjs csv diff OLD.csv NEW.csv --key COLUMN [--key COLUMN ...]\n       node scripts/cli.mjs csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key COLUMN --child-key COLUMN --ref COLUMN\n       node scripts/cli.mjs csv normalize INPUT.csv OUTPUT.csv [--dialect FILE]\n       node scripts/cli.mjs reconcile MASTER.csv DETAIL.csv --key MASTER_COLUMN DETAIL_COLUMN [--max-examples N] [--trim-keys] [--format json|csv|sarif]\n       node scripts/cli.mjs schema impact OLD.json NEW.json DATA.csv [--max-examples N] [--dialect FILE]\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
   }else{
     try{
       let bundle;

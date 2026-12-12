@@ -1,5 +1,12 @@
 # 更新记录
 
+## 0.42.0 — 2026-12-12
+
+- [外存校验与磁盘诊断](docs/SPILL-MEMORY.md)在连续缓冲区记录键和行号，改为按序号排序。保留原有 UTF-16 顺序、磁盘格式及批次界限。新增可独立复用的 [MoonBit 分块排序接口](examples/sort-consumer/main.mbt)。
+- 临时文件读取现在也会检查单个块内以及最后一段超限的记录。补充嵌套归并、摘要破坏、跨块字符和拆开代理对的回归验证。
+- 用相同的合成数据包与 MBTA 原始档案逐次比较新旧版本。SQL 反连接复核错误与物理行，注入的错误与上游原始记录分开计量。
+- 新增 Linux WebKit 和 Firefox 持续检查，覆盖本地试用、历史更正回放及断网打开。
+
 ## 0.41.0 — 2026-12-12
 
 - [流式导出 CSV 和 SARIF](docs/EXPORT-MEMORY.md)与 JSON 共用两表扫描器，保留全部异常和跨行关联证据。新增 [MoonBit 消费示例](examples/export-consumer/main.mbt)。不改变批量 API、浏览器和原生 JSON 命令的输入边界。

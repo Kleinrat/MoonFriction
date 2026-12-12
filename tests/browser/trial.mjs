@@ -3,7 +3,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
-import {chromium} from 'playwright-core';
+import {launch, simulateOffline} from './engine.mjs';
 
 const artifact = path.resolve(process.argv[2] ?? 'work/trial/index.html');
 const html = await readFile(artifact);
@@ -16,10 +16,10 @@ await new Promise((resolve, reject) => server.once('error', reject).listen(0, '1
 const root = 'http://127.0.0.1:' + server.address().port + '/';
 let browser;
 try {
-  browser = await chromium.launch({channel:'chrome'});
+  browser = await launch();
   const errors = [];
   for (const offline of [false, true]) {
-    const context = await browser.newContext({viewport: {width:390,height:844}, offline});
+    const context = await browser.newContext({viewport: {width:390,height:844}, offline:simulateOffline(offline)});
     const page = await context.newPage();
     page.on('pageerror', err => errors.push(err.message));
     page.setDefaultTimeout(8000);

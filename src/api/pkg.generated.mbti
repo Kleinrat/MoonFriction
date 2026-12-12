@@ -132,6 +132,8 @@ pub fn schema_diff_json(String, String) -> String
 
 pub fn snapshot_plan_info(SnapshotHandle) -> String
 
+pub fn sort_disk_block(String, Int32, (Int32) -> Int32, (String) -> Unit) -> String
+
 pub fn start_code_audit(Int32) -> Result[@core.CodeAudit, String]
 
 pub fn trace_csv_json(CsvTraceInput, String) -> String

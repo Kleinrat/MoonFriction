@@ -119,3 +119,17 @@ pub fn scan_disk_line(
     )
   })
 }
+
+///|
+#export_name("sort_disk_block")
+pub fn sort_disk_block(
+  block : String,
+  count : Int32,
+  end_at : (Int32) -> Int32,
+  write : (String) -> Unit,
+) -> String {
+  match @core.sort_external_block(block, count, end_at, write) {
+    Ok(_) => ""
+    Err(message) => message
+  }
+}

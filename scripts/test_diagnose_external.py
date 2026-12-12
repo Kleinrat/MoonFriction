@@ -323,6 +323,29 @@ def regression(cli, work):
     skew = check(cli, (old, new), memory=1, temp=temp, timeout=180)
     assert skew["conflicts"] == 1 and skew["missing"] == 1
 
+    def reject(command):
+        result = subprocess.run(command, text=True, capture_output=True, encoding="utf-8", timeout=30)
+        assert result.returncode == 2, (result.returncode, command, result.stdout[:500], result.stderr[:500])
+        assert result.stderr, result
+        for line in result.stdout.splitlines():
+            assert json.loads(line).get("type") != "summary", result.stdout[-500:]
+
+    # Force multiple UTF-8 spill chunks with long shared prefixes. Compare
+    # actual changes and physical row spans with SQLite, including a conflict.
+    suffixes = ['🌊', '\ue000', 'é', 'e\u0301', '北\r\n"南', '\u0001', '𐀀']
+    wide = [["x" * 4000 + suffixes[i % len(suffixes)] + str(i), "old", "ok"]
+            for i in range(300)]
+    wide.extend([["中" * 23000, "old", "ok"], ["x" * 65536, "old", "ok"]])
+    changed = [list(r) for r in reversed(wide[:-1])]
+    changed[0][1] = "new"
+    changed.extend([changed[-1], ["北🌊", "other", "ok"]])
+    write(old, header, wide)
+    write(new, header, changed)
+    reject(arguments(cli, (old, new), ("id",), ("g",), memory=1, temp=temp))
+    spans = check(cli, (old, new), memory=2, temp=temp)
+    assert [spans[k] for k in ("missing", "added", "moved")] == [1, 1, 1]
+    assert spans["conflicts"] == 1 and not list(temp.iterdir())
+
     # Distinct group cardinality can stress a separate external grouping stage.
     # A group moved to another existing group's tuple and several thousand
     # unrelated groups must not make event accounting dependent on sort order.
@@ -348,12 +371,6 @@ def regression(cli, work):
         b"",
     ]
 
-    def reject(command):
-        result = subprocess.run(command, text=True, capture_output=True, encoding="utf-8", timeout=30)
-        assert result.returncode == 2, (result.returncode, command, result.stdout[:500], result.stderr[:500])
-        assert result.stderr, result
-        for line in result.stdout.splitlines():
-            assert json.loads(line).get("type") != "summary", result.stdout[-500:]
     # Failure half-way through a pair must not poison the cache. A validated
     # baseline is resumable, even when supplied in the opposite role later.
     resume = work / "resume"

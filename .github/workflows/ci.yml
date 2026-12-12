@@ -81,6 +81,8 @@ jobs:
           python scripts/test_index_rounds.py
           python scripts/test_index_recovery.py
           node scripts/test_external.mjs
+          python scripts/check_spill_evidence.py
+          python scripts/benchmark_spill_memory.py --rows 20000 --budgets 1 4 --rounds 1 > spill-memory.json
           python scripts/benchmark_external.py --sizes 20000 --memory-mib 1 > external-benchmark.json
           node scripts/test_stream_csv.mjs
           node scripts/test_schema_diff.mjs
@@ -88,6 +90,7 @@ jobs:
           python scripts/test_reconcile.py
           node scripts/test_lookup_parity.mjs
           node scripts/test_projected_scan.mjs
+          node scripts/test_spill_order.mjs
           python scripts/test_code_drift.py
           python examples/openflights/replay.py > openflights.json
           python scripts/test_csv_versions.py
@@ -130,6 +133,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.38.0
           python scripts/test_embedding.py --upgrade-from 0.39.0
           python scripts/test_embedding.py --upgrade-from 0.40.0
+          python scripts/test_embedding.py --upgrade-from 0.41.0
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl
           python scripts/test_monitor_series.py > monitor-series.json
@@ -275,6 +279,7 @@ jobs:
             same-task.json
             lookup-memory.json
             export-memory.json
+            spill-memory.json
             openflights.json
             exchange-regression.json
             chinook-exchange.json
@@ -329,6 +334,40 @@ jobs:
           name: differential-report
           path: work/differential/*.json
           if-no-files-found: error
+  browser-engines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    env:
+      MF_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the pinned browser engine and MoonBit
+        run: |
+          npm ci --prefix tests/browser --ignore-scripts --no-audit --no-fund
+          node tests/browser/node_modules/playwright-core/cli.js install --with-deps "$MF_BROWSER"
+          curl -fsSL --retry 3 https://cli.moonbitlang.com/install/unix.sh -o /tmp/install-moonbit.sh
+          bash /tmp/install-moonbit.sh
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Exercise HTTP and local HTML with isolated network access
+        run: |
+          moon update
+          sh scripts/build.sh
+          python scripts/build_trial.py
+          python scripts/build_austria_replay.py
+          python scripts/build_corrections.py
+          node tests/browser/trial.mjs
+          node tests/browser/austria.mjs
+          node tests/browser/corrections.mjs
   action-bundle:
     runs-on: ubuntu-latest
     steps:
@@ -402,6 +441,7 @@ jobs:
           python scripts/test_reconcile.py
           node scripts/test_lookup_parity.mjs
           node scripts/test_projected_scan.mjs
+          node scripts/test_spill_order.mjs
           python scripts/test_code_drift.py
           python examples/openflights/replay.py > openflights.json
           python scripts/test_csv_versions.py
@@ -443,7 +483,7 @@ jobs:
           if-no-files-found: error
   pages:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'Kleinrat/MoonFriction'
-    needs: [verify, windows, action-bundle, native-monitor]
+    needs: [verify, windows, action-bundle, native-monitor, browser-engines]
     runs-on: ubuntu-latest
     permissions:
       pages: write

@@ -1,6 +1,6 @@
 # CSV 试用与反馈
 
-[打开试验台](https://kleinrat.github.io/MoonFriction/)。首次使用可先点「运行时区样例」，看一条规则如何影响 312 条记录。要试自己的表，选择带表头、用逗号分隔的 UTF-8 CSV（最多 1 MiB），选一个字段和一条规则，再点「比较新旧规则」。网页在当前设备上运行 MoonBit 编译出的校验器。下载发布页里的 [离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.41.0/MoonFriction-0.41.0-trial.html)，也可以断网打开。
+[打开试验台](https://kleinrat.github.io/MoonFriction/)。首次使用可先点「运行时区样例」，看一条规则如何影响 312 条记录。要试自己的表，选择带表头、用逗号分隔的 UTF-8 CSV（最多 1 MiB），选一个字段和一条规则，再点「比较新旧规则」。网页在当前设备上运行 MoonBit 编译出的校验器。下载发布页里的 [离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.42.0/MoonFriction-0.42.0-trial.html)，也可以断网打开。
 
 在[两期条数](https://kleinrat.github.io/MoonFriction/#counts)点「试用门店缺失与关联诊断」，查看两条缺失流水和订单 A。展开「进一步诊断」可改用自己的记录编号、分组与关联表。[如何判断缺失与移组](CSV-DIAGNOSIS.md)
 
@@ -47,3 +47,23 @@ Python 构建器将 MoonBit 核心、样例、许可证和界面写入同一个 
 点「运行门店样例」可以试两列分组。两期各有 6 条，商品 `001` 在北店从 3 条降到 1 条。勾选「同时查看增加和未达阈值的变化」就能看到南店从 1 条增至 3 条。清空第二列再比较，两家合计仍是 4 条。这个例子可以帮助判断应选哪几列。[样例文件](../examples/store-counts)
 
 检查自己的导出时，选择上期、本期两份 CSV，填写业务编号列，需要细分时再选第二列，点「按编号比较条数」。两期按同名列匹配，列序可以不同。更换文件后，若已选列缺失，请重新选择或手动清空第二列。每份最多 1 MiB，编号按原文匹配。结果显示上期和本期的总条数，并列出最多 20 个达到阈值的编号。「下载完整结果 JSON」包含全部提醒和其他有变化的编号。分组编号为空或文件不完整时，页面显示原因，需修正后重新比较。文件超过网页上限或需要三列及以上分组时，可使用 `csv counts` 命令。
+
+## 复验浏览器上的操作
+
+在仓库根目录构建三个页面，再从 HTTP 和本地文件入口检查样例、异常输入和下载内容。首次安装浏览器需要联网。以下安装命令适用于 Ubuntu，其他系统可使用 Playwright 对应的浏览器安装方式。
+
+```sh
+sh scripts/build.sh
+python3 scripts/build_trial.py
+python3 scripts/build_austria_replay.py
+python3 scripts/build_corrections.py
+npm ci --prefix tests/browser --ignore-scripts --no-audit --no-fund
+node tests/browser/node_modules/playwright-core/cli.js install --with-deps webkit firefox
+for engine in webkit firefox; do
+  MF_BROWSER="$engine" node tests/browser/trial.mjs
+  MF_BROWSER="$engine" node tests/browser/austria.mjs
+  MF_BROWSER="$engine" node tests/browser/corrections.mjs
+done
+```
+
+不指定 `MF_BROWSER` 时使用本机 Chrome。WebKit 设置浏览器离线时连本地文件也会拒绝，因此本地页面检查改用拦截 HTTP 和 HTTPS 请求来隔离网络。桌面浏览器引擎和移动视口的结果只覆盖这些实验条件，不能替代真机测试。

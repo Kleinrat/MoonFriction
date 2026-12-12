@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright-core';
+import {launch, simulateOffline} from './engine.mjs';
 import {createServer} from 'node:http';
 import {readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -10,7 +10,7 @@ const pageBytes=await readFile(file);
 const expected=JSON.parse(await readFile('docs/benchmarks/corrections-0.37.0.json','utf8')).cases;
 const server=createServer((req,res)=>res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(pageBytes));
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-const browser=await chromium.launch({channel:'chrome'});
+const browser=await launch();
 try {
   for (const offline of [true,false]) {
     const p = await browser.newPage({viewport:offline?{width:390,height:844}:{width:1366,height:950}});
@@ -19,7 +19,11 @@ try {
     p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
     p.on('console',m=>{ if(m.type()==='error') errors.push(m.text().slice(0,170)); });
     const url=offline?pathToFileURL(file).href:'http://127.0.0.1:'+server.address().port+'/';
-    if (offline) await p.context().setOffline(true);
+    if (simulateOffline(offline)) await p.context().setOffline(true);
+    if (offline) await p.route(/^https?:/, route => {
+      errors.push('Unexpected network request: ' + route.request().url());
+      return route.abort();
+    });
     await p.goto(url);
     assert.deepEqual(errors,[]);
     assert.equal(await p.locator('#list button').count(),8);
@@ -52,6 +56,7 @@ try {
       assert.deepEqual(r,b.comparison,a.id);
     }
     if (!offline && !process.argv[2]) await writeFile('work/trial/corrections/verified.json',raw);
+    assert.deepEqual(errors,[]);
     await p.close();
     console.log(offline?'Offline mobile':'HTTP desktop','8 cases, 24 comparisons, all downloaded fields and lines match CLI');
   }

@@ -79,9 +79,14 @@ CASES_040 = {**CASES_039, "examples/code-audit": [
 ]}
 
 
-CURRENT_CASES = {**CASES_040, "examples/export-consumer": [
+CASES_041 = {**CASES_040, "examples/export-consumer": [
     "CSV clean: false", "SARIF clean: false", "Missing details: 1, unused masters: 1",
     "Retained CSV examples: 0", "CSV includes raw key: true", "SARIF includes raw key: false",
+]}
+
+
+CURRENT_CASES = {**CASES_041, "examples/sort-consumer": [
+    "A,2", "A1", "A10", "A10", "仓库🌊",
 ]}
 
 
@@ -172,6 +177,7 @@ def main():
                 "0.38.0": CASES_038,
                 "0.39.0": CASES_039,
                 "0.40.0": CASES_040,
+                "0.41.0": CASES_041,
             }.get(args.upgrade_from, CASES_028)
             baseline = exercise(work / "baseline", args.upgrade_from, cases)
             historical_sources = {case: baseline / case / "main.mbt" for case in cases}

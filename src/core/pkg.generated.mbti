@@ -87,6 +87,8 @@ pub fn row_change_limit(Int32) -> Int32
 
 pub fn safe_resource_path(String) -> Bool
 
+pub fn sort_external_block(String, Int32, (Int32) -> Int32, (String) -> Unit) -> Result[Unit, String]
+
 pub fn supports_temporal_format(String, String) -> Bool
 
 pub fn temporal_order(String, String, String) -> Int32?

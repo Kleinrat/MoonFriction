@@ -86,6 +86,7 @@ jobs:
           node scripts/test_schema_diff.mjs
           python scripts/test_schema_impact.py
           python scripts/test_reconcile.py
+          node scripts/test_lookup_parity.mjs
           python scripts/test_csv_versions.py
           python scripts/test_csv_counts.py
           python scripts/test_csv_diagnosis.py > csv-diagnosis.json
@@ -123,6 +124,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.35.0
           python scripts/test_embedding.py --upgrade-from 0.36.0
           python scripts/test_embedding.py --upgrade-from 0.37.0
+          python scripts/test_embedding.py --upgrade-from 0.38.0
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl
           python scripts/test_monitor_series.py > monitor-series.json
@@ -134,6 +136,8 @@ jobs:
           python scripts/test_foreign_key_mutation.py
           python scripts/test_public_watch.py
           python scripts/test_same_task.py
+          python scripts/benchmark_lookup_memory.py --rounds 1 > lookup-memory.json
+          python scripts/check_lookup_evidence.py --replay lookup-memory.json
           python scripts/benchmark_foreign_keys.py --sizes 1000 4000 8000 --repeat 3 > foreign-key-benchmark.json
       - name: Minimize mismatches on independently compiled mutants
         run: |
@@ -165,9 +169,14 @@ jobs:
           sudo apt-get install -y libxml2-utils sqlite3
           python -m pip install -r scripts/requirements-reference.txt
           python scripts/conformance.py --check
+          python scripts/test_numeric_exchange.py
+          python scripts/test_temporal_exchange.py
+          python scripts/test_geo_exchange.py
+          python scripts/test_sharded_exchange.py
+          python scripts/replay_exchange.py > exchange-regression.json
           python scripts/test_asset_consumer.py --reference
           python -m pip install csv-diff==1.2 dictdiffer==0.9.0 -r scripts/requirements-same-task.txt
-          python scripts/benchmark_same_task.py --sizes 1024 --repeats 1 --check docs/benchmarks/same-task-0.38.0.json > same-task.json
+          python scripts/benchmark_same_task.py --sizes 1024 --repeats 1 --check docs/benchmarks/same-task-0.39.0.json > same-task.json
           python scripts/benchmark_monitor_peers.py --repeats 1 --check docs/benchmarks/monitor-peers-0.35.0.json > monitor-peers.json
       - name: Read reconciliation reports with independent consumers
         run: |
@@ -252,6 +261,8 @@ jobs:
             docs/CONFORMANCE.md
             corrections.json
             same-task.json
+            lookup-memory.json
+            exchange-regression.json
             chinook-exchange.json
             chinook-normalize.json
             csv-signature.json
@@ -370,6 +381,7 @@ jobs:
           python scripts/test_transit_replay.py
           node scripts/test_action.mjs
           python scripts/test_reconcile.py
+          node scripts/test_lookup_parity.mjs
           python scripts/test_csv_versions.py
           python scripts/test_csv_counts.py
           python scripts/test_csv_diagnosis.py > csv-diagnosis.json

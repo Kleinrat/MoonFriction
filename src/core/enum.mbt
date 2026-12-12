@@ -8,7 +8,7 @@ fn enum_member_matches(cell : Cell, kind : FieldType) -> Bool {
     (ExactNumberValue(_), Number) => true
     (SpecialNumber(token), Number) => ["NaN", "INF", "-INF"].contains(token)
     (TemporalValue(raw), Date | Time | DateTime | Year | YearMonth) =>
-      normalize_temporal(kind_label(kind), raw) == Ok(raw)
+      is_canonical_temporal(kind_label(kind), raw)
     (TemporalValue(raw), Duration) => cast_duration(raw) is Ok(_)
     (StructuredValue(raw), GeoPoint) => {
       let value = @json.parse(raw) catch { _ => return false }

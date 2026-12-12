@@ -88,6 +88,10 @@ pub fn open_group_count_csv(String, String) -> CsvSession
 
 pub fn open_lookup_csv(String, String) -> LookupCsv
 
+pub fn open_reconcile_detail(CsvSession, String, String) -> CsvSession
+
+pub fn open_reconcile_master(String, String, Int32, Bool) -> CsvSession
+
 pub fn open_record_scan(String, Int32, (FixedArray[String]) -> Unit, (FixedArray[String], Int32, Int32, Int32) -> Unit) -> CsvSession
 
 pub fn open_schema_impact_csv(String, String, String, String, Int32) -> CsvSession

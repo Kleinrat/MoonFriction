@@ -1,6 +1,6 @@
 ///|
 /// Parsed components for one custom temporal format. The parser only runs
-/// after supports_temporal_format, so required components are known present.
+/// after supports_temporal_format. Omitted components start at 1900-01-01 00:00.
 priv struct ParsedTemporal {
   mut year : Int32
   mut month : Int32
@@ -9,7 +9,8 @@ priv struct ParsedTemporal {
   mut minute : Int32
   mut second : Int32
   mut fraction : String
-  mut offset : (Int32, Int32)
+  zoned : Bool
+  offset : (Int32, Int32)
   mut ordinal : Int32
   mut iso_year : Int32
   mut week : Int32
@@ -22,20 +23,21 @@ priv struct ParsedTemporal {
 ///|
 fn empty_parsed_temporal() -> ParsedTemporal {
   {
-    year: 0,
-    month: 0,
-    day: 0,
+    year: 1900,
+    month: 1,
+    day: 1,
     hour: 0,
     minute: 0,
     second: 0,
     fraction: "",
+    zoned: false,
     offset: (0, 0),
     ordinal: 0,
     iso_year: 0,
     week: -1,
     week_kind: 0,
     weekday: 0,
-    meridiem: -1,
+    meridiem: 0,
     twelve_hour: false,
   }
 }
@@ -78,57 +80,69 @@ fn fraction_microseconds(fraction : String) -> Int32 {
 }
 
 ///|
-fn parse_offset_token(
+fn offset_pair(
   raw : String,
   start : Int32,
-  extended~ : Bool,
-) -> Result[((Int32, Int32), Int32), String] {
+  ascii_tens : Bool,
+) -> (Int32, Int32)? {
+  if ascii_tens && !is_ascii_digit(raw, start) {
+    return None
+  }
+  temporal_digits(raw, start, 2).map(pair => (pair.0, pair.1))
+}
+
+///|
+// Record valid token endings. With %z followed by a literal digit, the last
+// digit of an optional offset component may belong to the suffix.
+fn offset_candidates(
+  raw : String,
+  start : Int32,
+) -> Array[((Int32, Int32), Int32)] {
+  let result = []
   if expect_char(raw, start, 'Z') {
-    return Ok(((0, 0), 1))
+    result.push(((0, 0), start + 1))
+    return result
   }
   guard expect_char(raw, start, '+') || expect_char(raw, start, '-') else {
-    return Err("Expected %z as Z or a signed numeric offset")
-  }
-  let separated = expect_char(raw, start + 3, ':')
-  let minute_start = start + (if separated { 4 } else { 3 })
-  let hour = match parse_digits(raw, start + 1, 2) {
-    Ok(value) => value
-    Err(message) => return Err(message)
-  }
-  let minute = match parse_digits(raw, minute_start, 2) {
-    Ok(value) => value
-    Err(message) => return Err(message)
-  }
-  let mut end = minute_start + 2
-  let mut second = 0
-  let mut micros = 0
-  let second_start = if separated { end + 1 } else { end }
-  let has_seconds = if separated {
-    expect_char(raw, end, ':') && is_ascii_digit(raw, second_start)
-  } else {
-    is_ascii_digit(raw, second_start) && is_ascii_digit(raw, second_start + 1)
-  }
-  if extended && has_seconds {
-    second = match parse_digits(raw, second_start, 2) {
-      Ok(value) => value
-      Err(message) => return Err(message)
-    }
-    end = second_start + 2
-    if expect_char(raw, end, '.') && is_ascii_digit(raw, end + 1) {
-      let (fraction, consumed) = match parse_fraction_token(raw, end + 1) {
-        Ok(value) => value
-        Err(message) => return Err(message)
-      }
-      micros = fraction_microseconds(fraction)
-      end += consumed + 1
-    }
-  }
-  if hour > 23 || minute > 59 || second > 59 {
-    return Err("Invalid %z offset")
+    return result
   }
   let sign = if expect_char(raw, start, '-') { -1 } else { 1 }
-  let seconds = hour * 3600 + minute * 60 + second
-  Ok(((sign * seconds, sign * micros), end - start))
+  guard offset_pair(raw, start + 1, false) is Some((hour, after_hour)) &&
+    hour <= 23 else {
+    return result
+  }
+  let colon = expect_char(raw, after_hour, ':')
+  let minute_start = after_hour + (if colon { 1 } else { 0 })
+  guard offset_pair(raw, minute_start, true) is Some((minute, after_minute)) &&
+    minute <= 59 else {
+    return result
+  }
+  let minutes = (hour * 60 + minute) * 60
+  result.push(((sign * minutes, 0), after_minute))
+  if colon && !expect_char(raw, after_minute, ':') {
+    return result
+  }
+  let second_start = after_minute + (if colon { 1 } else { 0 })
+  guard offset_pair(raw, second_start, true) is Some((second, after_second)) &&
+    second <= 59 else {
+    return result
+  }
+  let seconds = sign * (minutes + second)
+  result.push(((seconds, 0), after_second))
+  if expect_char(raw, after_second, '.') {
+    let mut end = after_second + 1
+    let mut micros = 0
+    let mut place = 100000
+    while place > 0 &&
+          raw.get_char(end) is Some(ch) &&
+          temporal_decimal(ch) is Some(digit) {
+      micros += digit * place
+      place /= 10
+      end += if ch.to_int() > 0xFFFF { 2 } else { 1 }
+      result.push(((seconds, sign * micros), end))
+    }
+  }
+  result
 }
 
 ///|
@@ -241,8 +255,80 @@ fn set_numeric_part(
 }
 
 ///|
+let temporal_decimal_ranges : Array[(Int32, Int32)] = unicode_property("Nd").unwrap()
+
+///|
+fn temporal_decimal(ch : Char) -> Int32? {
+  let code = ch.to_int()
+  if code < 128 {
+    return if code >= 48 && code <= 57 { Some(code - 48) } else { None }
+  }
+  for (first, last) in temporal_decimal_ranges {
+    if code < first {
+      break
+    }
+    if code <= last {
+      return Some((code - first) % 10)
+    }
+  }
+  None
+}
+
+///|
+// strptime's regexes mix ASCII ranges and Unicode decimal digits. In %d,
+// for instance, "2９" matches [1-2]\d, but "0９" does not match 0[1-9].
+fn temporal_digit_spelling(
+  directive : Int32,
+  width : Int32,
+  value : Int32,
+  non_ascii : Int32,
+) -> Bool {
+  if non_ascii == 0 {
+    return true
+  }
+  match directive {
+    89 | 121 | 71 => true // %Y %y %G
+    100 | 101 => width == 2 && non_ascii == 1 && value >= 10 && value <= 29
+    72 => width == 1 || (non_ascii == 1 && value < 20)
+    77 | 83 => width == 1 || (non_ascii == 1 && value < 60)
+    85 | 87 => width == 1 || (non_ascii == 1 && value < 50)
+    86 => width == 1 || (non_ascii == 1 && value >= 10 && value < 50)
+    106 =>
+      match width {
+        2 => non_ascii == 1 && value >= 10
+        3 =>
+          (value >= 100 && value <= 299 && non_ascii < 4) ||
+          (value >= 10 && value <= 99 && non_ascii == 1) ||
+          (value >= 300 && value <= 359 && non_ascii == 1)
+        _ => false
+      }
+    _ => false
+  }
+}
+
+///|
+fn temporal_digits(
+  raw : String,
+  start : Int32,
+  width : Int32,
+) -> (Int32, Int32, Int32)? {
+  let mut index = start
+  let mut value = 0
+  let mut non_ascii = 0
+  for _ in 0..<width {
+    guard raw.get_char(index) is Some(ch) && temporal_decimal(ch) is Some(digit) else {
+      return None
+    }
+    value = value * 10 + digit
+    non_ascii = non_ascii * 2 + (if ch.to_int() > 127 { 1 } else { 0 })
+    index += if ch.to_int() > 0xFFFF { 2 } else { 1 }
+  }
+  Some((value, index, non_ascii))
+}
+
+///|
 fn pattern_starts_numeric(format : String, index : Int32) -> Bool {
-  if is_ascii_digit(format, index) {
+  if format.get_char(index) is Some(ch) && temporal_decimal(ch) is Some(_) {
     return true
   }
   guard expect_char(format, index, '%') && index + 1 < format.length() else {
@@ -252,10 +338,18 @@ fn pattern_starts_numeric(format : String, index : Int32) -> Bool {
 }
 
 ///|
+fn temporal_literal_code(code : Int32) -> Int32 {
+  if code >= 65 && code <= 90 {
+    code + 32
+  } else {
+    code
+  }
+}
+
+///|
 fn parse_with_pattern(
   raw : String,
   format : String,
-  extended_offset~ : Bool = true,
   parts~ : ParsedTemporal = empty_parsed_temporal(),
   format_start~ : Int32 = 0,
   raw_start~ : Int32 = 0,
@@ -281,7 +375,8 @@ fn parse_with_pattern(
           format_index += 1
         }
       } else {
-        if raw.code_unit_at(raw_index).to_int() != format_code {
+        let actual = raw.code_unit_at(raw_index).to_int()
+        if temporal_literal_code(actual) != temporal_literal_code(format_code) {
           return Err("Literal format text does not match input")
         }
         raw_index += 1
@@ -316,7 +411,6 @@ fn parse_with_pattern(
             let suffix = parse_with_pattern(
               raw,
               format,
-              extended_offset~,
               parts=candidate,
               format_start=format_index,
               raw_start=raw_index + n,
@@ -331,48 +425,21 @@ fn parse_with_pattern(
         raw_index += consumed
       }
       122 => { // %z
-        let (offset, consumed) = match
-          parse_offset_token(raw, raw_index, extended=extended_offset) {
-          Ok(value) => value
-          Err(message) => return Err(message)
-        }
-        // An offset can end after seconds or after 1..6 fractional digits.
-        // Only a numeric suffix or literal dot can overlap that optional tail.
-        if extended_offset &&
-          consumed >= 9 &&
-          (
-            pattern_starts_numeric(format, format_index) ||
-            expect_char(format, format_index, '.')
-          ) {
-          let dot = raw_index +
-            (if expect_char(raw, raw_index + 3, ':') { 9 } else { 7 })
-          if raw_index + consumed > dot + 1 && expect_char(raw, dot, '.') {
-            let sign = if expect_char(raw, raw_index, '-') { -1 } else { 1 }
-            for n = raw_index + consumed - dot - 1; n >= 0; n = n - 1 {
-              let micro = if n == 0 {
-                0
-              } else {
-                fraction_microseconds(trim_fraction(raw, dot + 1, dot + 1 + n))
-              }
-              let end = if n == 0 { dot } else { dot + 1 + n }
-              let candidate = { ..parts, offset: (offset.0, sign * micro), }
-              let suffix = parse_with_pattern(
-                raw,
-                format,
-                extended_offset~,
-                parts=candidate,
-                format_start=format_index,
-                raw_start=end,
-              )
-              if suffix is Ok(_) {
-                return suffix
-              }
-            }
-            return Err("Offset fraction does not match format suffix")
+        let candidates = offset_candidates(raw, raw_index)
+        for i = candidates.length() - 1; i >= 0; i = i - 1 {
+          let (offset, end) = candidates[i]
+          let suffix = parse_with_pattern(
+            raw,
+            format,
+            parts={ ..parts, offset, zoned: true, },
+            format_start=format_index,
+            raw_start=end,
+          )
+          if suffix is Ok(_) {
+            return suffix
           }
         }
-        parts.offset = offset
-        raw_index += consumed
+        return Err("UTC offset does not match format")
       }
       90 => { // %Z
         if raw_index + 3 > raw.length() ||
@@ -417,42 +484,37 @@ fn parse_with_pattern(
           raw_index
         }
         let digit_limit = if start == raw_index { maximum } else { 1 }
-        let mut end = start
-        while end - start < digit_limit && is_ascii_digit(raw, end) {
-          end += 1
-        }
-        // A digit can belong to either token in e.g. %m%d. Try the longest
-        // legal token first and shorten it only if the suffix cannot match.
-        // Recursion is limited to adjacent variable-width directives; a
-        // supported pattern contains each numeric component at most once.
-        if end - start > minimum && pattern_starts_numeric(format, format_index) {
-          for width = end - start; width >= minimum; width = width - 1 {
-            let value = parse_digits(raw, start, width).unwrap()
+        let adjacent = pattern_starts_numeric(format, format_index)
+        let mut matched = false
+        for width = digit_limit; width >= minimum; width = width - 1 {
+          guard temporal_digits(raw, start, width)
+            is Some((value, end, non_ascii)) &&
+            temporal_digit_spelling(directive, width, value, non_ascii) else {
+            continue
+          }
+          if adjacent && width > minimum {
             let candidate = { ..parts, year: parts.year, }
             if set_numeric_part(candidate, directive, value) {
               let suffix = parse_with_pattern(
                 raw,
                 format,
-                extended_offset~,
                 parts=candidate,
                 format_start=format_index,
-                raw_start=start + width,
+                raw_start=end,
               )
               if suffix is Ok(_) {
                 return suffix
               }
             }
+          } else if set_numeric_part(parts, directive, value) {
+            raw_index = end
+            matched = true
+            break
           }
-          return Err("Adjacent numeric temporal fields do not match")
         }
-        if end - start < minimum {
-          return Err("Expected numeric temporal field")
+        if !matched {
+          return Err("Numeric temporal field does not match format")
         }
-        let value = parse_digits(raw, start, end - start).unwrap()
-        if !set_numeric_part(parts, directive, value) {
-          return Err("Numeric temporal field outside its range")
-        }
-        raw_index = end
       }
     }
   }
@@ -555,16 +617,31 @@ fn canonical_from_parsed(
       parsed_calendar_date(parts).map(date => {
         format_date(date.0, date.1, date.2)
       })
-    "time" =>
-      normalize_temporal(
-        "time",
-        format_time_fraction(
-          parts.hour,
-          parts.minute,
-          parts.second,
-          parts.fraction,
-        ),
-      )
+    "time" => {
+      if parts.second > 59 {
+        return Err("Invalid clock time")
+      }
+      if parts.zoned {
+        Ok(
+          canonical_zoned_time(
+            parts.hour,
+            parts.minute,
+            parts.second,
+            parts.fraction,
+            parts.offset,
+          ),
+        )
+      } else {
+        Ok(
+          format_time_fraction(
+            parts.hour,
+            parts.minute,
+            parts.second,
+            parts.fraction,
+          ),
+        )
+      }
+    }
     "datetime" => {
       if parts.hour > 23 || parts.minute > 59 || parts.second > 59 {
         return Err("Invalid clock time")
@@ -610,12 +687,6 @@ fn normalize_pattern(
   let expanded = expand_temporal_pattern(format)
   let parts = match parse_with_pattern(raw, expanded) {
     Ok(value) => value
-    Err(message) if expanded.contains("%z") =>
-      // A numeric literal after %z can look like optional offset seconds.
-      match parse_with_pattern(raw, expanded, extended_offset=false) {
-        Ok(value) => value
-        Err(_) => return Err(message)
-      }
     Err(message) => return Err(message)
   }
   canonical_from_parsed(type_name, parts)
@@ -657,7 +728,7 @@ fn supports_pattern(type_name : String, pattern : String) -> Bool {
       }
       if flag != 0 {
         if flag == 128 && (seen & 32) == 0 {
-          // Python %f belongs after the seconds component.
+          // This subset supports %f after the seconds component.
           return false
         }
         if (seen & flag) != 0 {
@@ -676,16 +747,18 @@ fn supports_pattern(type_name : String, pattern : String) -> Bool {
   let calendar = seen & (1 | 2 | 4 | 1024 | 2048 | 4096 | 8192)
   let weekday = (seen & 16384) != 0
   let has_date = match calendar {
-    7 | 1025 => true
+    1..<=7 | 1024 | 1025 => true
     6144 | 8193 => weekday
     _ => false
   }
   let clock = seen & (8 | 256 | 512)
-  let has_time = (clock == 8 || clock == 768) && (seen & 16) != 0
+  let valid_clock = clock == 0 || clock == 8 || clock == 256 || clock == 768
+  let time_bits = seen & (8 | 16 | 32 | 64 | 128 | 256 | 512)
   match type_name {
-    "date" => has_date && (seen & (8 | 16 | 32 | 64 | 128 | 256 | 512)) == 0
-    "time" => has_time && calendar == 0 && !weekday && (seen & 64) == 0
-    "datetime" => has_date && has_time
+    "date" => has_date && time_bits == 0
+    "time" => valid_clock && time_bits != 0 && calendar == 0 && !weekday
+    "datetime" =>
+      valid_clock && (has_date || (calendar == 0 && !weekday && time_bits != 0))
     _ => false
   }
 }
@@ -713,6 +786,10 @@ pub fn supports_temporal_format(type_name : String, format : String) -> Bool {
 
 ///|
 fn normalize_any(type_name : String, raw : String) -> Result[String, String] {
+  // The documented "any" wire forms use ASCII digits.
+  if raw.iter().any(ch => ch.to_int() > 127 && temporal_decimal(ch) is Some(_)) {
+    return Err("Expected ASCII digits for this temporal format")
+  }
   match type_name {
     "date" =>
       match normalize_temporal("date", raw) {
@@ -747,9 +824,12 @@ fn normalize_any(type_name : String, raw : String) -> Result[String, String] {
 ///
 /// Supports calendar, ordinal, week-date, 12/24-hour and timezone patterns.
 /// Formats use the C locale and %Z accepts UTC or GMT. Unknown directives
-/// and duplicate components are rejected. Literal text may be Unicode. `%y` uses the
+/// and duplicate components are rejected. Missing calendar or clock components
+/// default to 1900-01-01 at midnight. ASCII literal letters ignore case.
+/// Numeric directives use their own ASCII and Unicode digit positions. `%y` uses the
 /// POSIX 69/68 pivot; `%f` accepts one to six fractional digits and trims trailing
-/// zeroes. %z accepts seconds and fractional seconds. A datetime pattern
+/// zeroes. %z accepts seconds and fractional seconds. An offset time preserves
+/// its signed UTC difference from midnight for comparison. A datetime pattern
 /// without a zone is interpreted as UTC.
 /// `any` accepts only a small documented unambiguous set, never a guessed
 /// day/month order.

@@ -676,6 +676,13 @@ pub(all) enum JsonRowMode {
   ObjectRows
 }
 
+pub struct LookupAccumulator {
+  // private fields
+}
+pub fn LookupAccumulator::feed(Self, Array[String], master~ : Bool, start_line~ : Int32, end_line~ : Int32) -> Result[Unit, String]
+pub fn LookupAccumulator::finish(Self) -> Result[LookupReport, String]
+pub fn LookupAccumulator::new(Int32, max_examples? : Int32, trim_keys? : Bool) -> Result[Self, String]
+
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct LookupExample {
   key : Array[String]

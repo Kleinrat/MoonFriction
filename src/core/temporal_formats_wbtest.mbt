@@ -24,7 +24,7 @@ test "format support covers default, any and supported strptime directives" {
 test "format support rejects unknown, duplicate and misplaced directives" {
   for
     format in [
-      "%b", "%j", "%Y-%m-%d%", "%Y-%m-%d %H:%M", "%Y-%Y-%m-%d", "%Y-%m-%dT%H:%M:%S%z%z",
+      "%Q", "%G", "%Y-%m-%d%", "%Y-%m-%d %H:%M", "%Y-%Y-%m-%d", "%Y-%m-%dT%H:%M:%S%z%z",
       "%Y-%m-%d%Q",
     ] {
     assert_false(supports_temporal_format("date", format))
@@ -32,7 +32,7 @@ test "format support rejects unknown, duplicate and misplaced directives" {
   assert_false(supports_temporal_format("date", "%Y-%m-%dT%H:%M:%S"))
   assert_false(supports_temporal_format("time", "%Y-%m-%d"))
   assert_false(supports_temporal_format("date", "%Y-%m-%d %z"))
-  assert_false(supports_temporal_format("datetime", "%Y年%m月%d日"))
+  assert_true(supports_temporal_format("datetime", "%Y年%m月%d日"))
   assert_false(supports_temporal_format("date", ""))
   assert_false(supports_temporal_format("date", "%"))
   assert_false(supports_temporal_format("date", "%Y-%m-%d.%f"))
@@ -404,4 +404,111 @@ test "fractional digits leave space for a literal, calendar or offset suffix" {
     ),
     Ok("2024-02-29T00:00:00Z"),
   )
+}
+
+///|
+test "explicit patterns use missing components, Unicode decimal positions and ASCII literal case" {
+  for
+    (kind, raw, pattern, expected) in [
+      ("date", "DEC", "%b", "1900-12-01"),
+      ("date", "2/28", "%m/%d", "1900-02-28"),
+      (
+        "date", "𝟚𝟘𝟚𝟜年02月2９日", "%Y年%m月%d日", "2024-02-29",
+      ),
+      (
+        "datetime", "aT ٢٠٢٤年02月", "At %Y年%m月", "2024-02-01T00:00:00Z",
+      ),
+      ("datetime", "12", "%I", "1900-01-01T00:00:00Z"),
+      ("time", "٥:0７", "%M:%S", "00:05:07"),
+      ("time", "11", "%I", "11:00:00"),
+    ] {
+    assert_eq(normalize_temporal_format(kind, raw, pattern), Ok(expected))
+  }
+  for
+    (kind, raw, pattern) in [
+      ("date", "2/29", "%m/%d"),
+      ("date", "2024/０２/29", "%Y/%m/%d"),
+      ("date", "2024/02/0９", "%Y/%m/%d"),
+      ("date", "𝟚𝟘𝟚𝟜/2/29", "any"),
+      ("date", "²024", "%Y"),
+      ("date", "0000", "%Y"),
+      ("time", "13", "%I"),
+      ("time", "00:59:60", "%H:%M:%S"),
+      ("time", "12:00:00Z", "default"),
+    ] {
+    assert_true(normalize_temporal_format(kind, raw, pattern) is Err(_))
+  }
+}
+
+///|
+test "normalized aware times keep their day displacement and exact offset microseconds" {
+  let pattern = "%H:%M:%S.%f%z"
+  let a = normalize_temporal_format(
+    "time", "00:00:00.0+00:00:00.000001", pattern,
+  ).unwrap()
+  let b = normalize_temporal_format(
+    "time", "23:59:59.999999-00:00:00.000001", pattern,
+  ).unwrap()
+  assert_eq(a, "00:00:00+00:00:00.000001")
+  assert_eq(b, "23:59:59.999999-00:00:00.000001")
+  assert_eq(
+    normalize_temporal_format("time", "00:00:01.0+00:00:01.000001", pattern),
+    Ok(a),
+  )
+  assert_eq(
+    normalize_temporal_format("time", "23:59:58.0-00:00:02", pattern),
+    Ok(b),
+  )
+  assert_eq(
+    normalize_temporal_format(
+      "time", "23:59:59.999999-23:59:59.999999", pattern,
+    ),
+    Ok("23:59:59.999999-23:59:59.999999"),
+  )
+  assert_eq(
+    normalize_temporal_format("time", "00:00:00.0+23:59:59.999999", pattern),
+    Ok("00:00:00+23:59:59.999999"),
+  )
+  assert_eq(temporal_order("time", a, "00:00:00Z"), Some(-1))
+  assert_eq(temporal_order("time", b, "23:59:59.999999Z"), Some(1))
+  assert_eq(temporal_order("time", "00:00:00", "00:00:00Z"), None)
+  assert_false(is_canonical_temporal("time", "00:00:00Zjunk"))
+  for
+    (raw, expected) in [
+      ("12:00:00+𝟘𝟙:0٠:0７.𝟠", "10:59:52.2Z"),
+      ("12:00:00+٠١:0٠", "11:00:00Z"),
+      ("01:00:00+01:00", "00:00:00Z"),
+    ] {
+    assert_eq(
+      normalize_temporal_format("time", raw, "%H:%M:%S%z"),
+      Ok(expected),
+    )
+  }
+}
+
+///|
+test "custom time bounds can also use canonical offset time strings" {
+  let descriptor =
+    #|{"fields":[{"name":"t","type":"time","format":"%H时%M分%z","constraints":{"minimum":"00:00:00Z"}}]}
+  let schema = parse_table_schema(descriptor).unwrap()
+  let result = validate_table("clocks", schema.fields, ["t"], [
+    ["00时15分+01:00"],
+    ["01时00分+01:00"],
+  ])
+  assert_eq(result.errors.map(error => (error.row, error.code)), [
+    (1, "minimum"),
+  ])
+  for
+    (fmt, minimum) in [
+      ("any", "00:00:00Z"),
+      ("%H%%z", "00:00:00Z"),
+      ("%H时%M分%z", "00:00:00"),
+    ] {
+    let descriptor = "{\"fields\":[{\"name\":\"t\",\"type\":\"time\",\"format\":\"" +
+      fmt +
+      "\",\"constraints\":{\"minimum\":\"" +
+      minimum +
+      "\"}}]}"
+    assert_true(parse_table_schema(descriptor) is Err(_))
+  }
 }

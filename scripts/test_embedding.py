@@ -64,8 +64,13 @@ CASES_037 = {**CASES_036, "examples/native-monitor": None,
                  "examples/monitor-store": ["Supply the JSON request as the last argument"]}
 
 
-CURRENT_CASES = {**CASES_037, "examples/indexed-monitor": [
+CASES_038 = {**CASES_037, "examples/indexed-monitor": [
     "Pass a JSON transaction or use --stdin on Native"
+]}
+
+
+CURRENT_CASES = {**CASES_038, "examples/lookup-consumer": [
+    "Matched: 1, missing: 1", "Detail line 4: east/1"
 ]}
 
 
@@ -153,6 +158,7 @@ def main():
                 "0.35.0": CASES_035,
                 "0.36.0": CASES_036,
                 "0.37.0": CASES_037,
+                "0.38.0": CASES_038,
             }.get(args.upgrade_from, CASES_028)
             baseline = exercise(work / "baseline", args.upgrade_from, cases)
             historical_sources = {case: baseline / case / "main.mbt" for case in cases}

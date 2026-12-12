@@ -307,17 +307,6 @@ fn parse_schema_value(
       }
     }
     let temporal = temporal_kind(kind)
-    let integer = kind == Integer
-    let exact_minimum = if integer {
-      integer_bound(constraints, "minimum", resource, fname, errors)
-    } else {
-      None
-    }
-    let exact_maximum = if integer {
-      integer_bound(constraints, "maximum", resource, fname, errors)
-    } else {
-      None
-    }
     let minimum = if temporal || numeric_kind(kind) {
       None
     } else {
@@ -349,7 +338,6 @@ fn parse_schema_value(
       constraints, "maxLength", resource, fname, errors,
     )
     if (minimum is Some(lo) && maximum is Some(hi) && lo > hi) ||
-      (exact_minimum is Some(lo) && exact_maximum is Some(hi) && lo > hi) ||
       (
         temporal_minimum is Some(lo) &&
         temporal_maximum is Some(hi) &&
@@ -405,10 +393,27 @@ fn parse_schema_value(
       pattern,
       decimal_minimum: None,
       decimal_maximum: None,
-      exact_minimum,
-      exact_maximum,
+      exact_minimum: None,
+      exact_maximum: None,
       temporal_minimum,
       temporal_maximum,
+    }
+    let exact_minimum = if kind == Integer {
+      integer_bound(constraints, "minimum", f, resource, errors)
+    } else {
+      None
+    }
+    let exact_maximum = if kind == Integer {
+      integer_bound(constraints, "maximum", f, resource, errors)
+    } else {
+      None
+    }
+    if exact_minimum is Some(lo) && exact_maximum is Some(hi) && lo > hi {
+      errors.push(
+        issue(
+          "descriptor", resource, 0, fname, "Contradictory constraint bounds",
+        ),
+      )
     }
     let decimal_minimum = if kind == Number {
       decimal_bound(constraints, "minimum", f, resource, errors)
@@ -431,6 +436,8 @@ fn parse_schema_value(
     }
     fields.push({
       ..f,
+      exact_minimum,
+      exact_maximum,
       decimal_minimum,
       decimal_maximum,
       enum_values: parse_enum(prop(constraints, "enum"), f, resource, errors),

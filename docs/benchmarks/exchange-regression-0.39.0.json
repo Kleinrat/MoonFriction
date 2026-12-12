@@ -1,0 +1,464 @@
+{
+  "cases": 89,
+  "sha256": "6f1b699f75a09fafc2e212ac783d6d6fc3e6825ce05f6d0001400246ad89aa0e",
+  "reference": "5.21.0",
+  "differences": {
+    "candidate": [],
+    "baseline": [
+      {
+        "name": "date_fullwidth_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "date_hour_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "unsupported",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "date_hour_invalid",
+        "kind": "wrong_diagnostic",
+        "errors": [
+          [
+            "unsupported",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "date_month_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "unsupported",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "date_month_invalid",
+        "kind": "wrong_diagnostic",
+        "errors": [
+          [
+            "unsupported",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "time_ampm_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "unsupported",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "time_ampm_invalid",
+        "kind": "wrong_diagnostic",
+        "errors": [
+          [
+            "unsupported",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "date_12h_am_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "unsupported",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "date_12h_am_invalid",
+        "kind": "wrong_diagnostic",
+        "errors": [
+          [
+            "unsupported",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "date_caseless_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "date_lowercase_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "date_u3_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "date_combined_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "date_combined_invalid",
+        "kind": "wrong_diagnostic",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "date_cn_hour_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "unsupported",
+            0
+          ],
+          [
+            "descriptor",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "date_cn_hour_invalid",
+        "kind": "wrong_diagnostic",
+        "errors": [
+          [
+            "unsupported",
+            0
+          ],
+          [
+            "descriptor",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "date_partial_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "unsupported",
+            0
+          ],
+          [
+            "descriptor",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "date_partial_invalid",
+        "kind": "wrong_diagnostic",
+        "errors": [
+          [
+            "unsupported",
+            0
+          ],
+          [
+            "descriptor",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "time_zone_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "unsupported",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "time_zone_invalid",
+        "kind": "wrong_diagnostic",
+        "errors": [
+          [
+            "unsupported",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "money_range_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "descriptor",
+            0
+          ],
+          [
+            "descriptor",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "money_range_invalid",
+        "kind": "wrong_diagnostic",
+        "errors": [
+          [
+            "descriptor",
+            0
+          ],
+          [
+            "descriptor",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "num_left_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "num_right_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "num_plus_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "num_neg_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "num_exp_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "num_exp2_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "num_neg_en_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "num_neg_en_invalid",
+        "kind": "wrong_diagnostic",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "num_comma_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "num_approx_valid",
+        "kind": "false_reject",
+        "errors": [
+          [
+            "descriptor",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "num_approx_invalid",
+        "kind": "wrong_diagnostic",
+        "errors": [
+          [
+            "descriptor",
+            0
+          ]
+        ]
+      },
+      {
+        "name": "geo_prec_invalid",
+        "kind": "false_accept",
+        "errors": []
+      },
+      {
+        "name": "num_dup",
+        "kind": "wrong_diagnostic",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "num_dup_1",
+        "kind": "wrong_diagnostic",
+        "errors": [
+          [
+            "type",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "date_dup",
+        "kind": "wrong_diagnostic",
+        "errors": [
+          [
+            "type",
+            2
+          ]
+        ]
+      },
+      {
+        "name": "date_dup_z",
+        "kind": "wrong_diagnostic",
+        "errors": [
+          [
+            "type",
+            2
+          ]
+        ]
+      },
+      {
+        "name": "geo_point_bad_properties",
+        "kind": "false_accept",
+        "errors": []
+      },
+      {
+        "name": "geo_point_bad_geometry",
+        "kind": "false_accept",
+        "errors": []
+      },
+      {
+        "name": "geo_point_bad_features",
+        "kind": "false_accept",
+        "errors": []
+      },
+      {
+        "name": "geo_feature_bad_coordinates",
+        "kind": "false_accept",
+        "errors": []
+      },
+      {
+        "name": "geo_feature_bad_geometries",
+        "kind": "false_accept",
+        "errors": []
+      },
+      {
+        "name": "geo_feature_bad_features",
+        "kind": "false_accept",
+        "errors": []
+      },
+      {
+        "name": "geo_collection_bad_coordinates",
+        "kind": "false_accept",
+        "errors": []
+      },
+      {
+        "name": "geo_collection_bad_geometries",
+        "kind": "false_accept",
+        "errors": []
+      },
+      {
+        "name": "geo_collection_bad_geometry",
+        "kind": "false_accept",
+        "errors": []
+      },
+      {
+        "name": "geo_collection_bad_properties",
+        "kind": "false_accept",
+        "errors": []
+      },
+      {
+        "name": "geo_nested_bad",
+        "kind": "false_accept",
+        "errors": []
+      }
+    ]
+  }
+}

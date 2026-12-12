@@ -80,14 +80,6 @@ pub(all) struct LookupReport {
 }
 
 ///|
-priv struct LookupEntry {
-  key : Array[String]
-  first : (Int32, Int32)
-  mut second : (Int32, Int32)?
-  mut used : Bool
-}
-
-///|
 fn LookupGroup::new() -> LookupGroup {
   { count: 0, examples: [], }
 }
@@ -210,24 +202,6 @@ fn run_lookup(
   visit : ((LookupFinding, LookupExample) -> Unit)?,
   on_ready? : () -> Unit,
 ) -> Result[LookupReport, String] {
-  fn record(
-    group : LookupGroup,
-    kind : LookupFinding,
-    key : Array[String],
-    lines : (Int32, Int32),
-    master_lines : Array[(Int32, Int32)],
-  ) -> Unit {
-    group.count += 1
-    if group.count <= max_examples || visit is Some(_) {
-      let item = { key, lines, master_lines, }
-      if group.count <= max_examples {
-        group.examples.push(item)
-      }
-      if visit is Some(emit) {
-        emit(kind, item)
-      }
-    }
-  }
   if max_examples < 0 ||
     master_columns.is_empty() ||
     master_columns.length() != detail_columns.length() {
@@ -246,74 +220,22 @@ fn run_lookup(
   if on_ready is Some(start) {
     start()
   }
-  let index : Map[Array[String], LookupEntry] = Map([])
-  let order = []
-  let duplicate_master = LookupGroup::new()
-  let empty_master = LookupGroup::new()
+  let acc = LookupAccumulator::new(m.length(), max_examples~, trim_keys~).unwrap()
+  acc.visit = visit
+  let key = Array::make(m.length(), "")
   for i, row in master.table.rows {
-    let raw = m.map(pos => row[pos])
-    let key = if trim_keys {
-      raw.map(v => trim_identifier(v).to_owned())
-    } else {
-      raw
+    for j, pos in m {
+      key[j] = row[pos]
     }
-    let lines = master.spans[i + 1]
-    if key.contains("") {
-      record(empty_master, EmptyMaster, raw, lines, [])
-    } else if index.get(key) is Some(entry) {
-      if entry.second is None {
-        entry.second = Some(lines)
-      }
-      record(duplicate_master, DuplicateMaster, raw, lines, [entry.first])
-    } else {
-      let entry = { key: raw, first: lines, second: None, used: false, }
-      index[key] = entry
-      order.push(entry)
-    }
+    let (start, end) = master.spans[i + 1]
+    acc.observe(true, key, start, end)
   }
-  let missing_reference = LookupGroup::new()
-  let ambiguous_reference = LookupGroup::new()
-  let empty_reference = LookupGroup::new()
-  let mut matched = 0
   for i, row in detail.table.rows {
-    let raw = d.map(pos => row[pos])
-    let key = if trim_keys {
-      raw.map(v => trim_identifier(v).to_owned())
-    } else {
-      raw
+    for j, pos in d {
+      key[j] = row[pos]
     }
-    let lines = detail.spans[i + 1]
-    if key.contains("") {
-      record(empty_reference, EmptyReference, raw, lines, [])
-    } else if index.get(key) is Some(entry) {
-      entry.used = true
-      if entry.second is Some(other) {
-        record(ambiguous_reference, AmbiguousReference, raw, lines, [
-          entry.first,
-          other,
-        ])
-      } else {
-        matched += 1
-      }
-    } else {
-      record(missing_reference, MissingReference, raw, lines, [])
-    }
+    let (start, end) = detail.spans[i + 1]
+    acc.observe(false, key, start, end)
   }
-  let unused_master_keys = LookupGroup::new()
-  for entry in order {
-    if !entry.used {
-      record(unused_master_keys, UnusedMaster, entry.key, entry.first, [])
-    }
-  }
-  Ok({
-    master_rows: master.table.rows.length(),
-    detail_rows: detail.table.rows.length(),
-    matched,
-    missing_reference,
-    ambiguous_reference,
-    empty_reference,
-    duplicate_master,
-    empty_master,
-    unused_master_keys,
-  })
+  acc.finish()
 }

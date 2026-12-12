@@ -6,7 +6,7 @@ import {pipeline} from 'node:stream/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {safe_resource_path as safeRelative,open_group_count_csv,compare_group_count_streams,compare_versions_json,reference_impact_json,diagnose_versions_json,open_lookup_csv,reconcile_csv_options,write_reconcile_csv_sarif,relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,open_csv_normalizer,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
+import {safe_resource_path as safeRelative,open_group_count_csv,compare_group_count_streams,compare_versions_json,reference_impact_json,diagnose_versions_json,open_lookup_csv,open_reconcile_master,open_reconcile_detail,reconcile_csv_options,write_reconcile_csv_sarif,relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,open_csv_normalizer,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
 const packageFileLimit = 16 * 1024 * 1024;
 const decode = (bytes, encoding = 'utf-8') => new TextDecoder(encoding, {fatal: true}).decode(bytes);
 // Batch table parsers consume one leading signature themselves.
@@ -599,6 +599,14 @@ async function diagnoseCsvFiles(args) {
     handles[3] ?? handles[1], JSON.stringify(options)));
 }
 
+async function readLookupStream(session, file) {
+  const full = await realpath(file);
+  const name = path.basename(full);
+  const {file: source, size} = await containedFile(path.dirname(full), name);
+  if (size > packageFileLimit) throw Error('Resource must be a regular file of at most 16 MiB: ' + name);
+  return readCsvSession(session, source, 65536, packageFileLimit);
+}
+
 async function reconcileFiles(master, detail, options) {
   const masterKeys = [], detailKeys = [];
   let limit, format;
@@ -620,8 +628,18 @@ async function reconcileFiles(master, detail, options) {
     }
   }
   if (!masterKeys.length) throw Error('Select at least one pair with --key MASTER_COLUMN DETAIL_COLUMN');
-  const handles = await Promise.all([master, detail].map(loadLookupCsv));
   const keys = [JSON.stringify(masterKeys), JSON.stringify(detailKeys)];
+  if (!format || format === 'json') {
+    const source = open_reconcile_master(path.basename(master), keys[0], limit ?? 5, trimKeys);
+    let result = await readLookupStream(source, master);
+    if (result.complete) {
+      const child = open_reconcile_detail(source, path.basename(detail), keys[1]);
+      result = await readLookupStream(child, detail);
+    }
+    console.log(JSON.stringify(result, null, 2));
+    return result;
+  }
+  const handles = await Promise.all([master, detail].map(loadLookupCsv));
   if (format === 'sarif') {
     return writeReconciliationSarif(handles, keys, trimKeys, master, detail);
   }
@@ -638,10 +656,13 @@ export async function schemaImpact(oldPath, newPath, csvPath, args = [], highWat
   return readCsvSession(session, csvPath, highWaterMark);
 }
 
-async function readCsvSession(session, csvPath, highWaterMark) {
+async function readCsvSession(session, csvPath, highWaterMark, byteLimit = Infinity) {
   if (push_csv_chunk(session, '')) {
     const decoder = new TextDecoder('utf-8', {fatal:true});
+    let total = 0;
     for await (const bytes of createReadStream(csvPath, {highWaterMark})) {
+      total += bytes.length;
+      if (total > byteLimit) throw Error('CSV exceeds 16 MiB: ' + path.basename(csvPath));
       if (!push_csv_chunk(session, decoder.decode(bytes, {stream:true}))) break;
     }
     if (push_csv_chunk(session, '')) push_csv_chunk(session, decoder.decode());

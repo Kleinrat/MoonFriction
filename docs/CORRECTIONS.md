@@ -1,6 +1,6 @@
 # 八组公开数据更正复验
 
-[在浏览器中一键复验](https://kleinrat.github.io/MoonFriction/corrections/) · [固定的逐行结果](benchmarks/corrections-0.37.0.json) · [离线版 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.38.0/MoonFriction-0.38.0-corrections.html)
+[在浏览器中一键复验](https://kleinrat.github.io/MoonFriction/corrections/) · [固定的逐行结果](benchmarks/corrections-0.37.0.json) · [离线版 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.39.0/MoonFriction-0.39.0-corrections.html)
 
 先看两组结论相反的例子。苏格兰人口表行数完全相同，地区人口却曾全部为零。列车时刻表少了五行，公告恰好说明了为什么应该删掉这五站。程序能精确定位变化，判断变更是否合理还需要业务证据。所有案例均回放上游已经记录的更正，不能据此推断自动发现率或外部采用情况。
 
@@ -23,7 +23,7 @@
 
 ## 在自己的机器上复验
 
-解压 [0.38.0 离线工具包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.38.0/MoonFriction-0.38.0-transit-replay.zip)，准备 Node.js 24 和 Python 3.9 或更高版本。使用源码时先按 [README](../README.md) 构建。以下命令在根目录运行。
+解压 [0.39.0 离线工具包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.39.0/MoonFriction-0.39.0-transit-replay.zip)，准备 Node.js 24 和 Python 3.9 或更高版本。使用源码时先按 [README](../README.md) 构建。以下命令在根目录运行。
 
 ```sh
 python3 scripts/replay_corrections.py --report corrections.json

@@ -138,7 +138,7 @@ fn check_field_definitions(
       if temporal_bound is Some(raw) &&
         (
           !temporal_kind(f.kind) ||
-          normalize_temporal(kind_label(f.kind), raw) != Ok(raw)
+          !is_canonical_temporal(kind_label(f.kind), raw)
         ) {
         errors.push(
           issue(

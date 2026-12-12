@@ -95,7 +95,9 @@ def generate():
     lines.extend(["", "## 单值和边界对照", "",
                   "| 类型 | 原始值 | 限制 | MoonFriction | xmllint |", "|---|---|---|---|---|"])
     with tempfile.TemporaryDirectory() as tmp:
-        cases = []
+        cases = [("number", "decimal", None, v, valid, valid)
+                 for v, valid in [(".5", True), ("5.", True), ("+.5", True), ("-.5", True),
+                                  (".", False), ("+.", False), ("-.", False), ("5..", False)]]
         for kind, builtin, period, later in [("year", "gYear", "2024", "2025"),
                                              ("yearmonth", "gYearMonth", "2024-06", "2024-07")]:
             for suffix, valid in [("Z", True), ("+14:00", True), ("-14:00", True), ("+14:01", False)]:

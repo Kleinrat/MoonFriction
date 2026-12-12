@@ -25,9 +25,7 @@ fn decimal_syntax(text : String) -> Bool {
         text.code_unit_at(i).to_int() <= 57 {
     i += 1
   }
-  if i == start {
-    return false
-  }
+  let mut digits = i - start
   if i < n && text.code_unit_at(i).to_int() == 46 {
     i += 1
     let fraction = i
@@ -36,9 +34,10 @@ fn decimal_syntax(text : String) -> Bool {
           text.code_unit_at(i).to_int() <= 57 {
       i += 1
     }
-    if i == fraction {
-      return false
-    }
+    digits += i - fraction
+  }
+  if digits == 0 {
+    return false
   }
   if i < n &&
     (

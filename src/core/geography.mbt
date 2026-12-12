@@ -4,13 +4,40 @@ fn geo_number(value : Json) -> Bool {
 }
 
 ///|
+// Check the original decimal, not its rounded Double approximation.
+fn geopoint_decimal_in_range(raw : String, limit : String) -> Bool {
+  if !decimal_syntax(raw) {
+    return false
+  }
+  let value = decimal_value(raw)
+  compare_decimal(value, decimal_value("-" + limit)) >= 0 &&
+  compare_decimal(value, decimal_value(limit)) <= 0
+}
+
+///|
+fn geopoint_coordinate(
+  value : Json,
+  limit : String,
+  approx_limit : Double,
+) -> Bool {
+  guard value is Number(n, repr~) &&
+    n.is_finite() &&
+    n >= -approx_limit &&
+    n <= approx_limit else {
+    return false
+  }
+  match repr {
+    Some(raw) => geopoint_decimal_in_range(raw, limit)
+    None => true
+  }
+}
+
+///|
 fn geopoint(lon : Json, lat : Json) -> Result[Cell, String] {
   guard lon is Number(x, ..) &&
     lat is Number(y, ..) &&
-    x >= -180.0 &&
-    x <= 180.0 &&
-    y >= -90.0 &&
-    y <= 90.0 else {
+    geopoint_coordinate(lon, "180", 180.0) &&
+    geopoint_coordinate(lat, "90", 90.0) else {
     return Err("Expected longitude in [-180, 180] and latitude in [-90, 90]")
   }
   let a = if x == 0.0 { 0.0 } else { x }
@@ -24,13 +51,15 @@ fn geopoint(lon : Json, lat : Json) -> Result[Cell, String] {
 fn geopoint_text(raw : String) -> Result[Cell, String] {
   let parts = raw.split(",").collect()
   guard parts.length() == 2 else { return Err("Expected longitude,latitude") }
-  let lon = @string.parse_double(parts[0].trim().to_owned()) catch {
+  let lon_raw = parts[0].trim().to_owned()
+  let lat_raw = parts[1].trim().to_owned()
+  let lon = @string.parse_double(lon_raw) catch {
     _ => return Err("Expected a numeric longitude")
   }
-  let lat = @string.parse_double(parts[1].trim().to_owned()) catch {
+  let lat = @string.parse_double(lat_raw) catch {
     _ => return Err("Expected a numeric latitude")
   }
-  geopoint(Json::number(lon), Json::number(lat))
+  geopoint(Json::number(lon, repr=lon_raw), Json::number(lat, repr=lat_raw))
 }
 
 ///|
@@ -74,7 +103,17 @@ fn polygon(value : Json) -> Bool {
 
 ///|
 fn valid_geo_geometry(value : Json, budget : Int32) -> Bool {
-  if budget <= 0 || !(value is Object(_)) {
+  guard budget > 0 && value is Object(fields) else { return false }
+  // RFC 7946 §§3.1, 3.1.8 and 7.1: definition members belong to
+  // their respective object types. Foreign members are otherwise allowed.
+  if fields.contains("geometry") ||
+    fields.contains("properties") ||
+    fields.contains("features") {
+    return false
+  }
+  let collection = prop(value, "type") is String("GeometryCollection")
+  if (collection && fields.contains("coordinates")) ||
+    (!collection && fields.contains("geometries")) {
     return false
   }
   let coords = prop(value, "coordinates")
@@ -211,6 +250,11 @@ fn valid_geo_feature(value : Json) -> Bool {
   guard value is Object(fields) && prop(value, "type") is String("Feature") else {
     return false
   }
+  if fields.contains("coordinates") ||
+    fields.contains("geometries") ||
+    fields.contains("features") {
+    return false
+  }
   let geometry = fields.get("geometry")
   let properties = fields.get("properties")
   let id = fields.get("id")
@@ -225,6 +269,11 @@ fn geojson_cell(value : Json) -> Result[Cell, String] {
   let valid = match prop(value, "type") {
     String("Feature") => valid_geo_feature(value)
     String("FeatureCollection") =>
+      value is Object(fields) &&
+      !fields.contains("coordinates") &&
+      !fields.contains("geometries") &&
+      !fields.contains("geometry") &&
+      !fields.contains("properties") &&
       json_items(prop(value, "features"), 0, valid_geo_feature) &&
       valid_geo_bbox(value)
     _ => valid_geo_geometry(value, 64)

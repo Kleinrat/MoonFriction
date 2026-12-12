@@ -36,20 +36,20 @@ fn big_integer_json(value : @bigint.BigInt) -> Json {
 fn integer_bound(
   constraints : Json,
   key : String,
+  field : Field,
   resource : String,
-  name : String,
   errors : Array[Diagnostic],
 ) -> @bigint.BigInt? {
   let value = prop(constraints, key)
   if value is Null {
     return None
   }
-  if cast_json_cell(value, Integer, []) is Ok(cell) &&
+  if cast_field_json(value, field, []) is Ok(cell) &&
     logical_integer(cell) is Some(value) {
     Some(value)
   } else {
     errors.push(
-      issue("descriptor", resource, 0, name, key + " must be an integer"),
+      issue("descriptor", resource, 0, field.name, key + " must be an integer"),
     )
     None
   }

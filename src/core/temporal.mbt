@@ -437,6 +437,82 @@ pub fn normalize_temporal(
 }
 
 ///|
+fn time_utc_micros(
+  hour : Int32,
+  minute : Int32,
+  second : Int32,
+  fraction : String,
+  offset : (Int32, Int32),
+) -> Int64 {
+  (hour * 3600 + minute * 60 + second - offset.0).to_int64() * 1000000L +
+  (fraction_microseconds(fraction) - offset.1).to_int64()
+}
+
+///|
+fn clock_from_micros(micros : Int64) -> String {
+  let seconds = (micros / 1000000L).to_int()
+  let digits = (1000000 + (micros % 1000000L).to_int()).to_string()
+  format_time_fraction(
+    seconds / 3600,
+    seconds / 60 % 60,
+    seconds % 60,
+    trim_fraction(digits, 1, 7),
+  )
+}
+
+///|
+// A time has no date. Wrapping the UTC difference at midnight would collapse
+// distinct values. Use the nearest endpoint of the local day and retain the
+// remaining difference as an ISO offset; this also supplies a stable key.
+fn canonical_zoned_time(
+  hour : Int32,
+  minute : Int32,
+  second : Int32,
+  fraction : String,
+  offset : (Int32, Int32),
+) -> String {
+  let utc = time_utc_micros(hour, minute, second, fraction, offset)
+  let last = 86399999999L
+  if utc < 0L {
+    "00:00:00+" + clock_from_micros(-utc)
+  } else if utc > last {
+    "23:59:59.999999-" + clock_from_micros(utc - last)
+  } else {
+    clock_from_micros(utc) + "Z"
+  }
+}
+
+///|
+fn canonical_time_parts(
+  raw : String,
+) -> (Int32, Int32, Int32, String, (Int32, Int32))? {
+  guard parse_time_at(raw, 0) is Ok((hour, minute, second, fraction, end)) &&
+    end < raw.length() &&
+    fraction.length() <= 6 &&
+    offset_candidates(raw, end).last() is Some((offset, finish)) &&
+    finish == raw.length() else {
+    return None
+  }
+  Some((hour, minute, second, fraction, offset))
+}
+
+///|
+fn is_canonical_temporal(kind : String, raw : String) -> Bool {
+  if kind == "time" && canonical_time_parts(raw) is Some((h, m, s, f, z)) {
+    canonical_zoned_time(h, m, s, f, z) == raw
+  } else {
+    normalize_temporal(kind, raw) == Ok(raw)
+  }
+}
+
+///|
+fn canonical_time_micros(value : String) -> Int64? {
+  canonical_time_parts(value).map(parts => {
+    time_utc_micros(parts.0, parts.1, parts.2, parts.3, parts.4)
+  })
+}
+
+///|
 fn compare_prefix(left : String, right : String, limit : Int32) -> Int32 {
   let mut index = 0
   while index < limit {
@@ -553,9 +629,20 @@ fn compare_calendar_period(left : String, right : String) -> Int32 {
 }
 
 ///|
-/// Compare normalized values. None denotes a local and zoned period whose order
+/// Compare normalized values. Local and offset-aware times are incomparable.
+/// None also denotes a local and zoned period whose order
 /// depends on the unknown local offset (XML Schema Part 2 §3.2.7.4).
 pub fn temporal_order(kind : String, left : String, right : String) -> Int32? {
+  if kind == "time" {
+    return match (canonical_time_micros(left), canonical_time_micros(right)) {
+      (Some(a), Some(b)) => Some(a.compare(b))
+      (None, None) =>
+        Some(
+          compare_with_fraction(left, right, 8, left.length(), right.length()),
+        )
+      _ => None
+    }
+  }
   if kind != "year" && kind != "yearmonth" {
     return Some(compare_temporal(kind, left, right))
   }
@@ -608,7 +695,9 @@ pub fn compare_temporal(
 ) -> Int32 {
   match type_name {
     "time" =>
-      compare_with_fraction(left, right, 8, left.length(), right.length())
+      temporal_order("time", left, right).unwrap_or_else(fn() {
+        compare_strings(left, right)
+      })
     "datetime" =>
       compare_with_fraction(
         left,
@@ -650,6 +739,14 @@ fn temporal_bound(
       // canonical literals so a descriptor can change its wire format safely.
       match normalize_temporal_format(kind_label(kind), raw, format) {
         Ok(value) => Ok(TemporalValue(value))
+        Err(_) if kind is Time &&
+          format.split("%%").any(part => part.contains("%z")) =>
+          if canonical_time_parts(raw) is Some(_) &&
+            is_canonical_temporal("time", raw) {
+            Ok(TemporalValue(raw))
+          } else {
+            Err("Expected time with a numeric offset")
+          }
         Err(_) => cast_json_cell(value, kind, [])
       }
     _ => cast_json_cell(value, kind, [])

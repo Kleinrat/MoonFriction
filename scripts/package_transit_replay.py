@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def package(destination):
     files = {
         name: ROOT / name for name in [
+            "docs/SAME-TASK.md", "docs/benchmarks/lookup-memory-0.39.0.json",
+            "docs/benchmarks/same-task-0.38.0.json", "docs/benchmarks/same-task-0.39.0.json",
             "docs/PUBLIC-WATCH.md", "docs/benchmarks/public-watch-0.38.0.json",
             "docs/CORRECTIONS.md", "docs/benchmarks/corrections-0.37.0.json",
             "docs/PUBLIC-BENCHMARK.md", "docs/benchmarks/public-0.33.0.json",
@@ -26,7 +28,9 @@ def package(destination):
             "docs/benchmarks/diagnosis-mbta-0.32.0.json", "docs/CSV-DIAGNOSIS.md", *DIAGNOSIS_DOCS, *STORE_EXAMPLES,
         ]
     }
-    for name in (*HOST, "public_watch.py", "test_public_watch.py", "replay_corrections.py", "test_row_delta.py", "test_row_blocks.mjs", "test_evidence.py", "benchmark_row_delta.py",
+    for name in (*HOST, "benchmark_lookup_memory.py", "check_lookup_evidence.py", "benchmark_same_task.py",
+                 "requirements-same-task.txt", "same_task_worker.py", "test_lookup_parity.mjs",
+                 "test_same_task.py", "public_watch.py", "test_public_watch.py", "replay_corrections.py", "test_row_delta.py", "test_row_blocks.mjs", "test_evidence.py", "benchmark_row_delta.py",
                  "differential.py", "differential.mjs", "differential_cases.py", "requirements-reference.txt", "benchmark_monitor_incremental.py", "benchmark_monitor_peers.py",
                  "test_monitor_incremental.py", "test_monitor_causes.py", "test_monitor_peers.py",
                  "benchmark_monitor_scale.py", "benchmark_monitor_burst.py", "test_monitor_external.py",

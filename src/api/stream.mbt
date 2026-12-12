@@ -19,6 +19,8 @@ pub struct CsvSession {
   priv normalizer : CsvNormalizer?
   priv projection : DiskProjection?
   priv group_counts : CsvGroupCounts?
+  priv mut projected : ProjectedColumns?
+  priv lookup : LookupInput?
   priv header : Array[String]
   priv name : String
   priv settings : @core.TabularCsvSettings
@@ -110,6 +112,8 @@ fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
     normalizer: None,
     projection: None,
     group_counts: None,
+    projected: None,
+    lookup: None,
     impact: None,
     header: [],
     name,
@@ -161,6 +165,13 @@ fn CsvSession::error(
 
 ///|
 fn CsvSession::end_field(self : CsvSession) -> Unit {
+  // Keep one extra cell to signal a width error, then only scan syntax.
+  // A run of delimiters in a broken row must not allocate an array per cell.
+  if self.projected is Some(cols) &&
+    self.record.length() > cols.selected.length() {
+    self.position = Start
+    return
+  }
   self.record.push(self.field.to_string())
   self.field = StringBuilder()
   self.position = Start
@@ -200,6 +211,8 @@ fn CsvSession::end_record(self : CsvSession) -> Unit {
     }
   } else if self.projection is Some(project) {
     self.project_disk_row(project)
+  } else if self.lookup is Some(lookup) {
+    self.lookup_record(lookup, self.record)
   } else if self.group_counts is Some(state) {
     self.count_record(state)
   } else if self.normalizer is Some(writer) {
@@ -252,7 +265,9 @@ fn CsvSession::end_record(self : CsvSession) -> Unit {
 
 ///|
 fn CsvSession::write_content(self : CsvSession, c : Char) -> Unit {
-  self.field.write_char(c)
+  if self.keep_field() {
+    self.field.write_char(c)
+  }
   if c == '\r' {
     self.content_cr = true
   } else if c == '\n' {
@@ -271,8 +286,12 @@ pub fn push_csv_chunk(session : CsvSession, text : String) -> Bool {
     session.error("Cannot append to a finished grouped count input")
     return false
   }
-  if session.group_counts is Some(state) {
-    return session.push_group_chunk(state, text)
+  if session.lookup is Some({ finished: true, .. }) && !text.is_empty() {
+    session.error("Cannot append to a finished lookup input")
+    return false
+  }
+  if session.lookup is Some(_) || session.group_counts is Some(_) {
+    return session.push_projected_chunk(text)
   }
   session.push_csv_chars(text[:])
 }
@@ -341,7 +360,9 @@ fn CsvSession::push_csv_chars(session : CsvSession, text : StringView) -> Bool {
     } else if c == session.settings.dialect.quote_char &&
       session.position == AfterQuote &&
       session.settings.double_quote {
-      session.field.write_char(c)
+      if session.keep_field() {
+        session.field.write_char(c)
+      }
       session.position = Quoted
     } else if c == session.settings.dialect.delimiter {
       session.end_field()
@@ -358,10 +379,22 @@ fn CsvSession::push_csv_chars(session : CsvSession, text : StringView) -> Bool {
       session.position = Quoted
     } else if c == session.settings.dialect.quote_char ||
       session.position == AfterQuote {
-      session.error("Unexpected quote or character after closing quote")
+      if session.lookup is Some(_) {
+        session.error(
+          if session.position == AfterQuote {
+            "Unexpected character after closing quote"
+          } else {
+            "Quote inside an unquoted field"
+          },
+        )
+      } else {
+        session.error("Unexpected quote or character after closing quote")
+      }
       return false
     } else {
-      session.field.write_char(c)
+      if session.keep_field() {
+        session.field.write_char(c)
+      }
       session.position = Plain
     }
   }
@@ -381,11 +414,18 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
       session.error("Dangling CSV escape character")
     } else if session.position == Quoted {
       session.error("Unterminated quoted field")
-    } else if (!session.saw_header && session.normalizer is None) ||
+    } else if (
+        !session.saw_header &&
+        session.normalizer is None &&
+        session.lookup is None
+      ) ||
       session.position != Start ||
       !session.record.is_empty() {
       session.end_record()
     }
+  }
+  if session.lookup is Some(input) {
+    return session.finish_lookup(input)
   }
   fn located(e : @core.Diagnostic, span : (Int32, Int32)?) -> Json {
     let result = @json.to_json(e)

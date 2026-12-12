@@ -6,6 +6,8 @@ on:
     tags: ['v*']
     paths:
       - moon.mod
+      - 'examples/corrections/**'
+      - 'scripts/replay_corrections.py'
       - '.github/workflows/transit-replay.yml'
       - 'scripts/*transit_replay*.py'
       - 'scripts/replay_transit.py'

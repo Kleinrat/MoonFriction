@@ -51,13 +51,17 @@ CASES_035 = {**CASES_034, "examples/cause-consumer": [
 ]}
 
 
-CURRENT_CASES = {**CASES_035, "examples/csv-evidence": [
+CASES_036 = {**CASES_035, "examples/csv-evidence": [
     "P1 002 -> 004 rekey authorized",
     "  O1 target_removed",
     "P3 - -> 005 added unexplained",
     "P4 003 -> - missing authorized",
     "clean = false"
 ]}
+
+
+CURRENT_CASES = {**CASES_036, "examples/native-monitor": None,
+                 "examples/monitor-store": ["Supply the JSON request as the last argument"]}
 
 
 def version_of(package):
@@ -103,7 +107,15 @@ def exercise(work, version, cases, *, local=False, historical_sources=None):
     for case, consumer in consumers.items():
         source = (historical_sources or {}).get(case, package / case / "main.mbt")
         shutil.copyfile(source, consumer / "main.mbt")
+        if case in ("examples/native-monitor", "examples/monitor-store"):
+            shutil.copyfile(source.with_name("moon.pkg"), consumer / "moon.pkg")
         output = moon(consumer, "run", ".", "--target", "js").splitlines()
+        if case == "examples/native-monitor":
+            reports = json.loads(output[0])
+            assert [r["status"] for r in reports] == [
+                "warming_up", "warming_up", "alert", "recovered", "recurring", "recovered"]
+            assert [r["open_count"] for r in reports] == [0, 0, 4, 0, 4, 0]
+            continue
         if output != cases[case]:
             raise ValueError(f"{case} with {MODULE}@{version}: expected {cases[case]}, got {output}")
     origin = "checkout" if local else "registry"
@@ -134,6 +146,7 @@ def main():
                 "0.33.0": CASES_033,
                 "0.34.0": CASES_034,
                 "0.35.0": CASES_035,
+                "0.36.0": CASES_036,
             }.get(args.upgrade_from, CASES_028)
             baseline = exercise(work / "baseline", args.upgrade_from, cases)
             historical_sources = {case: baseline / case / "main.mbt" for case in cases}

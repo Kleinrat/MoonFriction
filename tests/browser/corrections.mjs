@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import {createServer} from 'node:http';
+import {readFile, writeFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+const file = resolve(process.argv[2] || 'work/trial/corrections/index.html');
+const pageBytes=await readFile(file);
+const expected=JSON.parse(await readFile('docs/benchmarks/corrections-0.37.0.json','utf8')).cases;
+const server=createServer((req,res)=>res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(pageBytes));
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const browser=await chromium.launch({channel:'chrome'});
+try {
+  for (const offline of [true,false]) {
+    const p = await browser.newPage({viewport:offline?{width:390,height:844}:{width:1366,height:950}});
+    p.setDefaultTimeout(20000);
+    const errors=[];
+    p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
+    p.on('console',m=>{ if(m.type()==='error') errors.push(m.text().slice(0,170)); });
+    const url=offline?pathToFileURL(file).href:'http://127.0.0.1:'+server.address().port+'/';
+    if (offline) await p.context().setOffline(true);
+    await p.goto(url);
+    assert.deepEqual(errors,[]);
+    assert.equal(await p.locator('#list button').count(),8);
+    await p.click('#one');
+    await p.waitForFunction(()=>!document.getElementById('run').disabled);
+    assert.match(await p.textContent('#status'),/1 \/ 8/);
+    await p.click('#run');
+    await p.waitForFunction(()=>!document.getElementById('run').disabled);
+    assert.deepEqual(errors,[]);
+    assert.match(await p.textContent('#status'),/8 \/ 8.*24/);
+    assert.equal(await p.locator('#stage tbody tr').count(),182);
+    for (const [index,row] of expected.entries()) {
+      await p.locator('#list button').nth(index).click();
+      assert.equal(await p.locator('#stage tbody tr').count(),row.comparison.changed.reduce(
+        (n,v)=>n+v.fields.length,row.comparison.removed.length+row.comparison.added.length));
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+    }
+    await p.locator('#list button').nth(1).click();
+    if (process.env.MF_SCREENSHOT) await p.screenshot({path:process.env.MF_SCREENSHOT+(offline?'mobile':'desktop')+'.png'});
+    const [download]=await Promise.all([p.waitForEvent('download'),p.click('#download')]);
+    const raw=await readFile(await download.path());
+    const actual=JSON.parse(raw).cases;
+    assert.equal(actual.length,expected.length);
+    for (const [i,a] of actual.entries()) {
+      const b=expected[i], r=a.comparison;
+      for (const k of ['added','removed','changed']) r[k].sort((x,y)=>JSON.stringify(x.key)<JSON.stringify(y.key)?-1:1);
+      for (const x of r.changed) x.fields.sort((x,y)=>x.field<y.field?-1:1);
+      assert.equal(a.id,b.id);
+      assert.deepEqual(a.projected_sha256,[b.before_sha256,b.after_sha256]);
+      assert.deepEqual(r,b.comparison,a.id);
+    }
+    if (!offline && !process.argv[2]) await writeFile('work/trial/corrections/verified.json',raw);
+    await p.close();
+    console.log(offline?'Offline mobile':'HTTP desktop','8 cases, 24 comparisons, all downloaded fields and lines match CLI');
+  }
+} finally {
+  await browser.close();
+  server.close();
+}

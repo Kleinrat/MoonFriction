@@ -10,7 +10,7 @@
 
 ## 七天示例
 
-在 [离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.36.0/MoonFriction-0.36.0-transit-replay.zip) 解压目录运行，需 Node.js 24。源码用户先运行 `moon update` 和 `sh scripts/build.sh`。
+在 [离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.37.0/MoonFriction-0.37.0-transit-replay.zip) 解压目录运行，需 Node.js 24。源码用户先运行 `moon update` 和 `sh scripts/build.sh`。
 
 ```sh
 node scripts/cli.mjs csv monitor examples/csv-monitor/plan.json --history receipts

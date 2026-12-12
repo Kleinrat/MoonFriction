@@ -4,7 +4,7 @@
 
 ## 一次交付的完整复验
 
-下载 [0.36.0 离线包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.36.0/MoonFriction-0.36.0-transit-replay.zip)，解压后使用 Node.js 24 和 Python 3.9+。从源码运行时先执行 `moon update` 和 `sh scripts/build.sh`。
+下载 [0.37.0 离线包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.37.0/MoonFriction-0.37.0-transit-replay.zip)，解压后使用 Node.js 24 和 Python 3.9+。从源码运行时先执行 `moon update` 和 `sh scripts/build.sh`。
 
 ```sh
 python3 scripts/replay_delivery.py

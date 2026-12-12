@@ -1,0 +1,1 @@
+The V2.1.0.0 release also corrects daily and monthly values for minor clipping errors erroneously applied to station mean temperature values […]

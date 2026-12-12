@@ -15,3 +15,7 @@
 - Data Package license identifiers are sourced from the [Open Definition license registry](https://github.com/okfn/licenses/tree/086d0bfabce15ad0d587c7e0449c695dc0f66fcf/licenses). The project retains the identifiers only.
 
 The MoonRainflow example in `examples/row-rules/cycles.csv` is redistributed under Apache-2.0. [Original source and license](examples/row-rules/NOTICE.md)
+
+## Historical correction replays
+
+The eight retrospective examples in [examples/corrections](examples/corrections/) use selected historical facts or extracts. Each case.json lists upstream versions, source links and terms. See [the source index](docs/CORRECTIONS.md). Project MIT terms apply to original code only. Sources include ONS and Met Office (Crown copyright, OGL v3.0), data.gouv.fr / DGCL (Licence Ouverte), Mart Jürisoo (CC0), F1DB (CC BY 4.0), Trainline EU (ODbL 1.0) and SEPTA (SEPTA License Agreement). The examples replay published changes and imply no endorsement.

@@ -1,0 +1,3 @@
+The affected CDIDs are BOQM Oil tonnage and BPBN Average value per tonne.
+[…]
+we have now corrected the affected series.

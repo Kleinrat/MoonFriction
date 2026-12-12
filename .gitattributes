@@ -11,7 +11,10 @@ examples/csv-trace/**/*.csv text eol=lf
 examples/csv-monitor/*.csv text eol=lf
 examples/csv-evidence/*.csv text eol=lf
 examples/csv-evidence/*.json text eol=lf
+# Preserve exact source bytes, including CSV line endings, on every host.
+examples/corrections/** -text
 examples/csv-trace/plan.json text eol=lf
 examples/transit-replay/**/*.txt text eol=lf
 examples/store-counts/*.csv text eol=lf
 examples/iana-tzdb/*.csv text eol=lf
+examples/corrections/population/*.source.csv whitespace=cr-at-eol

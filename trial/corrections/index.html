@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="@@POLICY@@">
+<title>公开更正复验 · MoonFriction</title>
+<style>@@STYLE@@</style></head>
+<body>
+<header><div class="wrap bar"><a href="https://kleinrat.github.io/MoonFriction/" class="brand"><svg viewBox="0 0 28 28" width="27" height="27" aria-hidden="true"><path d="M1 7h17M1 14h11M1 21h9M15 17l4 4 8-12" stroke="currentColor" fill="none" stroke-width="3"/></svg>MoonFriction</a><span>公开数据复验　/　v@@VERSION@@</span></div></header>
+<main class="wrap">
+<div class="hero"><div><h1>更正前后，哪些记录变了？</h1>
+<p>选择一条历史更正，或者一次复验全部 8 例。MoonFriction 和 SQLite 会在本机分别计算，不上传数据。</p></div>
+<div class="action"><button id="run">复验全部 8 例 <span aria-hidden="true">↗</span></button>
+<button id="download" hidden>下载报告 ↓</button></div></div>
+<div id="status" role="status" aria-live="polite">样本已内置，可离线复验。首次运行请点击右上方按钮。</div>
+<div class="grid">
+<nav aria-label="案例"><div class="label">上游更正记录</div><div id="list"></div></nav>
+<article><div id="context" class="label"></div><h2 id="title"></h2>
+<p id="reason"></p><div id="metrics"></div>
+<div class="bar"><h3>逐条核对</h3><button id="one">复验这一例</button></div>
+<div id="stage"><p>运行后查看业务编号、字段值和样本行号。</p></div>
+<div id="source"></div>
+</article>
+</div>
+<footer><p>本页事后复现上游已公开的更正。复验通过表示两种方法在所列样本上结果一致。变更原因来自上游记录。</p>
+<a href="https://github.com/Kleinrat/MoonFriction/tree/v@@VERSION@@/examples/corrections">原始摘录与重建脚本 ↗</a>　<a href="https://github.com/Kleinrat/MoonFriction/blob/v@@VERSION@@/docs/CORRECTIONS.md">方法与限制 ↗</a>
+<details><summary>开源声明与数据许可</summary><pre>@@NOTICE@@</pre></details></footer>
+</main>
+<script src="@@PAPA@@"></script><script src="@@SQL@@"></script>
+<script type="module">@@APP@@</script>
+</body></html>

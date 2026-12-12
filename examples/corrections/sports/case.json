@@ -1,0 +1,18 @@
+{
+  "title": "F1DB 摩纳哥站两名车手的积分更正（2026 年 6 月）",
+  "publisher": "F1DB",
+  "record_url": "https://github.com/f1db/f1db/issues/136",
+  "commit_url": "https://github.com/f1db/f1db/commit/6231c114bff4119a28dd718e32a99bd67fe68702",
+  "keys": [
+    "driverId"
+  ],
+  "explanation": "按车手编号比对 6 月 13 日的两版记录。第六名 Lawson 从 9 分改为 8 分，第七名 Lindblad 从 8 分改为 6 分。9 月上诉后名次又有调整，此处仅回放 6 月的更正。",
+  "license": "F1DB · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · https://github.com/f1db/f1db/blob/6231c114bff4119a28dd718e32a99bd67fe68702/README.md#license",
+  "selection": "两版完整 race-results.yml 各取 position 为 1 至 10 的记录，按原顺序保留 driverId、position 和 points。",
+  "later_ruling_url": "https://www.formula1.com/en/latest/article/gasly-loses-monaco-podium-as-penalties-reinstated-following-mclaren-and-red-bull-appeal.2DvZIUbpmqhnBSGJuDNjlv",
+  "record_sha256": "f44ba60e9a1cd17a1d5d3eec292b1bea21be0fe0cdf4d34f8f7be9de510c833e",
+  "before_url": "https://raw.githubusercontent.com/f1db/f1db/969b1fd603d5c4788cebb36c103ef5a85dd757a7/src/data/seasons/2026/races/06-monaco/race-results.yml",
+  "before_sha256": "65ff3aeab1c15b840d551bb69e790b9b315a51a2dd060b1c8e72ef3d20658b74",
+  "after_url": "https://raw.githubusercontent.com/f1db/f1db/6231c114bff4119a28dd718e32a99bd67fe68702/src/data/seasons/2026/races/06-monaco/race-results.yml",
+  "after_sha256": "2c26606f05e5a43dc791e7876248feb259228135dc8d11a64261b354dff4cebb"
+}

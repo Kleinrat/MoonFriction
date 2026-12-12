@@ -1,0 +1,21 @@
+{
+  "title": "人口数字归零，行数没变",
+  "publisher": "Office for National Statistics (ONS)",
+  "record_url": "https://www.ons.gov.uk/peoplepopulationandcommunity/populationandmigration/populationestimates/datasets/populationestimatesforukenglandandwalesscotlandandnorthernireland/mid2014",
+  "record_locator": "Mid-2014 · Previous versions · Correction, 16 June 2016 · MYEB1, v2 → v3",
+  "keys": [
+    "lad2014_code",
+    "sex",
+    "Age"
+  ],
+  "explanation": "苏格兰 Dumfries and Galloway 的 2013 年分年龄、性别人口被误报为零。两份表各有 182 条地区记录，更正后合计 150,280 人。",
+  "selection": "从 v2 和 v3 压缩包取 MYEB1_detailed_population_estimates_series_UK_(0114).csv 第 1 行和第 61518–61699 行，地区代码 S12000006。保留键与 2013 年数值，去掉千位分隔符。其余行原始字节相同。",
+  "license": "Source: Office for National Statistics, Mid-2014 population estimates. Contains public sector information licensed under the Open Government Licence v3.0. https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+  "record_sha256": "15e891793a72fd569a9d97189398677687b56f8fa8a445b8de2f7348c09a0e5b",
+  "before_url": "https://www.ons.gov.uk/file?uri=/peoplepopulationandcommunity/populationandmigration/populationestimates/datasets/populationestimatesforukenglandandwalesscotlandandnorthernireland/mid2014/previous/v2/ukmye2014.zip",
+  "before_sha256": "5b3191cefe6cdd9246dc536e10625551f1d7f90fef47e465bb537824de165e5c",
+  "before_excerpt_sha256": "4386e9412cb1c4e5130a447792cc9a2ebac6a9403b055b15e3c2d7366da92cec",
+  "after_url": "https://www.ons.gov.uk/file?uri=/peoplepopulationandcommunity/populationandmigration/populationestimates/datasets/populationestimatesforukenglandandwalesscotlandandnorthernireland/mid2014/previous/v3/ukmye2014.zip",
+  "after_sha256": "ba4ea7445e785cf4b980ce64fb68bddd9c07a308571ae467bb0f02be861d25a5",
+  "after_excerpt_sha256": "f4a0b68ea20b6c48a02c366e87088c8c45842827628cc5eeebf2f5a9e7bc2006"
+}

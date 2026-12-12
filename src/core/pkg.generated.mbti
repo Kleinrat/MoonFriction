@@ -380,6 +380,83 @@ pub(all) struct DataResource {
 pub fn DataResource::read(Self, (String) -> Result[Bytes, String], (String) -> Result[Bytes, String], max_bytes? : Int32) -> Result[ResourceContent, String]
 pub fn DataResource::resolve_schema(Self, (String) -> Result[Bytes, String], (String) -> Result[Bytes, String]) -> Result[@json.Json?, String]
 
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct DeliveryBatch {
+  period : Int32
+  revision : Int32
+  changes : Array[DeliveryChange]
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum DeliveryChange {
+  Put(DeliveryRow)
+  Delete(Array[String])
+  Link(Array[String], Array[String])
+  Unlink(Array[String])
+}
+
+#derive(@json.ToJson)
+pub(all) struct DeliveryEvidence {
+  kind : String
+  transition : String
+  key : Array[String]
+  group : Array[String]
+  target : Array[String]
+  volume : VolumeFinding?
+  first_seen : DeliveryPoint
+  previous : DeliveryPoint?
+}
+
+pub struct DeliveryMonitor {
+  // private fields
+}
+pub fn DeliveryMonitor::apply(Self, DeliveryBatch) -> Result[DeliveryReport, String]
+pub fn DeliveryMonitor::apply_many(Self, Array[DeliveryBatch]) -> Result[Array[DeliveryReport], String]
+pub fn DeliveryMonitor::checkpoint(Self) -> String
+pub fn DeliveryMonitor::latest(Self) -> DeliveryPoint?
+pub fn DeliveryMonitor::new(window? : Int32, min_history? : Int32, min_drop? : Int32, mad_multiplier? : Int32, stable_keys? : Bool) -> Result[Self, String]
+pub fn DeliveryMonitor::open(DeliveryStore, window? : Int32, min_history? : Int32, min_drop? : Int32, mad_multiplier? : Int32, stable_keys? : Bool) -> Result[Self, String]
+pub fn DeliveryMonitor::restore(String) -> Result[Self, String]
+pub fn DeliveryMonitor::row(Self, Array[String]) -> DeliveryRow?
+pub fn DeliveryMonitor::target(Self, Array[String]) -> Array[String]?
+
+#derive(Eq, @json.ToJson)
+pub(all) struct DeliveryPoint {
+  period : Int32
+  revision : Int32
+}
+
+#derive(@json.ToJson)
+pub(all) struct DeliveryReport {
+  period : Int32
+  revision : Int32
+  status : String
+  baseline : Array[DeliveryPoint]
+  sample : VolumeSample
+  volume : VolumeReview
+  added : Int32
+  removed : Int32
+  updated : Int32
+  moved : Int32
+  checked_rows : Int32
+  checked_links : Int32
+  open_count : Int32
+  evidence : Array[DeliveryEvidence]
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct DeliveryRow {
+  key : Array[String]
+  group : Array[String]
+  values : Array[String]
+}
+
+pub(all) struct DeliveryStore {
+  read : () -> Result[Array[String], String]
+  append : (Int32, String) -> Result[Unit, String]
+}
+pub fn DeliveryStore::memory() -> Self
+
 #derive(@debug.Debug)
 pub(all) struct Descriptor {
   original : @json.Json

@@ -1,0 +1,4 @@
+id,name,parent_station_id,sncf_tvs_id
+15461,Rostock-Marienehe,29007,
+29007,Rostock,,
+74282,Rostock-Marienehe Sporthalle,,15461

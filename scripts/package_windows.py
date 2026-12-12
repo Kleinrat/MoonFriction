@@ -52,7 +52,7 @@ def build(out):
     core = Path(os.environ["MOON_HOME"]) / "lib/core"
     files = {name: ROOT / name for name in ("LICENSE", "NOTICE.md", "package.json", API, "docs/CSV-DIAGNOSIS.md", *DIAGNOSIS_DOCS, *STORE_EXAMPLES)}
     files.update({f"scripts/{name}": ROOT / "scripts" / name for name in HOST})
-    for directory in ("examples/csv-evidence", "examples/csv-monitor", "examples/csv-trace", "examples/csv-manifest", "examples/shop", "examples/broken-foreign-key", "examples/escaped-csv", "examples/row-rules",
+    for directory in ("examples/corrections/timetable", "examples/csv-evidence", "examples/csv-monitor", "examples/csv-trace", "examples/csv-manifest", "examples/shop", "examples/broken-foreign-key", "examples/escaped-csv", "examples/row-rules",
                       "examples/csv-versions", "examples/store-counts", "examples/transit-replay/week-1",
                       "examples/transit-replay/missing-stop", "third_party"):
         for path in sorted((ROOT / directory).rglob("*")):

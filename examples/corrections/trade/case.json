@@ -1,0 +1,27 @@
+{
+  "title": "英国原油出口吨数和每吨平均价值更正",
+  "publisher": "Office for National Statistics (ONS)",
+  "record_url": "https://www.ons.gov.uk/economy/nationalaccounts/balanceofpayments/datasets/tradeingoodsmretsallbopeu2013timeseriesspreadsheet/current",
+  "record_locator": "UK trade time series (MRET) · Previous versions · v147 · Correction · 16 July 2026 12:51",
+  "keys": [
+    "period"
+  ],
+  "explanation": "英国国家统计局更正了原油出口统计中的人工处理错误。2026 年 5 月，出口吨数序列 BOQM 从 21552.37 改为 2.15，每吨平均价值序列 BPBN 从 0 改为 877。",
+  "license": "Source: Office for National Statistics · UK trade time series (MRET), v147 and v148 · © Crown copyright 2026 · Open Government Licence v3.0 https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/ · 许可见原始数据页页脚。",
+  "selection": "两版原始 CSV 均保留第 2 行的 CDID 和第 1170–1174 行的 2026 年 1–5 月数据。取第 1、33、72 列，首列从 CDID 改名为 period，后两列沿用序列代码。所有数据按原文保留，不换算单位。",
+  "source_lines": [
+    2,
+    1170,
+    1171,
+    1172,
+    1173,
+    1174
+  ],
+  "record_sha256": "235b66cd805fc04ed809a841a1e19eff8cdd85d61bc5489dc2b0f76d2de4fe9b",
+  "before_url": "https://www.ons.gov.uk/file?uri=/economy/nationalaccounts/balanceofpayments/datasets/tradeingoodsmretsallbopeu2013timeseriesspreadsheet/current/previous/v147/mret.csv",
+  "before_sha256": "d6f3fbf954649b46f8abf443acf78e2d8a0b741fa09837a7f36dc182a6ef3e58",
+  "before_excerpt_sha256": "72c8005c756f13120491b9d8089183b67715d4a54eaad00c48be931dbf56933c",
+  "after_url": "https://www.ons.gov.uk/file?uri=/economy/nationalaccounts/balanceofpayments/datasets/tradeingoodsmretsallbopeu2013timeseriesspreadsheet/current/previous/v148/mret.csv",
+  "after_sha256": "45c2e5596838925307fde3e201613042dcc134edf66c69d7854c2ca007922e0f",
+  "after_excerpt_sha256": "23844f65c717fc26bfcb53b84f1988cbd6efdb563da05d4846760f181cf062f8"
+}

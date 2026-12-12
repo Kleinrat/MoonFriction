@@ -1,0 +1,20 @@
+{
+  "title": "行政区划交付使用了旧年度工作表",
+  "publisher": "data.gouv.fr · DGCL",
+  "record_url": "https://github.com/datagouv/decoupage-administratif/commit/9d0cf07628ebba703ee49e72325fb3cb55bd5e0b",
+  "record_locator": "PR #66 · Fix data for EPCI · sources/epcicom.xlsx",
+  "contract_url": "https://github.com/datagouv/decoupage-administratif/blob/98976e5f29e66b8449cf64eaf3e2be0b8d9e7d85/README.md",
+  "keys": [
+    "insee"
+  ],
+  "explanation": "上游已标明使用 2026 年的 EPCI 数据，提交前的工作表仍为 Epcicom2025，修正后为 Epcicom2026。34,871 个市镇键不变，其中 45 个所属机构编号发生变化。年度归属变化本身不代表错误。",
+  "selection": "用 INSEE 市镇代码连接两表，取全部 45 个所属机构 SIREN 编号变化的市镇，另保留 01001 作对照。摘录包含工作表行号及十四列原值，比较时保留市镇代码、所属机构编号及名称。",
+  "license": "Source: data.gouv.fr / DGCL, découpage administratif français, PR #66. Données sous Licence Ouverte. https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+  "record_sha256": "da9ff9c92cb6dfab224495c9f356b0e6e0c2bd5da9fc01240d71f11d69ad8090",
+  "before_url": "https://raw.githubusercontent.com/datagouv/decoupage-administratif/98976e5f29e66b8449cf64eaf3e2be0b8d9e7d85/sources/epcicom.xlsx",
+  "before_sha256": "40e9171b54af5f16ebc4baa72a08326134e99ec91010da45c89a44b83c547b09",
+  "before_excerpt_sha256": "389b89aa55490ad958ec73da05cd40c2c002279a23d029919da1be88437bc9a3",
+  "after_url": "https://raw.githubusercontent.com/datagouv/decoupage-administratif/9d0cf07628ebba703ee49e72325fb3cb55bd5e0b/sources/epcicom.xlsx",
+  "after_sha256": "1b42e5e8c6f6061a0414573a36348ace1e90628ff85870b9c4a7c784a4c69933",
+  "after_excerpt_sha256": "9ed635a1ed61ee0501a758e74d925bf92b64830e5f0e57eecc7ebcb5b1a25c63"
+}

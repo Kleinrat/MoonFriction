@@ -3,6 +3,38 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  native-monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install official MoonBit toolchain
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh -o /tmp/install-moonbit.sh
+          bash /tmp/install-moonbit.sh
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Compare three MoonBit targets with a transactional SQLite oracle
+        run: |
+          moon update
+          for target in native js wasm-gc; do
+            moon test src/core --target "$target"
+            moon run examples/native-monitor --target "$target" > "native-$target.json"
+          done
+          cmp native-js.json native-wasm-gc.json
+          cmp native-js.json native-native.json
+          python scripts/test_native_monitor.py > native-tests.json
+          cmp native-tests.json docs/benchmarks/native-monitor-0.37.0.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-monitor-report
+          path: native-*.json
+          if-no-files-found: error
+
   verify:
     runs-on: ubuntu-latest
     steps:
@@ -63,6 +95,7 @@ jobs:
           node scripts/test_row_blocks.mjs
           python scripts/test_row_delta.py
           python scripts/test_evidence.py
+          python scripts/replay_corrections.py --report corrections.json
           python scripts/test_monitor_causes.py > monitor-causes.json
           python scripts/test_diagnose_external.py > csv-diagnose-external.json
           python scripts/replay_delivery.py
@@ -84,6 +117,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.33.0
           python scripts/test_embedding.py --upgrade-from 0.34.0
           python scripts/test_embedding.py --upgrade-from 0.35.0
+          python scripts/test_embedding.py --upgrade-from 0.36.0
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl
           python scripts/test_monitor_series.py > monitor-series.json
@@ -101,6 +135,8 @@ jobs:
           node tests/browser/trial.mjs
           python scripts/build_austria_replay.py
           node tests/browser/austria.mjs
+          python scripts/build_corrections.py
+          node tests/browser/corrections.mjs
       - name: Package the verified HTML for Pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'Kleinrat/MoonFriction'
         uses: actions/upload-pages-artifact@v4
@@ -196,6 +232,7 @@ jobs:
           name: conformance-report
           path: |
             docs/CONFORMANCE.md
+            corrections.json
             chinook-exchange.json
             chinook-normalize.json
             csv-signature.json
@@ -327,6 +364,7 @@ jobs:
           node scripts/test_row_blocks.mjs
           python scripts/test_row_delta.py
           python scripts/test_evidence.py
+          python scripts/replay_corrections.py --report corrections.json
           python scripts/test_monitor_causes.py > monitor-causes.json
           python scripts/test_diagnose_external.py > csv-diagnose-external.json
           python scripts/replay_delivery.py
@@ -352,7 +390,7 @@ jobs:
           if-no-files-found: error
   pages:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'Kleinrat/MoonFriction'
-    needs: [verify, windows, action-bundle]
+    needs: [verify, windows, action-bundle, native-monitor]
     runs-on: ubuntu-latest
     permissions:
       pages: write

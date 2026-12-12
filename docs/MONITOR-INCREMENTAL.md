@@ -6,7 +6,7 @@
 
 ## 用九次交付试一次
 
-使用 [0.36.0 离线包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.36.0/MoonFriction-0.36.0-transit-replay.zip) 与 Node.js 24，或在源码根目录运行 `moon update` 和 `sh scripts/build.sh`。下面的命令使用全新的 `state` 和 `receipts` 目录。先回放前六次，模拟退出后又收到三次交付。计划中的文件相对于计划所在目录解析，所以短计划与原计划放在一起。
+使用 [0.37.0 离线包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.37.0/MoonFriction-0.37.0-transit-replay.zip) 与 Node.js 24，或在源码根目录运行 `moon update` 和 `sh scripts/build.sh`。下面的命令使用全新的 `state` 和 `receipts` 目录。先回放前六次，模拟退出后又收到三次交付。计划中的文件相对于计划所在目录解析，所以短计划与原计划放在一起。
 
 ```sh
 node -e "const p=require('./examples/csv-monitor/plan.json');p.snapshots.length=6;require('fs').writeFileSync('examples/csv-monitor/first-six.json',JSON.stringify(p),{flag:'wx'})"

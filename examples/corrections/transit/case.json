@@ -1,0 +1,24 @@
+{
+  "title": "Trainline 罗斯托克车站的父站编号错列",
+  "publisher": "Trainline EU",
+  "record_url": "https://github.com/trainline-eu/stations/commit/270673ae12e783ed0f27e97f41d647845ccbe3dc",
+  "keys": [
+    "id"
+  ],
+  "explanation": "站点 74282 的父站编号 15461 曾填在 sncf_tvs_id 列。上游将其移至 parent_station_id，恢复了该站与 Rostock-Marienehe 的关联。",
+  "license": "Trainline EU · ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/ · https://github.com/trainline-eu/stations/blob/270673ae12e783ed0f27e97f41d647845ccbe3dc/README.md#licence",
+  "selection": "按原始行序提取表头和站点 15461、29007、74282（物理行 1、13584、26858、70141），保留 id、name、parent_station_id、sncf_tvs_id，空值保持为空。",
+  "source_lines": [
+    1,
+    13584,
+    26858,
+    70141
+  ],
+  "record_sha256": "935be3385c4108a8ea04ebeb0faebced69bd2100c43ec1b26f7d8a303e288e8b",
+  "before_url": "https://raw.githubusercontent.com/trainline-eu/stations/168dffec7804dd624ae758ca5e8645afaa5c440e/stations.csv",
+  "before_sha256": "7d051f792d5941edec179cc2b2cbba5e051619f108d26535ddf61bc1c5677480",
+  "before_excerpt_sha256": "de5cc77ead54663c4b19f948441954ffe8fca2eada9ec71eb90e72dafaa1e77d",
+  "after_url": "https://raw.githubusercontent.com/trainline-eu/stations/270673ae12e783ed0f27e97f41d647845ccbe3dc/stations.csv",
+  "after_sha256": "6f900ff7488eccae79991f15e33a9e6e19b07a0dd1a078e7e3a00d26e804c31f",
+  "after_excerpt_sha256": "49db3d5fa45932d331e20d52a9bcf16b243351a23bd54f415eb5f5e9f3a6a331"
+}

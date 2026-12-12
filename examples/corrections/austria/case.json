@@ -1,0 +1,18 @@
+{
+  "title": "奥地利队补录 11 场比赛",
+  "publisher": "Mart Jürisoo · international_results",
+  "record_url": "https://github.com/martj42/international_results/commit/dc0bf9bf4a1558b40d004c3418e5fdc186fa4b65",
+  "keys": [
+    "date",
+    "home_team",
+    "away_team"
+  ],
+  "record_sha256": "aac324d407f45fd44f7a5861e0419e9deb875cc604b61698495517d5d0807ee8",
+  "license": "Mart Jürisoo / international_results · CC0 1.0 · https://creativecommons.org/publicdomain/zero/1.0/",
+  "selection": "从原始两份 results.csv 提取截至 1948 年底主队或客队为 Austria 的全部比赛，按原顺序保留九列。",
+  "explanation": "数据维护者补回了 1903 至 1948 年的 11 场比赛。其中五场在斯德哥尔摩举行。只凭旧表无法预知这批漏记。",
+  "before_url": "https://raw.githubusercontent.com/martj42/international_results/3b7588c3890b28942c9bb96a422024d0ff0cf14d/results.csv",
+  "before_sha256": "6606b64c578f28ef9021e015f22f95d208ca6bd1ed8188e67800a66f779d379e",
+  "after_url": "https://raw.githubusercontent.com/martj42/international_results/dc0bf9bf4a1558b40d004c3418e5fdc186fa4b65/results.csv",
+  "after_sha256": "55bd5baad48e5a96e873f82ce1a89f791bc4687d6dab2991ef2b9c3bd3851a75"
+}

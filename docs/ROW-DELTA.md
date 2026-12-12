@@ -4,7 +4,7 @@
 
 ## 从九次交付开始
 
-在项目根目录使用 Node.js 24。源码先运行 `moon update`、`sh scripts/build.sh`。[离线包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.36.0/MoonFriction-0.36.0-transit-replay.zip) 已有构建产物。选一个全新的状态路径。
+在项目根目录使用 Node.js 24。源码先运行 `moon update`、`sh scripts/build.sh`。[离线包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.37.0/MoonFriction-0.37.0-transit-replay.zip) 已有构建产物。选一个全新的状态路径。
 
 ```sh
 node scripts/cli.mjs csv monitor examples/csv-monitor/plan.json --external --state-dir work/shop-state --row-delta

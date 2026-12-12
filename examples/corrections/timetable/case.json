@@ -1,0 +1,20 @@
+{
+  "title": "SEPTA 817 次列车始发站更正",
+  "publisher": "Southeastern Pennsylvania Transportation Authority (SEPTA)",
+  "record_url": "https://github.com/septadev/GTFS/releases/tag/v202601140",
+  "record_sha256": "28c13f4eceb4032e1cab69ff94b7ae8c52c5a868095d99dfc90023b880142d2a",
+  "keys": [
+    "trip_id",
+    "stop_sequence"
+  ],
+  "trip_id": "FOX817_20260105_SID185785",
+  "explanation": "SEPTA 公告确认，817 次列车应从 Wayne Junction 于 09:40 始发。旧表从 Fox Chase 09:25 开始列出 9 站，更正删除了前 5 站，序号 6 至 9 的 4 站不变。这是有公告依据的删站，不能据此认定数据漏传。",
+  "license": "SEPTA License Agreement https://wwww.septa.org/license-agreement/ · 仅摘录历史行程事实，原数据权利归 SEPTA，使用与再分发须遵守其条款。",
+  "selection": "从 gtfs_public.zip 内的 google_rail.zip 选取 stop_times.txt 中 trip_id 完全匹配的全部停站，保留原停站序号、站号、发车时刻。以最小序号的站号关联 stops.txt 核对始发站。",
+  "before_url": "https://github.com/septadev/GTFS/releases/download/v202512146/gtfs_public.zip",
+  "before_sha256": "4a89f64d2710041dd0248520ad6ea63a15358ed9faa557743f639f5f9779e973",
+  "before_facts_sha256": "26f6f61105be110740dff4a82275e8cee109db5a5f9904148578f730946228d2",
+  "after_url": "https://github.com/septadev/GTFS/releases/download/v202601140/gtfs_public.zip",
+  "after_sha256": "f478e5e85b2037d24119f3b77bd307a12d3636fd372136126a0337f67fd671ca",
+  "after_facts_sha256": "250e8080654d7147cccee010faa342580b496368d1510d48d137be37c6083794"
+}

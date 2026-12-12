@@ -1,0 +1,12 @@
+{
+  "fields": [
+    {"name":"raw_line","type":"integer","constraints":{"minimum":1,"required":true}},
+    {"name":"side","type":"string","constraints":{"enum":["src","dst"],"required":true}},
+    {"name":"id","type":"string","constraints":{"required":true}},
+    {"name":"code","type":"string","constraints":{"required":true}},
+    {"name":"airline","type":"string"},
+    {"name":"src","type":"string"},
+    {"name":"dst","type":"string"}
+  ],
+  "primaryKey":["raw_line","side"]
+}

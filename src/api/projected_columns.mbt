@@ -60,7 +60,9 @@ fn CsvSession::finish_projected_record(
   state : ProjectedColumns,
   terminator : Int32,
 ) -> Unit {
-  if self.lookup is Some(lookup) {
+  if self.scan_header is Some(_) {
+    self.visit_scan_row(state.projected_row)
+  } else if self.lookup is Some(lookup) {
     self.lookup_record(lookup, state.projected_row)
   } else {
     self.count_data_record(
@@ -219,7 +221,11 @@ fn CsvSession::push_projected_chunk(self : CsvSession, text : String) -> Bool {
         continue
       }
     }
-    if self.position == Start &&
+    // A complete record fits the character budget if even the remaining UTF-16
+    // units do. Longer tails and records split across chunks use the counter.
+    if (self.record_limit == 0 || text.length() - i <= self.record_limit) &&
+      self.record_size == 0 &&
+      self.position == Start &&
       self.record.is_empty() &&
       self.projected is Some(state) {
       let end = self.project_record(state, text, i)

@@ -21,3 +21,4 @@ examples/corrections/population/*.source.csv whitespace=cr-at-eol
 
 examples/public-watch/*.csv.gz binary
 docs/benchmarks/indexed-tests-0.38.0.json text eol=lf
+examples/openflights/*.csv text eol=lf

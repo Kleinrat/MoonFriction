@@ -10,8 +10,11 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 API = "_build/js/release/build/src/api/api.js"
-HOST = ("cli.mjs", "row-blocks.mjs", "row-delta.mjs", "row-changes.mjs", "evidence.mjs", "monitor.mjs", "monitor-external.mjs", "monitor-state.mjs", "trace-external.mjs", "manifest-external.mjs", "disk-csv.mjs", "manifest.mjs", "trace.mjs", "diagnose-external.mjs", "external.mjs", "spill.mjs", "index-snapshot.mjs", "snapshot-store.mjs")
+HOST = ("cli.mjs", "code-drift.mjs", "row-blocks.mjs", "row-delta.mjs", "row-changes.mjs", "evidence.mjs", "monitor.mjs", "monitor-external.mjs", "monitor-state.mjs", "trace-external.mjs", "manifest-external.mjs", "disk-csv.mjs", "manifest.mjs", "trace.mjs", "diagnose-external.mjs", "external.mjs", "spill.mjs", "index-snapshot.mjs", "snapshot-store.mjs")
 DIAGNOSIS_DOCS = (
+    "examples/openflights/README.md", "examples/openflights/DATA-LICENSE",
+    "examples/openflights/before.csv", "examples/openflights/after.csv", "examples/openflights/ends.csv",
+    "examples/openflights/ends.schema.json", "examples/openflights/replay.py", "docs/CODE-DRIFT.md",
     "docs/ROW-DELTA.md", "docs/CSV-EVIDENCE.md", "docs/DIFFERENTIAL.md",
     "docs/benchmarks/row-delta-0.36.0.jsonl", "docs/benchmarks/differential-0.36.0.json",
     "docs/benchmarks/differential-self-test-0.36.0.json",

@@ -20,11 +20,11 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
-def medians(samples, names):
+def medians(samples, names, repeats=4):
     result = {}
     for tool in names:
         chosen = [s for s in samples if s["tool"] == tool]
-        require(len(chosen) == 4, "expected four fresh processes per tool")
+        require(len(chosen) == repeats, "unexpected number of fresh processes per tool")
         result[tool] = {}
         for key in ("wall_ms", "peak_rss_mib"):
             values = [s[key] for s in chosen]

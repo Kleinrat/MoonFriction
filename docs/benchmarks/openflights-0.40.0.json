@@ -1,0 +1,348 @@
+{
+  "slice": {
+    "impact": {
+      "id": {},
+      "code": {},
+      "id+code": {
+        "target_removed": 719
+      }
+    },
+    "code_drift": {
+      "stable": 0,
+      "unresolved": 0,
+      "changed_references": 719,
+      "before_rows": 2,
+      "after_rows": 2,
+      "reference_rows": 719,
+      "changes": [
+        {
+          "code": "IST",
+          "before": "1701",
+          "after": "13696",
+          "before_lines": [
+            2,
+            2
+          ],
+          "after_lines": [
+            3,
+            3
+          ],
+          "references": 719,
+          "previous": 719,
+          "current": 0,
+          "other": 0,
+          "unknown": 0,
+          "examples": [
+            {
+              "lines": [
+                2,
+                2
+              ],
+              "expected": "1701",
+              "kind": "previous"
+            },
+            {
+              "lines": [
+                3,
+                3
+              ],
+              "expected": "1701",
+              "kind": "previous"
+            },
+            {
+              "lines": [
+                4,
+                4
+              ],
+              "expected": "1701",
+              "kind": "previous"
+            },
+            {
+              "lines": [
+                5,
+                5
+              ],
+              "expected": "1701",
+              "kind": "previous"
+            },
+            {
+              "lines": [
+                6,
+                6
+              ],
+              "expected": "1701",
+              "kind": "previous"
+            }
+          ]
+        },
+        {
+          "code": "ISL",
+          "before": "13696",
+          "after": "1701",
+          "before_lines": [
+            3,
+            3
+          ],
+          "after_lines": [
+            2,
+            2
+          ],
+          "references": 0,
+          "previous": 0,
+          "current": 0,
+          "other": 0,
+          "unknown": 0,
+          "examples": []
+        }
+      ]
+    },
+    "endpoints": 719,
+    "distinct_routes": 719,
+    "distinct_airlines": 70,
+    "sides": {
+      "dst": 361,
+      "src": 358
+    },
+    "sample": [
+      "2828",
+      "dst",
+      "1701",
+      "IST",
+      "7J",
+      "DYU",
+      "IST",
+      2
+    ]
+  },
+  "full": {
+    "routes": 67663,
+    "endpoints": 135326,
+    "impact_excluded_missing_id": 441,
+    "impact": {
+      "id": {},
+      "code": {
+        "restored": 163,
+        "target_removed": 147,
+        "already_missing": 42
+      },
+      "id+code": {
+        "target_removed": 884,
+        "already_missing": 231,
+        "restored": 6
+      }
+    },
+    "code_drift": {
+      "stable": 134121,
+      "unresolved": 468,
+      "changed_references": 737,
+      "before_rows": 6889,
+      "after_rows": 6924,
+      "reference_rows": 135326,
+      "changes": [
+        {
+          "code": "IST",
+          "before": "1701",
+          "after": "13696",
+          "before_lines": [
+            1274,
+            1274
+          ],
+          "after_lines": [
+            6890,
+            6890
+          ],
+          "references": 719,
+          "previous": 719,
+          "current": 0,
+          "other": 0,
+          "unknown": 0,
+          "examples": [
+            {
+              "lines": [
+                5657,
+                5657
+              ],
+              "expected": "1701",
+              "kind": "previous"
+            },
+            {
+              "lines": [
+                5674,
+                5674
+              ],
+              "expected": "1701",
+              "kind": "previous"
+            },
+            {
+              "lines": [
+                6481,
+                6481
+              ],
+              "expected": "1701",
+              "kind": "previous"
+            },
+            {
+              "lines": [
+                6483,
+                6483
+              ],
+              "expected": "1701",
+              "kind": "previous"
+            },
+            {
+              "lines": [
+                6485,
+                6485
+              ],
+              "expected": "1701",
+              "kind": "previous"
+            }
+          ]
+        },
+        {
+          "code": "JGS",
+          "before": "6428",
+          "after": "6964",
+          "before_lines": [
+            4494,
+            4494
+          ],
+          "after_lines": [
+            4725,
+            4725
+          ],
+          "references": 18,
+          "previous": 18,
+          "current": 0,
+          "other": 0,
+          "unknown": 0,
+          "examples": [
+            {
+              "lines": [
+                32936,
+                32936
+              ],
+              "expected": "6428",
+              "kind": "previous"
+            },
+            {
+              "lines": [
+                33473,
+                33473
+              ],
+              "expected": "6428",
+              "kind": "previous"
+            },
+            {
+              "lines": [
+                36289,
+                36289
+              ],
+              "expected": "6428",
+              "kind": "previous"
+            },
+            {
+              "lines": [
+                37300,
+                37300
+              ],
+              "expected": "6428",
+              "kind": "previous"
+            },
+            {
+              "lines": [
+                47929,
+                47929
+              ],
+              "expected": "6428",
+              "kind": "previous"
+            }
+          ]
+        },
+        {
+          "code": "ISL",
+          "before": "13696",
+          "after": "1701",
+          "before_lines": [
+            6879,
+            6879
+          ],
+          "after_lines": [
+            1274,
+            1274
+          ],
+          "references": 0,
+          "previous": 0,
+          "current": 0,
+          "other": 0,
+          "unknown": 0,
+          "examples": []
+        }
+      ]
+    },
+    "changed_codes": [
+      [
+        "IST",
+        "1701",
+        "13696",
+        719,
+        719,
+        719
+      ],
+      [
+        "JGS",
+        "6428",
+        "6964",
+        18,
+        18,
+        18
+      ],
+      [
+        "ISL",
+        "13696",
+        "1701",
+        0,
+        0,
+        0
+      ]
+    ],
+    "focus": "IST",
+    "impact_example": {
+      "key": [
+        "2828",
+        "dst"
+      ],
+      "reason": "target_removed",
+      "old_reference": [
+        "1701",
+        "IST"
+      ],
+      "new_reference": [
+        "1701",
+        "IST"
+      ],
+      "old_child_lines": [
+        5620,
+        5620
+      ],
+      "new_child_lines": [
+        5620,
+        5620
+      ],
+      "old_parent_lines": [
+        [
+          1274,
+          1274
+        ]
+      ],
+      "new_parent_lines": [],
+      "old_status": "matched",
+      "new_status": "missing"
+    },
+    "rebuilt_slice_sha256": {
+      "before.csv": "2b243a562d317c8e0ca102a4d01161119f7e1a6cdda9a9cb0a404ce9087806bb",
+      "after.csv": "cad2952d4470996c392ba7dedbdb711c7e6daf142790856556af61d1b2b97aba",
+      "ends.csv": "2397f1cd4a71f3f93ff15713a967952e6a17a05377b1ff3d0e54816f89de9b71"
+    }
+  }
+}

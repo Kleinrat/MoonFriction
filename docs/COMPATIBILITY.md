@@ -4,6 +4,10 @@
 
 显式声明官方 v2（或其他尚未支持的数字版本）时，返回字段指向 `$schema` 的 `unsupported` 诊断。例如 v2 的组合唯一规则 `uniqueKeys` 应交给支持 v2 的验证器。
 
+### 0.40.0 的输入与输出路径
+
+描述文件可使用其他文件名。只读校验及关联分析允许包内 CSV 资源取名 `datapackage.json`。导出要写入该名称时仍拒绝覆盖。普通与外存入口及两种导出方式见 [host 回归](../scripts/test_host.mjs)。[代码归属检查](CODE-DRIFT.md)是额外的数据质量检查，不属于 Frictionless 必须实现的约束。
+
 ### 0.39.0 的互操作边界
 
 [89 组可重放输入](../examples/exchange-regression/README.md)包含误收、误拒和诊断错误。数字要求小数点两侧合计至少有一位数字。整数 `bareNumber: false` 的字符串界限与数据使用一致的转换规则。

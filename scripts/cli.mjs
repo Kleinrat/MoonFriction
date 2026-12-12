@@ -173,7 +173,6 @@ async function prepareBundle(descriptorPath, {allowRemote = false, profileSchema
       if (profileDocuments) {
         references[ref] = document;
         if (!isRemote(ref)) {
-          if (isPackageDescriptor(ref)) throw Error('A schema or dialect cannot overwrite the exported datapackage.json');
           files.set(ref, {path: ref, bytes});
         }
       } else {
@@ -193,7 +192,7 @@ async function prepareBundle(descriptorPath, {allowRemote = false, profileSchema
   return {base, descriptor, manifest, text, files, read, profiled, relationships};
 }
 
-export async function loadBundle(descriptorPath, {allowRemote = false, profileSchemas, analyze = false} = {}) {
+export async function loadBundle(descriptorPath, {allowRemote = false, profileSchemas, analyze = false, exporting = false} = {}) {
   const prepared = await prepareBundle(descriptorPath, {allowRemote, profileSchemas});
   if (prepared.report) return prepared;
   const {manifest, text, files, read, profiled, relationships} = prepared;
@@ -204,7 +203,7 @@ export async function loadBundle(descriptorPath, {allowRemote = false, profileSc
     }
     const parts = [];
     for (const name of resource.paths ?? []) {
-      if (resource.location === 'local' && isPackageDescriptor(name)) {
+      if (exporting && resource.location === 'local' && isPackageDescriptor(name)) {
         throw Error('A resource cannot overwrite the exported datapackage.json');
       }
       const bytes = await read(name);
@@ -223,6 +222,7 @@ export async function loadBundle(descriptorPath, {allowRemote = false, profileSc
 }
 export async function exportBundle(bundle,destination){
   if(!bundle.report.ok) throw Error('Refusing to export an invalid package');
+  if (bundle.files.some(f => isPackageDescriptor(f.path))) throw Error('A resource cannot overwrite the exported datapackage.json');
   const dest=path.resolve(destination),parent=path.dirname(dest);
   await mkdir(parent,{recursive:true});
   // Publish a staged directory; never merge into or overwrite an existing destination.
@@ -699,9 +699,10 @@ function packageOptions(options, planning = false) {
 if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLToPath(import.meta.url)){
   const [command,file,...args]=process.argv.slice(2);
   const [destination] = args;
-  if (command === 'csv' && ['trace', 'manifest', 'monitor', 'evidence', 'delta'].includes(file)) {
+  if (command === 'csv' && ['trace', 'manifest', 'monitor', 'evidence', 'delta', 'code-drift'].includes(file)) {
     try {
-      const run = file === 'evidence' ? (await import('./evidence.mjs')).evidenceCsv :
+      const run = file === 'code-drift' ? (await import('./code-drift.mjs')).auditCodes :
+        file === 'evidence' ? (await import('./evidence.mjs')).evidenceCsv :
         file === 'delta' ? (await import('./row-changes.mjs')).changesCsv :
         file === 'monitor' ? (await import('./monitor.mjs')).monitorCsv : file === 'trace' ? (await import('./trace.mjs')).traceCsv : (await import('./manifest.mjs')).manifestCsv;
       const {report, exitCode} = await run(args);
@@ -831,7 +832,7 @@ if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLT
       process.exitCode = 2;
     }
   } else if(!['inspect','validate','export','validate-json','validate-stream'].includes(command)||!file||((command==='export'||command==='validate-json'||command==='validate-stream')&&!destination)){
-    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs csv counts OLD.csv NEW.csv --group COLUMN [--group COLUMN ...] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diagnose OLD.csv NEW.csv [OLD_CHILD.csv NEW_CHILD.csv] --key COLUMN --group COLUMN [--child-key COLUMN --ref COLUMN] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diagnose OLD.csv NEW.csv --key COLUMN --group COLUMN --external [--memory-mib N] [--cache-dir DIR] [--temp-dir DIR]\n       node scripts/cli.mjs csv trace PLAN.json [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv evidence PLAN.json\n       node scripts/cli.mjs csv delta create BEFORE.csv AFTER.csv OUTPUT.json\n       node scripts/cli.mjs csv monitor PLAN.json [--external [--state-dir DIR [--row-delta [--changes FILE --expect-changes SHA256]]]] [--memory-mib N] [--temp-dir DIR] [--history DIR] [--expect-history SHA256] [--fail-on-history]\n       node scripts/cli.mjs csv manifest create SOURCE.csv MANIFEST.json --batch-id ID --key COLUMN --group COLUMN [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv manifest verify MANIFEST.json RECEIVED.csv [--manifest-sha256 HASH] [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv diff OLD.csv NEW.csv --key COLUMN [--key COLUMN ...]\n       node scripts/cli.mjs csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key COLUMN --child-key COLUMN --ref COLUMN\n       node scripts/cli.mjs csv normalize INPUT.csv OUTPUT.csv [--dialect FILE]\n       node scripts/cli.mjs reconcile MASTER.csv DETAIL.csv --key MASTER_COLUMN DETAIL_COLUMN [--max-examples N] [--trim-keys] [--format json|csv|sarif]\n       node scripts/cli.mjs schema impact OLD.json NEW.json DATA.csv [--max-examples N] [--dialect FILE]\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
+    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs csv counts OLD.csv NEW.csv --group COLUMN [--group COLUMN ...] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diagnose OLD.csv NEW.csv [OLD_CHILD.csv NEW_CHILD.csv] --key COLUMN --group COLUMN [--child-key COLUMN --ref COLUMN] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diagnose OLD.csv NEW.csv --key COLUMN --group COLUMN --external [--memory-mib N] [--cache-dir DIR] [--temp-dir DIR]\n       node scripts/cli.mjs csv trace PLAN.json [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv evidence PLAN.json\n       node scripts/cli.mjs csv delta create BEFORE.csv AFTER.csv OUTPUT.json\n       node scripts/cli.mjs csv monitor PLAN.json [--external [--state-dir DIR [--row-delta [--changes FILE --expect-changes SHA256]]]] [--memory-mib N] [--temp-dir DIR] [--history DIR] [--expect-history SHA256] [--fail-on-history]\n       node scripts/cli.mjs csv manifest create SOURCE.csv MANIFEST.json --batch-id ID --key COLUMN --group COLUMN [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv manifest verify MANIFEST.json RECEIVED.csv [--manifest-sha256 HASH] [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv diff OLD.csv NEW.csv --key COLUMN [--key COLUMN ...]\n       node scripts/cli.mjs csv code-drift OLD.csv NEW.csv REFERENCES.csv --code COLUMN --owner COLUMN --ref COLUMN --expected COLUMN [--max-examples N]\n       node scripts/cli.mjs csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key COLUMN --child-key COLUMN --ref COLUMN\n       node scripts/cli.mjs csv normalize INPUT.csv OUTPUT.csv [--dialect FILE]\n       node scripts/cli.mjs reconcile MASTER.csv DETAIL.csv --key MASTER_COLUMN DETAIL_COLUMN [--max-examples N] [--trim-keys] [--format json|csv|sarif]\n       node scripts/cli.mjs schema impact OLD.json NEW.json DATA.csv [--max-examples N] [--dialect FILE]\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter CHAR --quote CHAR]');process.exitCode=2;
   }else{
     try{
       let bundle;
@@ -847,7 +848,7 @@ if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLT
         }
         bundle = command === 'inspect'
           ? await loadDescriptor(file)
-          : await loadBundle(file, packageOptions(options));
+          : await loadBundle(file, {...packageOptions(options), exporting: command === 'export'});
       }
       if(command==='export'&&bundle.report.ok) await exportBundle(bundle,destination);
       console.log(JSON.stringify(bundle.report,null,2));process.exitCode=bundle.report.ok?0:1;

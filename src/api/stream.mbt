@@ -11,6 +11,7 @@ priv enum CsvPosition {
 /// Opaque JS-host session. Only a partial record and RowValidator state survive a chunk.
 pub struct CsvSession {
   priv scan_header : ((Array[String]) -> Unit)?
+  priv scan_columns : Array[String]?
   priv record_limit : Int32
   priv mut record_size : Int32
   priv visit : ((Array[String], Int32, Int32, Int32) -> Unit)?
@@ -105,6 +106,7 @@ fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
   }
   let session : CsvSession = {
     scan_header: None,
+    scan_columns: None,
     visit: None,
     record_limit: 0,
     record_size: 0,
@@ -197,17 +199,21 @@ fn CsvSession::end_record(self : CsvSession) -> Unit {
       self.header.append(self.record)
       self.saw_header = true
       header(self.record)
+      if self.scan_columns is Some(columns) {
+        for key in columns {
+          if !used.contains(key) {
+            self.error("Unknown column: \{key}", code="header")
+            return
+          }
+        }
+        self.select_columns(self.header, columns)
+      }
     } else {
       if self.record.length() != self.header.length() {
         self.error("unexpected number of columns", code="row-width")
         return
       }
-      if self.rows == 2147483647 {
-        self.error("CSV exceeds the 32-bit row limit")
-        return
-      }
-      self.rows += 1
-      self.visit.unwrap()(self.record, self.rows, self.first_line, self.line)
+      self.visit_scan_row(self.record)
     }
   } else if self.projection is Some(project) {
     self.project_disk_row(project)
@@ -290,7 +296,9 @@ pub fn push_csv_chunk(session : CsvSession, text : String) -> Bool {
     session.error("Cannot append to a finished lookup input")
     return false
   }
-  if session.lookup is Some(_) || session.group_counts is Some(_) {
+  if session.lookup is Some(_) ||
+    session.group_counts is Some(_) ||
+    session.scan_columns is Some(_) {
     return session.push_projected_chunk(text)
   }
   session.push_csv_chars(text[:])
@@ -530,4 +538,34 @@ pub fn open_record_scan(
     }),
     record_limit: max_record,
   }
+}
+
+///|
+fn CsvSession::visit_scan_row(self : CsvSession, cells : Array[String]) -> Unit {
+  if self.line <= 0 || self.first_line <= 0 || self.line < self.first_line {
+    self.error("CSV exceeds the 32-bit physical line limit")
+    return
+  }
+  if self.rows == 2147483647 {
+    self.error("CSV exceeds the 32-bit row limit")
+    return
+  }
+  self.rows += 1
+  self.visit.unwrap()(cells, self.rows, self.first_line, self.line)
+}
+
+///|
+/// As open_record_scan, but only materialize requested fields. Preserve header
+/// positions and pass empty strings for the remaining cells. Always validate
+/// quotes, width, physical lines and the complete record size, even in omissions.
+#export_name("open_projected_scan")
+pub fn open_projected_scan(
+  name : String,
+  max_record : Int32,
+  columns : FixedArray[String],
+  header : (FixedArray[String]) -> Unit,
+  row : (FixedArray[String], Int32, Int32, Int32) -> Unit,
+) -> CsvSession {
+  let session = open_record_scan(name, max_record, header, row)
+  { ..session, scan_columns: Some(Array::from_fixed_array(columns)), }
 }

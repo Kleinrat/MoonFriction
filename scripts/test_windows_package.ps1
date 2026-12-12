@@ -31,6 +31,9 @@ try {
     Copy-Item (Join-Path $app 'examples\shop') (Join-Path $work '订单 数据') -Recurse
     Push-Location $work
     try {
+        $air = Join-Path $app 'examples/openflights'
+        $drift = Run-Cli 1 @('csv','code-drift',(Join-Path $air 'before.csv'),(Join-Path $air 'after.csv'),(Join-Path $air 'ends.csv'),'--code','code','--owner','id','--ref','code','--expected','id')
+        Require ($drift.complete -and $drift.report.changed_references -eq 719) 'OpenFlights reassignment count changed'
         $escaped = Run-Cli 0 @('validate', (Join-Path $app 'examples\escaped-csv\datapackage.json'))
         Require ($escaped.ok -and $escaped.resources[0].rows -eq 3) 'Escaped dialect failed in the offline package'
         $example = Join-Path $app 'examples\escaped-csv'

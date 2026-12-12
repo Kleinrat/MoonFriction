@@ -8,6 +8,7 @@ import path from 'node:path';
 import {open_lookup_csv, reconcile_csv_options} from '../_build/js/release/build/src/api/api.js';
 
 const cli = path.join(import.meta.dirname, 'cli.mjs');
+const native = path.join(import.meta.dirname, '../_build/native/release/build/examples/native-lookup/native-lookup.exe');
 const dir = mkdtempSync(path.join(tmpdir(), 'moonfriction-lookup-'));
 const files = ['主表.csv', '明细.csv'].map(name => path.join(dir, name));
 const pair = [['id', 'ref']];
@@ -29,6 +30,13 @@ function check(name, master, detail, {keys = pair, trim = false, limit, status =
   assert.equal(run.status, status, name + ': ' + run.stderr);
   assert.equal(run.stderr, '', name);
   const actual = JSON.parse(run.stdout);
+  if (process.argv.includes('--native')) {
+    const nativeRun = spawnSync(native, args.slice(1), {encoding: 'utf8', maxBuffer: 8 * 1024 * 1024});
+    if (nativeRun.error) throw nativeRun.error;
+    assert.equal(nativeRun.status, status, name + ': ' + nativeRun.stderr);
+    assert.equal(nativeRun.stderr, '', name);
+    assert.equal(nativeRun.stdout, run.stdout, name);
+  }
   assert.deepEqual(actual, expected, name);
   if (status === 2) assert.equal('report' in actual, false, name);
   cases++;

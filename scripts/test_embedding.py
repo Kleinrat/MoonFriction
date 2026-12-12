@@ -69,8 +69,13 @@ CASES_038 = {**CASES_037, "examples/indexed-monitor": [
 ]}
 
 
-CURRENT_CASES = {**CASES_038, "examples/lookup-consumer": [
+CASES_039 = {**CASES_038, "examples/lookup-consumer": [
     "Matched: 1, missing: 1", "Detail line 4: east/1"
+]}
+
+
+CURRENT_CASES = {**CASES_039, "examples/code-audit": [
+    "IST: 1701 -> 13696", "Old owner referenced: 1"
 ]}
 
 
@@ -159,6 +164,7 @@ def main():
                 "0.36.0": CASES_036,
                 "0.37.0": CASES_037,
                 "0.38.0": CASES_038,
+                "0.39.0": CASES_039,
             }.get(args.upgrade_from, CASES_028)
             baseline = exercise(work / "baseline", args.upgrade_from, cases)
             historical_sources = {case: baseline / case / "main.mbt" for case in cases}

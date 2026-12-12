@@ -1,0 +1,13 @@
+OpenFlights airport and route data © OpenFlights contributors; route data
+from Airline Route Mapper. Source: https://openflights.org/data.php
+
+The derived CSV database files before.csv, after.csv and ends.csv in this
+directory are made available under the Open Data Commons Open Database
+License 1.0 (ODbL): https://opendatacommons.org/licenses/odbl/1-0/
+Individual contents are subject to the Database Contents License 1.0
+(DbCL): https://opendatacommons.org/licenses/dbcl/1-0/
+
+These data terms are separate from the MoonFriction software license.
+The original datasets, exact revisions, derivation and checksums are
+documented in README.md and replay.py. The fixture is historical research
+data, provided as-is; it must not be used for navigation.

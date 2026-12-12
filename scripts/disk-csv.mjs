@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {open, stat} from 'node:fs/promises';
 import {statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {open_record_scan, push_csv_chunk, finish_csv_stream}
+import {open_record_scan, open_projected_scan, push_csv_chunk, finish_csv_stream}
   from '../_build/js/release/build/src/api/api.js';
 
 export function diskOptions(argv) {
@@ -35,7 +35,7 @@ export function diskOptions(argv) {
   return {args, memoryMiB, tempDir};
 }
 
-export async function scanCsv(file, {onHeader, onRow, memoryMiB = 4}) {
+export async function scanCsv(file, {onHeader, onRow, columns, memoryMiB = 4}) {
   if (!Number.isInteger(memoryMiB) || memoryMiB < 1 || memoryMiB > 256) throw Error('Invalid CSV buffer size');
   if (!(await stat(file)).isFile()) throw Error('Expected a regular CSV file: ' + file);
   const handle = await open(file, 'r');
@@ -43,9 +43,11 @@ export async function scanCsv(file, {onHeader, onRow, memoryMiB = 4}) {
     const before = await handle.stat({bigint:true});
     if (!before.isFile()) throw Error('Expected a regular file');
     const hash = createHash('sha256'), decoder = new TextDecoder('utf-8', {fatal:true});
-    const parser = open_record_scan(String(file), memoryMiB * 65536, onHeader, onRow);
+    const parser = columns
+      ? open_projected_scan(String(file), memoryMiB * 65536, columns, onHeader, onRow)
+      : open_record_scan(String(file), memoryMiB * 65536, onHeader, onRow);
     let bytes = 0, accepted = true;
-    const buffer = Buffer.allocUnsafe(128 * 1024);
+    const buffer = Buffer.allocUnsafe(Math.min(128 * 1024, memoryMiB * 65536));
     for (;;) {
       const {bytesRead} = await handle.read(buffer, 0, buffer.length);
       if (!bytesRead) break;

@@ -28,7 +28,7 @@ def package(destination):
             "docs/benchmarks/diagnosis-mbta-0.32.0.json", "docs/CSV-DIAGNOSIS.md", *DIAGNOSIS_DOCS, *STORE_EXAMPLES,
         ]
     }
-    for name in (*HOST, "benchmark_lookup_memory.py", "check_lookup_evidence.py", "benchmark_same_task.py",
+    for name in (*HOST, "test_code_drift.py", "test_projected_scan.mjs", "benchmark_lookup_memory.py", "check_lookup_evidence.py", "benchmark_same_task.py",
                  "requirements-same-task.txt", "same_task_worker.py", "test_lookup_parity.mjs",
                  "test_same_task.py", "public_watch.py", "test_public_watch.py", "replay_corrections.py", "test_row_delta.py", "test_row_blocks.mjs", "test_evidence.py", "benchmark_row_delta.py",
                  "differential.py", "differential.mjs", "differential_cases.py", "requirements-reference.txt", "benchmark_monitor_incremental.py", "benchmark_monitor_peers.py",
@@ -51,6 +51,7 @@ def package(destination):
             for name, source in files.items():
                 bundle.write(source, name)
             bundle.writestr("README.txt", "需要 Node.js 24 和 Python 3.9 或更高版本。\n"
+                            "python3 examples/openflights/replay.py 核对编号改归与历史引用。\n"
                             "python3 scripts/benchmark_public.py 复验公开异常基准。\n"
                             "python3 scripts/test_csv_monitor.py 复验七天监控、补交和复发。\n"
                             "python3 scripts/test_monitor_external.py 对照内存与磁盘监控结果。\n"
@@ -71,6 +72,8 @@ def package(destination):
         extracted = working / "extracted"
         with ZipFile(archive) as bundle:
             bundle.extractall(extracted)
+        subprocess.run([sys.executable, "examples/openflights/replay.py"], cwd=extracted, check=True)
+        subprocess.run(["node", "scripts/test_projected_scan.mjs"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_public_watch.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/replay_corrections.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_transit_replay.py"], cwd=extracted, check=True)

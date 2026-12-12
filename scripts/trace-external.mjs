@@ -80,10 +80,12 @@ export async function withTraceDatabase(options, use) {
 // cumulative byte limit for keys repeated across several relationships.
 export function traceProjection(relative, table, refs, groups, memory) {
   const projectionLimit = memory * 1048576;
+  const sets = [table.keys,...(groups?[groups]:[]),...refs.map(r=>r.rel.references)];
   let positions;
   return {
+    columns: [...new Set(sets.flat())],
     onHeader(header) {
-      positions = [table.keys,...(groups?[groups]:[]),...refs.map(r=>r.rel.references)].map(columns =>
+      positions = sets.map(columns =>
         columns.map(name=>{
           const col = header.indexOf(name);
           if (col===-1) throw Error(relative+': unknown column '+name);
@@ -121,6 +123,7 @@ export async function indexTraceFile(db, tab, base, relative, table, refs, memor
   const project = traceProjection(relative,table,refs,groups,memory);
   const scanned = await scanCsv(file,{
     memoryMiB:Math.max(1,Math.floor(memory/4)),
+    columns:project.columns,
     onHeader:project.onHeader,
     onRow(cells,lo,hi) {
       const fields=project.fields(cells,lo,hi);

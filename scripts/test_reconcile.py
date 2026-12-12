@@ -6,6 +6,7 @@ from pathlib import Path
 import random
 import sqlite3
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +62,11 @@ def check(master, master_keys, detail, detail_keys, limit=5):
     assert run.returncode == (0 if ok else 1), run.stderr
     result = json.loads(run.stdout)
     assert result == dict(ok=ok, complete=True, report=report), (report, result)
+    if "--native" in sys.argv:
+        native = ROOT / "_build/native/release/build/examples/native-lookup/native-lookup.exe"
+        other = subprocess.run([str(native), *run.args[2:]], capture_output=True, encoding="utf-8")
+        assert other.returncode == run.returncode, other.stderr
+        assert json.loads(other.stdout) == result
     return report
 
 

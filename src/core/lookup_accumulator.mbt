@@ -136,7 +136,7 @@ fn LookupAccumulator::observe(
         seconds[row] = Some((start, end))
       }
       self.record(self.duplicate, DuplicateMaster, raw, start, end, [
-        (page.starts[row], page.ends[row]),
+        (page.starts[row], page.end_line(row)),
       ])
     }
   } else if slot < 0 {
@@ -148,7 +148,7 @@ fn LookupAccumulator::observe(
     page.starts[row] = -first
     if page.second is Some(seconds) && seconds[row] is Some(other) {
       self.record(self.ambiguous, AmbiguousReference, raw, start, end, [
-        (first, page.ends[row]),
+        (first, page.end_line(row)),
         other,
       ])
     } else {
@@ -212,7 +212,7 @@ pub fn LookupAccumulator::finish(
             UnusedMaster,
             index.raw(i, self.width),
             page.starts[row],
-            page.ends[row],
+            page.end_line(row),
             [],
           )
         }

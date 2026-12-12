@@ -156,6 +156,18 @@ try{
    assert.equal(result.status, 2, result.stdout + result.stderr);
    assert.match(result.stderr, /cannot overwrite/);
  }
+ // The input descriptor need not be named datapackage.json. Only the exporter
+ // reserves this output name. A relative dataset with that name is readable.
+ const dataName = path.join(general, 'datapackage.json');
+ await writeFile(dataName, 'id\n001\n');
+ for (const args of [['validate'], ['validate-external'], ['plan', '--analyze']]) {
+   const result = generic(args[0], aliasManifest, ...args.slice(1));
+   assert.equal(result.status, 0, result.stdout + result.stderr);
+ }
+ const imported = await loadBundle(aliasManifest);
+ assert.deepEqual(imported.report.resources, [{name:'alias', rows:1}]);
+ await assert.rejects(exportBundle(imported, path.join(temp, 'reserved-direct')), /cannot overwrite/);
+ assert.equal(await readFile(dataName,'utf8'), 'id\n001\n');
  const fixture = 'examples/standard-exchange/multipart.json';
  const multipart = generic('validate', fixture);
  assert.equal(multipart.status, 0, multipart.stdout + multipart.stderr);

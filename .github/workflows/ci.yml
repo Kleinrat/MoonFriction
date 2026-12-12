@@ -87,6 +87,9 @@ jobs:
           python scripts/test_schema_impact.py
           python scripts/test_reconcile.py
           node scripts/test_lookup_parity.mjs
+          node scripts/test_projected_scan.mjs
+          python scripts/test_code_drift.py
+          python examples/openflights/replay.py > openflights.json
           python scripts/test_csv_versions.py
           python scripts/test_csv_counts.py
           python scripts/test_csv_diagnosis.py > csv-diagnosis.json
@@ -125,6 +128,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.36.0
           python scripts/test_embedding.py --upgrade-from 0.37.0
           python scripts/test_embedding.py --upgrade-from 0.38.0
+          python scripts/test_embedding.py --upgrade-from 0.39.0
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl
           python scripts/test_monitor_series.py > monitor-series.json
@@ -136,8 +140,13 @@ jobs:
           python scripts/test_foreign_key_mutation.py
           python scripts/test_public_watch.py
           python scripts/test_same_task.py
-          python scripts/benchmark_lookup_memory.py --rounds 1 > lookup-memory.json
+          moon build --target native --release examples/native-lookup
+          node scripts/test_lookup_parity.mjs --native
+          python scripts/test_native_bytes.py
+          python scripts/test_reconcile.py --native
+          python scripts/benchmark_lookup_memory.py --native _build/native/release/build/examples/native-lookup/native-lookup.exe --rounds 1 > lookup-memory.json
           python scripts/check_lookup_evidence.py --replay lookup-memory.json
+          python scripts/check_native_evidence.py
           python scripts/benchmark_foreign_keys.py --sizes 1000 4000 8000 --repeat 3 > foreign-key-benchmark.json
       - name: Minimize mismatches on independently compiled mutants
         run: |
@@ -176,7 +185,7 @@ jobs:
           python scripts/replay_exchange.py > exchange-regression.json
           python scripts/test_asset_consumer.py --reference
           python -m pip install csv-diff==1.2 dictdiffer==0.9.0 -r scripts/requirements-same-task.txt
-          python scripts/benchmark_same_task.py --sizes 1024 --repeats 1 --check docs/benchmarks/same-task-0.39.0.json > same-task.json
+          python scripts/benchmark_same_task.py --native _build/native/release/build/examples/native-lookup/native-lookup.exe --sizes 1024 --repeats 1 --check docs/benchmarks/same-task-0.40.0.json > same-task.json
           python scripts/benchmark_monitor_peers.py --repeats 1 --check docs/benchmarks/monitor-peers-0.35.0.json > monitor-peers.json
       - name: Read reconciliation reports with independent consumers
         run: |
@@ -262,6 +271,7 @@ jobs:
             corrections.json
             same-task.json
             lookup-memory.json
+            openflights.json
             exchange-regression.json
             chinook-exchange.json
             chinook-normalize.json
@@ -333,6 +343,11 @@ jobs:
           git diff --exit-code -- pkg.generated.mbti src/core/pkg.generated.mbti src/api/pkg.generated.mbti
           python3 scripts/build_action.py --check
           node scripts/test_action.mjs
+      - name: Validate the historical route slice with the packaged action
+        uses: ./
+        with:
+          csv: examples/openflights/ends.csv
+          schema: examples/openflights/ends.schema.json
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -382,6 +397,9 @@ jobs:
           node scripts/test_action.mjs
           python scripts/test_reconcile.py
           node scripts/test_lookup_parity.mjs
+          node scripts/test_projected_scan.mjs
+          python scripts/test_code_drift.py
+          python examples/openflights/replay.py > openflights.json
           python scripts/test_csv_versions.py
           python scripts/test_csv_counts.py
           python scripts/test_csv_diagnosis.py > csv-diagnosis.json

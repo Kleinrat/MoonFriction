@@ -28,6 +28,10 @@ pub fn diagnosis_balance(String, Int32, Int32, Int32, Int32, Int32, Int32, Int32
 
 pub fn disk_plan_info(DiskPlan) -> String
 
+pub fn feed_code_audit(Result[@core.CodeAudit, String], Int32, String, String, Int32, Int32) -> String
+
+pub fn finish_code_audit(Result[@core.CodeAudit, String]) -> String
+
 pub fn finish_csv_stream(CsvSession) -> String
 
 pub fn finish_diagnosis_merge(@core.CsvMergeCursor) -> Unit
@@ -88,6 +92,8 @@ pub fn open_group_count_csv(String, String) -> CsvSession
 
 pub fn open_lookup_csv(String, String) -> LookupCsv
 
+pub fn open_projected_scan(String, Int32, FixedArray[String], (FixedArray[String]) -> Unit, (FixedArray[String], Int32, Int32, Int32) -> Unit) -> CsvSession
+
 pub fn open_reconcile_detail(CsvSession, String, String) -> CsvSession
 
 pub fn open_reconcile_master(String, String, Int32, Bool) -> CsvSession
@@ -123,6 +129,8 @@ pub fn scan_disk_line(@core.ExternalKeyCursor, String, (Int32, String, String) -
 pub fn schema_diff_json(String, String) -> String
 
 pub fn snapshot_plan_info(SnapshotHandle) -> String
+
+pub fn start_code_audit(Int32) -> Result[@core.CodeAudit, String]
 
 pub fn trace_csv_json(CsvTraceInput, String) -> String
 

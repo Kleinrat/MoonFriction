@@ -42,10 +42,100 @@ fn LookupWords::set(self : LookupWords, i : Int32, value : Int32) -> Unit {
 priv struct LookupPage {
   links : LookupWords
   hashes : LookupWords
-  parts : FixedArray[String]
+  packed : FixedArray[Byte]?
+  mut parts : FixedArray[String]?
   starts : LookupWords
-  ends : LookupWords
+  mut ends : LookupWords?
   mut second : FixedArray[(Int32, Int32)?]?
+}
+
+///|
+/// A single short ASCII identifier needs one length and its bytes. The zero
+/// tag falls back to strings for that row. The length keeps embedded NULs,
+/// leading zeroes and variable-width keys distinct. No numeric conversion.
+const KeyStride = 13
+
+///|
+fn packable(s : String) -> Bool {
+  if s.length() >= KeyStride || s.is_empty() {
+    return false
+  }
+  for i in 0..<s.length() {
+    if s.code_unit_at(i).to_int() > 127 {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn LookupPage::save(
+  self : LookupPage,
+  row : Int32,
+  key : Array[String],
+  capacity : Int32,
+) -> Unit {
+  if self.packed is Some(bytes) && packable(key[0]) {
+    let key = key[0]
+    let start = row * KeyStride
+    bytes[start] = key.length().to_byte()
+    for j in 0..<key.length() {
+      bytes[start + 1 + j] = key.code_unit_at(j).to_int().to_byte()
+    }
+    return
+  }
+  let parts = match self.parts {
+    None => {
+      let values = FixedArray::make(capacity * key.length(), "")
+      self.parts = Some(values)
+      values
+    }
+    Some(values) => values
+  }
+  let base = row * key.length()
+  for j, value in key {
+    parts[base + j] = value
+  }
+}
+
+///|
+fn LookupPage::matches(
+  self : LookupPage,
+  row : Int32,
+  key : Array[String],
+) -> Bool {
+  if self.packed is Some(bytes) && bytes[row * KeyStride] != 0 {
+    let start = row * KeyStride
+    let length = bytes[start].to_int()
+    let value = key[0]
+    if value.length() != length {
+      return false
+    }
+    for j in 0..<length {
+      if value.code_unit_at(j).to_int() != bytes[start + 1 + j].to_int() {
+        return false
+      }
+    }
+    return true
+  }
+  let parts = self.parts.unwrap()
+  let base = row * key.length()
+  for j, value in key {
+    if value != parts[base + j] {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// Only multiline records need a second physical position. Single-line rows
+/// use the absolute first position, including after the sign becomes a flag.
+fn LookupPage::end_line(self : LookupPage, row : Int32) -> Int32 {
+  if self.ends is Some(ends) && ends[row] != 0 {
+    return ends[row]
+  }
+  self.starts[row].abs()
 }
 
 ///|
@@ -81,16 +171,9 @@ fn LookupIndex::find(
   while i >= 0 {
     let page = self.pages[i / self.capacity]
     let row = i % self.capacity
-    if page.hashes[row] == hash {
-      // A hash is only a filter. Check each component even on a full collision.
-      let base = row * key.length()
-      for j, value in key {
-        if value != page.parts[base + j] {
-          break
-        }
-      } nobreak {
-        return i
-      }
+    // A hash is only a filter. Verify the entire tuple on collisions.
+    if page.hashes[row] == hash && page.matches(row, key) {
+      return i
     }
     i = page.links[row]
   }
@@ -126,9 +209,14 @@ fn LookupIndex::insert(
     self.pages.push({
       links: LookupWords::new(cap, 255),
       hashes: LookupWords::new(cap, 0),
-      parts: FixedArray::make(cap * key.length(), ""),
+      packed: if key.length() == 1 && packable(key[0]) {
+        Some(FixedArray::make(cap * KeyStride, 0))
+      } else {
+        None
+      },
+      parts: None,
       starts: LookupWords::new(cap, 0),
-      ends: LookupWords::new(cap, 0),
+      ends: None,
       second: None,
     })
   }
@@ -137,12 +225,14 @@ fn LookupIndex::insert(
   page.links[row] = self.heads[bucket]
   self.heads[bucket] = slot
   page.hashes[row] = hash
-  let base = row * key.length()
-  for j, value in key {
-    page.parts[base + j] = value
-  }
+  page.save(row, key, cap)
   page.starts[row] = start
-  page.ends[row] = end
+  if start != end {
+    if page.ends is None {
+      page.ends = Some(LookupWords::new(cap, 0))
+    }
+    page.ends.unwrap()[row] = end
+  }
   self.size += 1
 }
 
@@ -156,6 +246,16 @@ fn LookupIndex::raw(
     return original
   }
   let page = self.pages[slot / self.capacity]
-  let base = slot % self.capacity * width
-  Array::makei(width, j => page.parts[base + j])
+  let row = slot % self.capacity
+  if page.packed is Some(bytes) && bytes[row * KeyStride] != 0 {
+    let start = row * KeyStride
+    let text = StringBuilder()
+    for j in 0..<bytes[start].to_int() {
+      text.write_char(bytes[start + 1 + j].to_int().to_char().unwrap())
+    }
+    return [text.to_string()]
+  }
+  let base = row * width
+  let parts = page.parts.unwrap()
+  Array::makei(width, j => parts[base + j])
 }

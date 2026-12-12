@@ -117,3 +117,24 @@ test "one very wide tuple can fill a page without losing the last component" {
   assert_eq(index.find(row, -2147483648), 1)
   assert_eq(index.raw(0, 4097)[4096], "地区")
 }
+
+///|
+test "short IDs preserve lengths, long and Unicode fallbacks and sparse spans" {
+  let idx = LookupIndex::new()
+  let ids = [
+    "0", "00", "0\u{0}", "\u{0}0", "000000000001", "0000000000001", "😀", "中",
+    "\u{0}", "a", "š", "a\n",
+  ]
+  for i, key in ids {
+    idx.insert([key], 17, i + 1, if i == 4 { i + 2 } else { i + 1 })
+  }
+  for i, key in ids {
+    assert_eq(idx.find([key], 17), i)
+    assert_eq(idx.raw(i, 1), [key])
+    let page = idx.pages[0]
+    page.starts[i] = -page.starts[i]
+    assert_eq(page.end_line(i), if i == 4 { i + 2 } else { i + 1 })
+  }
+  assert_eq(idx.find(["000"], 17), -1)
+  assert_eq(idx.find(["\u{0130}"], 17), -1)
+}

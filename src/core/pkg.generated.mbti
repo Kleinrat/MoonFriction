@@ -140,6 +140,48 @@ pub(all) enum Cell {
   TemporalValue(String)
 }
 
+pub struct CodeAudit {
+  // private fields
+}
+pub fn CodeAudit::assign(Self, String, String, after~ : Bool, start_line~ : Int32, end_line~ : Int32) -> Result[Unit, String]
+pub fn CodeAudit::finish(Self) -> Result[CodeDriftReport, String]
+pub fn CodeAudit::new(max_examples? : Int32) -> Result[Self, String]
+pub fn CodeAudit::reference(Self, String, String, start_line~ : Int32, end_line~ : Int32) -> Result[Unit, String]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct CodeDriftReport {
+  before_rows : Int32
+  after_rows : Int32
+  reference_rows : Int32
+  stable : Int32
+  unresolved : Int32
+  changed_references : Int32
+  changes : Array[CodeReassignment]
+}
+pub fn CodeDriftReport::is_clean(Self) -> Bool
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct CodeReassignment {
+  code : String
+  before : String
+  after : String
+  before_lines : (Int32, Int32)
+  after_lines : (Int32, Int32)
+  mut references : Int32
+  mut previous : Int32
+  mut current : Int32
+  mut other : Int32
+  mut unknown : Int32
+  examples : Array[CodeWitness]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct CodeWitness {
+  lines : (Int32, Int32)
+  expected : String
+  kind : String
+}
+
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CsvAddedRecord {
   key : Array[String]

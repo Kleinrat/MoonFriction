@@ -1,4 +1,4 @@
-"""Measure four fresh processes on identical CSV orphan-row queries, verifying every row."""
+"""Measure fresh processes on identical CSV orphan-row queries, verifying every row."""
 import argparse
 import csv
 import hashlib
@@ -99,9 +99,11 @@ def moon_rows(result, size, code):
     return hits
 
 
-def run(directory, name, size):
-    if name == "moonfriction":
-        command = ["node", str(ROOT / "scripts/cli.mjs"), "reconcile", "catalog.csv", "orders.csv",
+def run(directory, name, size, native=None):
+    is_moon = name in ("moonfriction", "native")
+    if is_moon:
+        command = [str(native)] if name == "native" else ["node", str(ROOT / "scripts/cli.mjs")]
+        command += ["reconcile", "catalog.csv", "orders.csv",
                    "--key", "region", "region", "--key", "sku", "sku", "--max-examples", str(size)]
     else:
         command = [sys.executable, str(ROOT / "scripts/same_task_worker.py"), name, str(size)]
@@ -112,11 +114,11 @@ def run(directory, name, size):
             _, status, usage = os.wait4(child.pid, 0)
             child.returncode = os.waitstatus_to_exitcode(status)
         elapsed = time.perf_counter_ns() - start
-        if child.returncode and not (name == "moonfriction" and child.returncode == 1):
+        if child.returncode and not (is_moon and child.returncode == 1):
             raise subprocess.CalledProcessError(child.returncode, command)
         out.seek(0)
         data = json.load(out)
-    hits = moon_rows(data, size, child.returncode) if name == "moonfriction" else data
+    hits = moon_rows(data, size, child.returncode) if is_moon else data
     rss = usage.ru_maxrss / (1048576 if sys.platform == "darwin" else 1024)
     return hits, dict(wall_ms=round(elapsed / 1e6, 3), peak_rss_mib=round(rss, 3))
 
@@ -149,17 +151,18 @@ def measure(directory, size, dirty, args, offset):
         dest = args.export_inputs / directory.name
         shutil.copytree(directory, dest)
         (dest / "expected.json").write_text(json.dumps(expected, indent=2), encoding="utf-8")
+    tools = TOOLS + (("native",) if args.native else ())
     rounds = []
     for i in range(args.repeats):
-        start = (i + offset) % len(TOOLS)
+        start = (i + offset) % len(tools)
         samples = []
-        for name in TOOLS[start:] + TOOLS[:start]:
-            rows, sample = run(directory, name, size)
+        for name in tools[start:] + tools[:start]:
+            rows, sample = run(directory, name, size, args.native)
             contract["verified_sha256"][name] = verify(name, rows, expected)
             samples.append(dict(tool=name, **sample))
         rounds.append(samples)
     medians = {}
-    for name in TOOLS:
+    for name in tools:
         samples = [s for group in rounds for s in group if s["tool"] == name]
         medians[name] = {k: round(statistics.median(s[k] for s in samples), 3)
                          for k in ("wall_ms", "peak_rss_mib")}
@@ -178,6 +181,10 @@ def benchmark(args):
     release = re.search(r'^version = "([^"]+)"', (ROOT / "moon.mod").read_text(), re.M)[1]
     api = ROOT / "_build/js/release/build/src/api/api.js"
     fingerprint = hashlib.sha256(api.read_bytes()).hexdigest()
+    extra = {}
+    if args.native:
+        args.native = args.native.resolve()
+        extra["native_sha256"] = hashlib.sha256(args.native.read_bytes()).hexdigest()
     cases = {}
     with tempfile.TemporaryDirectory(prefix="same-task-") as tmp:
         for size in args.sizes:
@@ -191,7 +198,9 @@ def benchmark(args):
                 cases[label] = case
     if fingerprint != hashlib.sha256(api.read_bytes()).hexdigest():
         raise ValueError("Built JS API changed during measurement")
-    return dict(moonfriction=release, api_sha256=fingerprint, packages=packages,
+    if args.native and hashlib.sha256(args.native.read_bytes()).hexdigest() != extra["native_sha256"]:
+        raise ValueError("Native executable changed during measurement")
+    return dict(**extra, moonfriction=release, api_sha256=fingerprint, packages=packages,
                 repeats=args.repeats, platform=platform.platform(),
                 python=platform.python_version(), machine=platform.machine(),
                 node=subprocess.check_output(["node", "-v"], text=True).strip(), cases=cases)
@@ -202,6 +211,7 @@ if __name__ == "__main__":
     parser.add_argument("--sizes", type=int, nargs="+", default=[1024, 100000], help="Child row counts")
     parser.add_argument("--seed", type=int, default=38017)
     parser.add_argument("--repeats", type=int, default=4)
+    parser.add_argument("--native", type=Path, help="Also run the native reconcile executable")
     parser.add_argument("--check", type=Path, help="Compare selected contracts, ignoring timings")
     parser.add_argument("--export-inputs", type=Path, help="Copy fixtures and expected rows for inspection")
     args = parser.parse_args()

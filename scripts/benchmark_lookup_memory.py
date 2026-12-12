@@ -57,8 +57,10 @@ def multiline(directory, count):
 
 
 def measure(cli, directory, keys, heap=None):
-    command = ["node"] + ([f"--max-old-space-size={heap}"] if heap else [])
-    command += [str(cli), "reconcile", "catalog.csv", "orders.csv", *keys]
+    command = [str(cli)]
+    if cli.suffix == ".mjs":
+        command = ["node"] + ([f"--max-old-space-size={heap}"] if heap else []) + command
+    command += ["reconcile", "catalog.csv", "orders.csv", *keys]
     with tempfile.TemporaryFile() as stream:
         start = time.perf_counter_ns()
         with subprocess.Popen(command, cwd=directory, stdout=stream) as child:
@@ -175,22 +177,34 @@ SCENARIOS = (
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline-cli", type=Path, help="Built scripts/cli.mjs in a 0.38.0 checkout")
+    parser.add_argument("--native", type=Path, help="Compare the native JSON executable against the same checkout's Node CLI")
     parser.add_argument("--rounds", type=int, default=4)
     args = parser.parse_args()
     if args.rounds < 1 or sys.platform not in ("darwin", "linux") or not __debug__:
         parser.error("Requires macOS/Linux, assertions enabled and at least one round")
     tools = {}
+    if args.native and args.baseline_cli:
+        parser.error("Choose --baseline-cli or --native")
+    if args.native:
+        native = args.native.resolve()
+        if not native.is_file() or native.suffix == ".mjs":
+            parser.error("Specify the compiled native executable")
+        tools["native"] = native
     if args.baseline_cli:
         tools["baseline"] = args.baseline_cli.resolve()
         if build_info(tools["baseline"])["version"] != "0.38.0":
             parser.error("Expected a 0.38.0 baseline")
     tools["candidate"] = CLI
-    builds = {name: build_info(cli) for name, cli in tools.items()}
+    def identify():
+        return {name: build_info(cli) if name != "native" else
+                dict(executable_sha256=sha(cli), version=build_info(CLI)["version"])
+                for name, cli in tools.items()}
+    builds = identify()
     cases = []
     for count, shape, master, limit in SCENARIOS:
         with tempfile.TemporaryDirectory() as tmp:
             cases.append(exercise(Path(tmp), count, shape, tools, args.rounds, master, limit))
-    assert builds == {name: build_info(cli) for name, cli in tools.items()}
+    assert builds == identify()
     print(json.dumps(dict(node=subprocess.check_output(["node", "-v"], text=True).strip(),
                           platform=platform.platform(), python=platform.python_version(),
                           builds=builds, cases=cases), indent=2))

@@ -23,3 +23,12 @@ The eight retrospective examples in [examples/corrections](examples/corrections/
 ## Public monitoring exercise
 
 The airport snapshots in [examples/public-watch](examples/public-watch/) come from [OurAirports](https://ourairports.com/data/) (public domain). The bundled extracts cover two regions. Source revisions, digests and attribution are retained alongside the samples. Monitoring runs in this project. No upstream adoption or endorsement is implied.
+
+## OpenFlights
+
+The derived CSV tables in [examples/openflights](examples/openflights/README.md)
+are from OpenFlights contributors and Airline Route Mapper. The database is
+covered by ODbL 1.0 and individual contents by DbCL 1.0. The
+[data attribution](examples/openflights/DATA-LICENSE) and links to original
+snapshots accompany the tables. These terms apply separately from the MIT
+license on the software.

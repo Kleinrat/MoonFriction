@@ -52,3 +52,24 @@ JSON 的 `report` 包含三个主要部分：
 不自动猜测键或关系，不验证底层业务逻辑、不模拟级联删除、不提供 SQL 外键约束的完整语义；根只包括唯一键删除，不把普通字段改变推断为故障。采用内存索引与逐根广度优先遍历：循环不会无限传播，但根数、可达目标数和路径长度较多时，完整 JSON 报告可能较大。为防止输入/路径报告过大，限定最多 256 张表、1024 条关系、100 万累计行访问预算（快照行数加上逐关系子表前后行数）、200 万图边访问、10 万路径记录计数（含根，以及每个见证路径中重复出现的中间记录）。达到上限时返回退出码 2 而非截断报告。结果仅适用于声明的表、关系和两份快照。
 
 独立 Python 测试使用标准 CSV 读取器获取物理行位置，并按元组键连接前后快照与构建广度优先的可达集合；覆盖三跳路径、复合键、循环、菱形、重定向、重复/空键、缺失/歧义引用、真正的物理行范围，以及路径逃逸和输入错误。
+
+## 外存模式（大文件与高扇出）
+
+使用 Node.js 24（含内置 `node:sqlite` 模块）调用：
+
+```sh
+node scripts/cli.mjs csv trace examples/csv-trace/plan.json --external --memory-mib 16
+node scripts/cli.mjs csv trace PLAN.json --external --memory-mib 32 --temp-dir /path/to/scratch
+python3 scripts/test_trace_external.py
+```
+
+外存模式继续使用同一份计划、路径检查、MoonBit CSV 流式解析及身份、引用归因规则。MoonBit 先为所有可能的身份和引用状态组合计算分类，SQLite 按索引查表，无需给每一行调用一次 JavaScript 函数。广度优先遍历交替使用两张磁盘表保存相邻两层的记录，已访问表以（删除根、目标）为唯一键，循环和菱形不会重复计数。每个根的第一层必须是已验证的删除断链，后续只走无冲突的当前唯一引用。
+
+- 取消内存模式的单个 CSV 16 MiB、总 CSV 64 MiB、100 万累计行访问、200 万图边访问和 10 万路径记录限制；配置文件仍限 1 MiB、256 张表和 1024 条关系。物理行号最大为 2,147,483,647。限制超出时命令报错退出，不会跳行。
+- `--memory-mib` 可设为 1–256，默认 4。它用于设置外存数据库页缓存和 CSV 记录缓冲预算；不是 Node.js 或 SQLite 进程的硬 RSS 上限。工作数据库、索引、图、访问去重及临时排序均可能使用额外磁盘空间。`--temp-dir` 必须是存在的目录；每次运行创建独立的 `mf-trace-*` 工作目录，正常完成或抛出错误后自动清理。进程被强行终止、操作系统崩溃等情况下可能遗留该工作目录。
+- 设 `M` 为 `--memory-mib` 的数值。单条 CSV 记录（含表头）的长度上限是 `65536 × max(1, floor(M/4))` 个 Unicode 码点，包括 CSV 引号、分隔符和终止换行的首个字符。单条数据记录的主键和所有引用编码后合计最多 `M` MiB。每个键按一字节空值标记加紧凑 JSON 数组的 UTF-8 字节数计算。同一长字段参与多条关系时会重复计入，超限可提高 `--memory-mib`。
+- `report.mode` 为 `external`。与内存模式相同，`old_rows`、`new_rows`、`added`、`removed`、`retained`、`direct_affected_rows`、`potential_affected_rows`、`current_matched_links`、`excluded_conflicted_links` 都是对声明关系的完整精确计数。
+- `tables[*].conflict_count` 为冲突身份数，而非物理行数；每个冲突示例附 `old_count`、`new_count`。冲突物理行范围最多展示每版本 20 条，截断时示例含 `lines_truncated`。
+- `relationships[*].finding_count` 及 `finding_counts` 为全部发现数和按原因归类的精确计数。`roots_count` 为全部删除根数；`affected_count` 为全部根与可达目标的不同配对数（同一目标可由多个根抵达）。展示出的各根附完整的 `affected_count`、`direct_count`、`potential_count`。
+- `conflicts`、`findings`、`roots`、各根的 `affected` 均为有界示例数组，最多 50 条；见证路径最多展示 20 跳，所有示例合计再受约 2 MiB 紧凑 JSON 大小预算限制。示例并非随机抽样，不适用于统计推断。示例的键排序和最短路径并列选择不承诺与内存模式一致。`examples_truncated` 标示任何示例或物理行列表被省略；这不会减少精确计数或隐藏导致退出码 1 的问题。
+- 外存 BFS 仍需访问每个根可达的记录集合；多根共享大范围下游时，完整配对数量可能达到根数与目标数的乘积，磁盘空间和运行时间都可能显著增长。该模式不保证所有图在固定时间或固定磁盘空间内完成。发生读写、磁盘空间、解析等错误时返回退出码 2，而不是把部分结果标记为通过。

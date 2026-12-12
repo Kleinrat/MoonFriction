@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "seed": 20261212,
+  "synthetic_data_license": "CC0-1.0",
+  "austria": {
+    "before_sha256": "6606b64c578f28ef9021e015f22f95d208ca6bd1ed8188e67800a66f779d379e",
+    "after_sha256": "55bd5baad48e5a96e873f82ce1a89f791bc4687d6dab2991ef2b9c3bd3851a75",
+    "missing_keys": [
+      [
+        "1903-06-11",
+        "Hungary",
+        "Austria"
+      ],
+      [
+        "1904-10-09",
+        "Austria",
+        "Hungary"
+      ],
+      [
+        "1909-11-07",
+        "Hungary",
+        "Austria"
+      ],
+      [
+        "1912-06-29",
+        "Austria",
+        "Germany"
+      ],
+      [
+        "1912-06-30",
+        "Austria",
+        "Italy"
+      ],
+      [
+        "1912-07-01",
+        "Austria",
+        "Norway"
+      ],
+      [
+        "1912-07-03",
+        "Hungary",
+        "Austria"
+      ],
+      [
+        "1912-07-05",
+        "Netherlands",
+        "Austria"
+      ],
+      [
+        "1927-03-20",
+        "Austria",
+        "Czechoslovakia"
+      ],
+      [
+        "1928-05-06",
+        "Austria",
+        "Yugoslavia"
+      ],
+      [
+        "1948-08-02",
+        "Sweden",
+        "Austria"
+      ]
+    ]
+  },
+  "iana_zones_sha256": "245e82d730c1fff286117da6e34241ca70704b57113385d2f282a9c4a631195a",
+  "iana_memberships_sha256": "ccda2bae59ba721de8de1cbb2f8b148b7b68c4568ead4c3b97c38f91bb028738",
+  "panel": {
+    "rows": 192,
+    "missing_keys": {
+      "unbalanced": [
+        [
+          "R00",
+          "001"
+        ]
+      ],
+      "balanced": [
+        [
+          "R00",
+          "001"
+        ],
+        [
+          "R01",
+          "001"
+        ]
+      ],
+      "offset": [
+        [
+          "R02",
+          "001"
+        ]
+      ]
+    }
+  },
+  "static_fixture_sha256": {
+    "examples/transit-replay/missing-stop/stop_times.txt": "bcd2dbc065d09d88762f4e3793c295bfc3b2df65699d5c67aa4f5707acefbb9d",
+    "examples/transit-replay/week-1/stop_times.txt": "50a7bb61e12cb577efcc75e4e25984829754812ad26cc88675b5a9227b98b361",
+    "examples/transit-replay/week-1/stops.txt": "76a96ed176562447c9075f93ddbe96542a9b8adf5bef4d048a5eb93ed7a5ab63",
+    "examples/transit-replay/week-2/stop_times.txt": "50a7bb61e12cb577efcc75e4e25984829754812ad26cc88675b5a9227b98b361",
+    "examples/transit-replay/week-2/stops.txt": "1ac730290aefb58cb8e4b7e7428fe5c3c7e691c00b818fb5f4d2a5cc65c2c16c",
+    "examples/transit-replay/week-3/stop_times.txt": "d75c8ce0880f12191e94fba0a21b958b5277533329b4d99592d9865b4be9ab02",
+    "examples/transit-replay/week-3/stops.txt": "1ac730290aefb58cb8e4b7e7428fe5c3c7e691c00b818fb5f4d2a5cc65c2c16c",
+    "examples/store-counts/after-orders.csv": "21e1d6ac1bfbb2ca7d20579484777d9a74c0923e4c36bd05616c19843433ba9f",
+    "examples/store-counts/after.csv": "c751c335cf07b20f76ba46bd491f94ac9a71f66790f3fd38b51970ace59afb76",
+    "examples/store-counts/before-orders.csv": "38011871d7b7fc0167139828e164e29e5e52d027e43dbc5c11e76001acf9f75e",
+    "examples/store-counts/before.csv": "d05024a919b0cd102a0158d3e21194c4ff76296f59b3dddcd8388f3bcb8472e3",
+    "examples/csv-trace/after/audits.csv": "0f1bc03673cc9d18daa69209cf7e0c0082eb51b8c26045524b01f0e06bdb15ce",
+    "examples/csv-trace/after/events.csv": "ac021105f9b9815bbbe967c3da07a36b335c7e0d9becc4c76024855cc2aac065",
+    "examples/csv-trace/after/orders.csv": "2566a22c9cffc356ff7d75e2346b08c36111b952b5781bec45a4a34fe9a5b714",
+    "examples/csv-trace/after/products.csv": "56199db419a06b10251a4e6587d3da24fb38075fd7d5dda5bcb89458c45f3298",
+    "examples/csv-trace/after/shipments.csv": "e147150cc84f95203216750c631ea6d5f9b007b930e45f484dd3d340eaaf6439",
+    "examples/csv-trace/before/audits.csv": "0f1bc03673cc9d18daa69209cf7e0c0082eb51b8c26045524b01f0e06bdb15ce",
+    "examples/csv-trace/before/events.csv": "b776128d225245596f644c74a530929fe951b7cbf0bf80d69f8d06aed07ab35c",
+    "examples/csv-trace/before/orders.csv": "5a7240ffeee079556e1f94aa4e86950d9abbee8f6d62204d29a47355ac20643d",
+    "examples/csv-trace/before/products.csv": "5c0c199cd2e4faead3ee2ede4e98777aaa23f788f9540010510657cec63b466c",
+    "examples/csv-trace/before/shipments.csv": "e147150cc84f95203216750c631ea6d5f9b007b930e45f484dd3d340eaaf6439",
+    "examples/csv-trace/plan.json": "49130deb5abff13531ad830d7771fbfc3c7c5a9a31c207a1e0c490009dcb8915"
+  }
+}

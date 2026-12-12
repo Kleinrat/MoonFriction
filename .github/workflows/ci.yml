@@ -335,7 +335,8 @@ jobs:
           path: work/differential/*.json
           if-no-files-found: error
   browser-engines:
-    runs-on: ubuntu-latest
+    # Playwright 1.58 ships Firefox and WebKit binaries for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     strategy:
       fail-fast: false

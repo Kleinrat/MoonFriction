@@ -135,7 +135,7 @@ fn offset_candidates(
     let mut place = 100000
     while place > 0 &&
           raw.get_char(end) is Some(ch) &&
-          temporal_decimal(ch) is Some(digit) {
+          unicode_decimal(ch) is Some(digit) {
       micros += digit * place
       place /= 10
       end += if ch.to_int() > 0xFFFF { 2 } else { 1 }
@@ -255,26 +255,6 @@ fn set_numeric_part(
 }
 
 ///|
-let temporal_decimal_ranges : Array[(Int32, Int32)] = unicode_property("Nd").unwrap()
-
-///|
-fn temporal_decimal(ch : Char) -> Int32? {
-  let code = ch.to_int()
-  if code < 128 {
-    return if code >= 48 && code <= 57 { Some(code - 48) } else { None }
-  }
-  for (first, last) in temporal_decimal_ranges {
-    if code < first {
-      break
-    }
-    if code <= last {
-      return Some((code - first) % 10)
-    }
-  }
-  None
-}
-
-///|
 // strptime's regexes mix ASCII ranges and Unicode decimal digits. In %d,
 // for instance, "2９" matches [1-2]\d, but "0９" does not match 0[1-9].
 fn temporal_digit_spelling(
@@ -316,7 +296,7 @@ fn temporal_digits(
   let mut value = 0
   let mut non_ascii = 0
   for _ in 0..<width {
-    guard raw.get_char(index) is Some(ch) && temporal_decimal(ch) is Some(digit) else {
+    guard raw.get_char(index) is Some(ch) && unicode_decimal(ch) is Some(digit) else {
       return None
     }
     value = value * 10 + digit
@@ -328,7 +308,7 @@ fn temporal_digits(
 
 ///|
 fn pattern_starts_numeric(format : String, index : Int32) -> Bool {
-  if format.get_char(index) is Some(ch) && temporal_decimal(ch) is Some(_) {
+  if format.get_char(index) is Some(ch) && unicode_decimal(ch) is Some(_) {
     return true
   }
   guard expect_char(format, index, '%') && index + 1 < format.length() else {
@@ -787,7 +767,7 @@ pub fn supports_temporal_format(type_name : String, format : String) -> Bool {
 ///|
 fn normalize_any(type_name : String, raw : String) -> Result[String, String] {
   // The documented "any" wire forms use ASCII digits.
-  if raw.iter().any(ch => ch.to_int() > 127 && temporal_decimal(ch) is Some(_)) {
+  if raw.iter().any(ch => ch.to_int() > 127 && unicode_decimal(ch) is Some(_)) {
     return Err("Expected ASCII digits for this temporal format")
   }
   match type_name {

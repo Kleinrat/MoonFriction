@@ -36,12 +36,36 @@ fn data_locator(value : Json) -> Bool {
 }
 
 ///|
+/// Frictionless Framework 5 serializes a v1 path array as a first path
+/// plus extrapaths. Only its explicit multipart scheme changes path semantics.
+fn resource_paths(item : Json) -> Array[String]? {
+  let path = prop(item, "path")
+  if !(prop(item, "scheme") is String("multipart")) {
+    return strings(path)
+  }
+  let extra = prop(item, "extrapaths")
+  guard path is String(first) &&
+    extra is Array(_) &&
+    strings(extra) is Some(rest) &&
+    !rest.is_empty() else {
+    return None
+  }
+  Some([first] + rest)
+}
+
+///|
 fn data_location(
   fields : Map[String, Json],
 ) -> Result[ResourceLocation, String] {
+  let paths = resource_paths(Json::object(fields))
+  if fields.get("scheme") is Some(String("multipart")) && paths is None {
+    return Err(
+      "multipart requires a single path and a nonempty extrapaths array of strings",
+    )
+  }
   match (fields.get("path"), fields.get("data")) {
-    (Some(path), None) =>
-      match strings(path) {
+    (Some(_), None) =>
+      match paths {
         Some(paths) if !paths.is_empty() && paths.all(safe_resource_path) =>
           Ok(LocalPaths(paths))
         Some(paths) if !paths.is_empty() && paths.all(http_resource_url) =>

@@ -4,6 +4,18 @@
 
 显式声明官方 v2（或其他尚未支持的数字版本）时，返回字段指向 `$schema` 的 `unsupported` 诊断。例如 v2 的组合唯一规则 `uniqueKeys` 应交给支持 v2 的验证器。
 
+### 交换检查与适用范围
+
+- [数值交换](../scripts/test_numeric_exchange.py)覆盖 CSV 和内联数据的十进制数字、前后缀、枚举、范围、主键及外键。`bareNumber: false` 时，`￥９5元` 应保留完整数值 95。对照 Frictionless 5.21 时仍有差异，例如带前缀的 `$.5` 在本库按 0.5 比较，参考端读为 5。分组符重复或出现在小数部分时，本库拒绝这些异常输入。有限样例通过不能证明全部格式兼容。
+- [CSV 引号与物理行](../scripts/test_csv_escape.py)用 Python csv 核对可接受输入，并检查普通和外存路径的错误位置。未闭合的带引号单元格以换行结尾时，不再多计一条不存在的物理行。
+
+- [Table Schema v1 的 time](https://specs.frictionlessdata.io/table-schema/#time) 把 `hh:mm:ss` 列为 ISO 时间的示例。默认和 `any` 现在接受 `12:00:00Z` 和 `20:00:00+08:00` 这类时间，见 [RFC 3339 §5.6](https://www.rfc-editor.org/rfc/rfc3339#section-5.6)。两者在唯一约束下重复，均有别于本地时间 `12:00:00`。跨午夜不按 24 小时取模。秒后允许小数，超过六位的有效数字保留。默认偏移仅支持大写 Z 和 ±HH:MM，无日期的时间不接收第 60 秒。含秒的偏移和紧凑偏移可使用显式 `%z`。不推断所在地时区。导出保留原 CSV 字节，内部的比较键不能用来替换原始字面量。
+- 默认格式调用 `normalize_temporal("time", raw)` 的返回值可以再次按默认格式读取。跨午夜时保留让本地时钟落在当天的最小整分钟偏移。例如 `00:15:00+08:00` 变为 `00:00:00+07:45`，而 `23:45:00-01:00` 变为 `23:59:00-00:46`。给自定义格式和默认格式建立关联时，用 `cast_cell` 等类型转换接口生成比较键。显式 `%z` 保留原有秒级偏移键。[独立调用程序](../scripts/check_clock_exchange.py)逐一覆盖 −23:59 至 +23:59 的 2,879 个整分钟偏移，每个偏移检查七个时刻，使用有理数验证有符号秒差，并重读 API 输出。
+- 要求表头时，空分片或只有注释的分片返回 `header` 和 `No CSV header found`。逻辑行号为 0，物理位置指向分片开头，便于打开对应文件。存在但写错的表头指向实际行号。[宿主回归](../scripts/test_host.mjs)对比普通校验和外存校验。
+- [Tabular Data Resource](https://specs.frictionlessdata.io/tabular-data-resource/) 引用的本地表结构，在 `export-package` 读取文件后与内嵌表结构执行相同检查。通用资源的 schema 仍可采用其他结构。`inspect-package` 仅检查描述符，不读取外部文件。`export-package` 复制原始资源并保留路径，逐行校验请用 `validate`、`validate-external` 或 `export`。
+- [v1 数据资源](https://specs.frictionlessdata.io/data-resource/#path) 使用 path 数组声明分片。另支持 Frictionless Framework 5.21.0 导出的扩展形式 `"scheme":"multipart","path":"a.csv","extrapaths":["b.csv"]`。只有显式 multipart 触发合并，要求首片为字符串，后续片为非空字符串数组，所有片遵守同一类路径限制。原本只支持单文件的 `parse_descriptor` 拒绝这种输入。混合包 API 按声明顺序接收每个路径对应的一份文本，内嵌数据传空数组。会检查份数，无法仅凭文本证明调用方传入的内容或顺序正确。
+- [时间交换测试](../scripts/test_temporal_exchange.py)使用 Python、Frictionless 和有理数分别核对普通时间、约束和高精度边界。[分片反向测试](../scripts/test_reference.py)实际读取 Python 重新生成的描述符，并在第二片制造重复主键。[宿主测试](../scripts/test_host.mjs)检查错误定位、缺片和不合格的表结构。
+
 ### 0.40.0 的输入与输出路径
 
 描述文件可使用其他文件名。只读校验及关联分析允许包内 CSV 资源取名 `datapackage.json`。导出要写入该名称时仍拒绝覆盖。普通与外存入口及两种导出方式见 [host 回归](../scripts/test_host.mjs)。[代码归属检查](CODE-DRIFT.md)是额外的数据质量检查，不属于 Frictionless 必须实现的约束。

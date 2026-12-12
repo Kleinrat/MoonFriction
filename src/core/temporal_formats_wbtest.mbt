@@ -434,7 +434,7 @@ test "explicit patterns use missing components, Unicode decimal positions and AS
       ("date", "0000", "%Y"),
       ("time", "13", "%I"),
       ("time", "00:59:60", "%H:%M:%S"),
-      ("time", "12:00:00Z", "default"),
+      ("time", "12:00:00+08:60", "default"),
     ] {
     assert_true(normalize_temporal_format(kind, raw, pattern) is Err(_))
   }
@@ -500,7 +500,7 @@ test "custom time bounds can also use canonical offset time strings" {
   ])
   for
     (fmt, minimum) in [
-      ("any", "00:00:00Z"),
+      ("any", "00:00:00Z!"),
       ("%H%%z", "00:00:00Z"),
       ("%H时%M分%z", "00:00:00"),
     ] {

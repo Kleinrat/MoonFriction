@@ -85,9 +85,12 @@ CASES_041 = {**CASES_040, "examples/export-consumer": [
 ]}
 
 
-CURRENT_CASES = {**CASES_041, "examples/sort-consumer": [
+CASES_042 = {**CASES_041, "examples/sort-consumer": [
     "A,2", "A1", "A10", "A10", "仓库🌊",
 ]}
+
+
+CURRENT_CASES = {**CASES_042, "examples/volume-scale": []}
 
 
 def version_of(package):
@@ -133,14 +136,22 @@ def exercise(work, version, cases, *, local=False, historical_sources=None):
     for case, consumer in consumers.items():
         source = (historical_sources or {}).get(case, package / case / "main.mbt")
         shutil.copyfile(source, consumer / "main.mbt")
-        if case in ("examples/native-monitor", "examples/monitor-store", "examples/indexed-monitor"):
+        if case in ("examples/native-monitor", "examples/monitor-store", "examples/indexed-monitor", "examples/volume-scale"):
             shutil.copyfile(source.with_name("moon.pkg"), consumer / "moon.pkg")
+            stub = source.with_name("stdio_chunks.c")
+            if case == "examples/indexed-monitor" and stub.is_file():
+                shutil.copyfile(stub, consumer / stub.name)
         output = moon(consumer, "run", ".", "--target", "js").splitlines()
         if case == "examples/native-monitor":
             reports = json.loads(output[0])
             assert [r["status"] for r in reports] == [
                 "warming_up", "warming_up", "alert", "recovered", "recurring", "recovered"]
             assert [r["open_count"] for r in reports] == [0, 0, 4, 0, 4, 0]
+            continue
+        if case == "examples/volume-scale":
+            result = json.loads(output[0])
+            assert result["total"]["drop"] == 9 and len(result["drops"]) == 2
+            assert [d["observed"] for d in result["drops"]] == [0, 1]
             continue
         if output != cases[case]:
             raise ValueError(f"{case} with {MODULE}@{version}: expected {cases[case]}, got {output}")
@@ -178,6 +189,7 @@ def main():
                 "0.39.0": CASES_039,
                 "0.40.0": CASES_040,
                 "0.41.0": CASES_041,
+                "0.42.0": CASES_042,
             }.get(args.upgrade_from, CASES_028)
             baseline = exercise(work / "baseline", args.upgrade_from, cases)
             historical_sources = {case: baseline / case / "main.mbt" for case in cases}

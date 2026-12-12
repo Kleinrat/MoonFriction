@@ -43,7 +43,11 @@ fn volume_score(
   mad_multiplier : Int32,
 ) -> VolumeFinding {
   let median = volume_median(old)
-  let mad = volume_median(old.map(n => (n - median).abs()))
+  // old is private scratch. Its original order is already lost to the median.
+  for i in 0..<old.length() {
+    old[i] = (old[i] - median).abs()
+  }
+  let mad = volume_median(old)
   let drop = median - observed.to_double()
   {
     group,
@@ -87,6 +91,108 @@ pub fn review_volume_window(
 }
 
 ///|
+/// Borrow ordered samples. Sort a shallow copy only for public callers that
+/// supply out-of-order groups. Validate width before comparing any keys.
+fn volume_partitions(
+  sample : VolumeSample,
+  width : Int32,
+) -> Result[Array[ManifestPartition], String] {
+  let parts = sample.partitions
+  let mut remaining = sample.total
+  if remaining < 0 {
+    return Err("Negative sample total")
+  }
+  let mut ordered = true
+  for i, part in parts {
+    if width == 0 ||
+      width != part.group.length() ||
+      part.group.contains("") ||
+      part.count < 1 ||
+      part.count > remaining {
+      return Err("Invalid volume partition")
+    }
+    if i > 0 && ordered {
+      let order = compare_csv_key(parts[i - 1].group, part.group)
+      if order == 0 {
+        return Err("Invalid volume partition")
+      }
+      ordered = order < 0
+    }
+    remaining -= part.count
+  }
+  let sorted = if ordered {
+    parts
+  } else {
+    let copy = parts.copy()
+    copy.sort_by((a, b) => compare_csv_key(a.group, b.group))
+    for i in 1..<copy.length() {
+      if copy[i - 1].group == copy[i].group {
+        return Err("Invalid volume partition")
+      }
+    }
+    copy
+  }
+  if remaining != 0 {
+    return Err("Partition counts must sum to the sample total")
+  }
+  Ok(sorted)
+}
+
+///|
+/// Merge the per-period runs with one cursor each. Advance all equal keys
+/// in the same step. Absent groups contribute zero, including the current day.
+fn volume_drops(
+  runs : Array[Array[ManifestPartition]],
+  min_drop : Int32,
+  mad_multiplier : Int32,
+) -> Array[VolumeFinding] {
+  let last = runs.length() - 1
+  let cursors = FixedArray::make(runs.length(), 0)
+  let scratch = Array::make(last, 0.0)
+  let drops = []
+  while true {
+    let mut first = -1
+    for i, run in runs {
+      if cursors[i] < run.length() &&
+        (
+          first < 0 ||
+          compare_csv_key(
+            run[cursors[i]].group,
+            runs[first][cursors[first]].group,
+          ) <
+          0
+        ) {
+        first = i
+      }
+    }
+    if first < 0 {
+      break
+    }
+    let key = runs[first][cursors[first]].group
+    let mut observed = 0
+    for i, run in runs {
+      let c = cursors[i]
+      let value = if c < run.length() && run[c].group == key {
+        cursors[i] += 1
+        run[c].count
+      } else {
+        0
+      }
+      if i == last {
+        observed = value
+      } else {
+        scratch[i] = value.to_double()
+      }
+    }
+    let finding = volume_score(key, scratch, observed, min_drop, mad_multiplier)
+    if finding.alert {
+      drops.push(finding)
+    }
+  }
+  drops
+}
+
+///|
 /// A downward change must meet the minimum absolute loss and strictly exceed
 /// the configured multiple of the median absolute deviation. Never divide by
 /// MAD: a perfectly flat past is a common, valid input.
@@ -105,37 +211,17 @@ pub fn review_volumes(
     mad_multiplier > 100 {
     return Err("Invalid volume history or thresholds")
   }
-  let groups : Map[Array[String], Bool] = Map([])
   let mut width = 0
-  let samples = previous.copy()
-  samples.push(current)
-  let indexes : Array[Map[Array[String], Int32]] = []
-  for sample in samples {
-    let counts : Map[Array[String], Int32] = Map([])
-    let mut rest = sample.total
-    if rest < 0 {
-      return Err("Negative sample total")
+  let runs = []
+  for i in 0..<=previous.length() {
+    let sample = if i == previous.length() { current } else { previous[i] }
+    if width == 0 && !sample.partitions.is_empty() {
+      width = sample.partitions[0].group.length()
     }
-    for part in sample.partitions {
-      if width == 0 {
-        width = part.group.length()
-      }
-      if width == 0 ||
-        width != part.group.length() ||
-        part.group.contains("") ||
-        counts.contains(part.group) ||
-        part.count < 1 ||
-        part.count > rest {
-        return Err("Invalid volume partition")
-      }
-      counts[part.group] = part.count
-      groups[part.group] = true
-      rest -= part.count
+    match volume_partitions(sample, width) {
+      Ok(parts) => runs.push(parts)
+      Err(reason) => return Err(reason)
     }
-    if rest != 0 {
-      return Err("Partition counts must sum to the sample total")
-    }
-    indexes.push(counts)
   }
   let history_size = previous.length()
   if history_size < min_history {
@@ -148,22 +234,7 @@ pub fn review_volumes(
     min_drop,
     mad_multiplier,
   )
-  let drops = []
-  let latest = indexes.pop().unwrap()
-  for group, _ in groups {
-    let old = indexes.map(m => m.get(group).unwrap_or(0).to_double())
-    let result = volume_score(
-      group,
-      old,
-      latest.get(group).unwrap_or(0),
-      min_drop,
-      mad_multiplier,
-    )
-    if result.alert {
-      drops.push(result)
-    }
-  }
-  drops.sort_by((a, b) => compare_csv_key(a.group, b.group))
+  let drops = volume_drops(runs, min_drop, mad_multiplier)
   Ok({ ready: true, history_size, total: Some(total), drops, })
 }
 

@@ -323,7 +323,13 @@ fn parse_tabular_descriptor_value(
         ),
       )
     }
-    let path = json_text(prop(item, "path")).unwrap_or("")
+    // Like a v1 path array, multipart has no single Resource.path. The
+    // legacy single-file reader must reject it instead of reading part one.
+    let path = if prop(item, "scheme") is String("multipart") {
+      ""
+    } else {
+      json_text(prop(item, "path")).unwrap_or("")
+    }
     if !mixed &&
       (!safe_resource_path(path) || prop(item, "data") != Json::null()) {
       errors.push(

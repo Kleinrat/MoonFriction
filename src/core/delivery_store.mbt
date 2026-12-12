@@ -49,8 +49,8 @@ priv struct DeliveryArchive {
 
 ///|
 /// Deterministic rolling checksum for accidental corruption, not authentication.
-fn delivery_checksum(text : String) -> Int32 {
-  let mut hash = 1
+fn delivery_checksum(text : String, initial~ : Int32 = 1) -> Int32 {
+  let mut hash = initial
   for i in 0..<text.length() {
     hash = hash * 65599 + text.code_unit_at(i).to_int()
   }

@@ -22,3 +22,6 @@ examples/corrections/population/*.source.csv whitespace=cr-at-eol
 examples/public-watch/*.csv.gz binary
 docs/benchmarks/indexed-tests-0.38.0.json text eol=lf
 examples/openflights/*.csv text eol=lf
+examples/iris-correction/** -text
+# Preserve upstream license text including its trailing spaces and final blank line.
+examples/iris-correction/COPYING whitespace=-blank-at-eol,-blank-at-eof

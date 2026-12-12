@@ -175,7 +175,7 @@ fn check_logical_cell(
       )
     }
   } else {
-    if f.enum_values is Some(values) && !values.contains(cell) {
+    if f.enum_values is Some(values) && !enum_contains(values, cell, f.kind) {
       errors.push(
         issue("enum", name, number, f.name, "Value is outside the allowed set"),
       )

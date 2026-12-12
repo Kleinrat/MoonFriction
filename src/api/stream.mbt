@@ -33,7 +33,7 @@ pub struct CsvSession {
   priv mut first_line : Int32
   priv mut line : Int32
   priv mut escaped : Bool
-  priv mut content_cr : Bool
+  priv mut content_break : Char?
   priv samples : Map[Int32, (Int32, Int32)]
   priv mut after_cr : Bool
   priv mut rows : Int32
@@ -128,7 +128,7 @@ fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
     line: 1,
     first_line: 1,
     escaped: false,
-    content_cr: false,
+    content_break: None,
     samples: Map([]),
     after_cr: false,
     rows: 0,
@@ -274,10 +274,8 @@ fn CsvSession::write_content(self : CsvSession, c : Char) -> Unit {
   if self.keep_field() {
     self.field.write_char(c)
   }
-  if c == '\r' {
-    self.content_cr = true
-  } else if c == '\n' {
-    self.line += 1
+  if c == '\r' || c == '\n' {
+    self.content_break = Some(c)
   }
 }
 
@@ -307,10 +305,11 @@ pub fn push_csv_chunk(session : CsvSession, text : String) -> Bool {
 ///|
 fn CsvSession::push_csv_chars(session : CsvSession, text : StringView) -> Bool {
   for c in text.iter() {
-    // A CR in a field advances the line here unless an LF completes its CRLF.
-    if session.content_cr {
-      session.content_cr = false
-      if c != '\n' {
+    // Advance only when the next physical line actually starts. At EOF,
+    // a break inside an unfinished field still belongs to its last line.
+    if session.content_break is Some(previous) {
+      session.content_break = None
+      if previous != '\r' || c != '\n' {
         session.line += 1
       }
     }
@@ -413,22 +412,22 @@ fn CsvSession::push_csv_chars(session : CsvSession, text : StringView) -> Bool {
 #export_name("finish_csv_stream")
 pub fn finish_csv_stream(session : CsvSession) -> String {
   let at_boundary = session.position == Start && session.record.is_empty()
+  // With no record at all the cursor may be past the last comment.
+  // Use the same file-start anchor as csv_table_from_parts for this case.
+  let missing_header = at_boundary &&
+    !session.saw_header &&
+    session.normalizer is None &&
+    session.lookup is None &&
+    session.scan_header is None
   if session.fatal.is_empty() {
-    if session.content_cr {
-      session.line += 1
-      session.content_cr = false
-    }
     if session.escaped {
       session.error("Dangling CSV escape character")
     } else if session.position == Quoted {
       session.error("Unterminated quoted field")
-    } else if (
-        !session.saw_header &&
-        session.normalizer is None &&
-        session.lookup is None
-      ) ||
-      session.position != Start ||
-      !session.record.is_empty() {
+    } else if missing_header {
+      session.error("No CSV header found", code="header")
+    } else if !at_boundary ||
+      (!session.saw_header && session.scan_header is Some(_)) {
       session.end_record()
     }
   }
@@ -456,7 +455,9 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
           session.fatal.map(e => {
             located(
               e,
-              if e.code == "csv" ||
+              if e.code == "header" && missing_header {
+                Some((1, 1))
+              } else if e.code == "csv" ||
                 e.code == "header" ||
                 e.code == "row-width" ||
                 e.code == "group-count" {

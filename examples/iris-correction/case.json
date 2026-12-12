@@ -1,0 +1,31 @@
+{
+  "title": "Iris 历史更正对分组计数和聚类得分的影响",
+  "upstream": "https://archive.ics.uci.edu/dataset/53/iris",
+  "citation": "Fisher, R. (1936). Iris [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C56C76",
+  "data_license": "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",
+  "repository_license": "scikit-learn BSD 3-Clause, see COPYING",
+  "pull_request": "https://github.com/scikit-learn/scikit-learn/pull/11082",
+  "commit": "https://github.com/scikit-learn/scikit-learn/commit/399f1b27615aa0f4b0901e7164fe043c7f5ecf5b",
+  "archive": "https://archive.ics.uci.edu/static/public/53/iris.zip",
+  "archive_sha256": "d11fe30213d36434a0879aab7cb00ce3c812eb7ba2495874438abff7b7b762e9",
+  "names_sha256": "71a09fb3ee237614cdb9c09d06e8ae1f610ce2a274c0d77272fea8a233e5eea3",
+  "copying_sha256": "3f046f2b5eea2c3b852dae4feea90f92a64ced2a6ac23ea137db2a5ac347ce22",
+  "before": {
+    "revision": "7db0ca4081fc85c654dce5dcb4b2e386902a15c1",
+    "source_sha256": "6027dafdbe4d2070d1e3ed287ad858862cc95b89ccc9de4677d267be5602785d",
+    "member": "iris.data",
+    "member_sha256": "6f608b71a7317216319b4d27b4d9bc84e6abd734eda7872b71a458569e2656c0",
+    "input_sha256": "e5267a085b209373f5026d107a0c636976ae567af4a26297a34434419bc3ccff",
+    "docs_sha256": "665e73dcc44bc96da40cb170d5b310bf551d5314f347ce318e032364bb8ab35a",
+    "score_prefix": "560.39"
+  },
+  "after": {
+    "revision": "399f1b27615aa0f4b0901e7164fe043c7f5ecf5b",
+    "source_sha256": "f13ffa8fdd56fd8e6c8d16d4081a3fbd3114bcd0aae4256c43205169cd9d1449",
+    "member": "bezdekIris.data",
+    "member_sha256": "0fed2a99db77ec533a62dc66894d3ec6df3b58b6a8f3cf4a6b47e4086b7f97dc",
+    "input_sha256": "8d44508dfa186a10336c26a6d9133194eca647ff1b46b4579f9796090fc1a022",
+    "docs_sha256": "f2f21a5405dca716ab404187bda7ef5ce0eac082e1dbff11996fc02f644233d2",
+    "score_prefix": "561.62"
+  }
+}

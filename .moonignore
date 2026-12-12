@@ -1,0 +1,11 @@
+# This file replaces .gitignore for Moon package archives. Keep its exclusions.
+_build/
+.mooncakes/
+work/
+node_modules/
+.env
+*.log
+.venv-reference/
+__pycache__/
+*.pyc
+/reviews/SIMULATED-USER-FEEDBACK-*.md

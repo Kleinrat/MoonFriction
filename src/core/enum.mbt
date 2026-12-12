@@ -1,4 +1,17 @@
 ///|
+// A caller building a Field by hand can supply either normalized ISO
+// literals or typed comparison keys. Parsed schemas already use keys.
+fn enum_contains(values : Array[Cell], cell : Cell, kind : FieldType) -> Bool {
+  if values.contains(cell) {
+    return true
+  }
+  guard kind is Time && cell is TemporalValue(target) else { return false }
+  values.any(v => {
+    v is TemporalValue(s) && temporal_order("time", s, target) == Some(0)
+  })
+}
+
+///|
 fn enum_member_matches(cell : Cell, kind : FieldType) -> Bool {
   match (cell, kind) {
     (TextValue(_), Text | Any)

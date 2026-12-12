@@ -2,6 +2,8 @@
 
 服务重启后收到一行删除通知，怎样找回受影响的订单？这个示例把主表和引用存入 SQLite，只读取此次变更涉及的记录。MoonBit Native 负责校验、判断影响、更新历史基线和生成证据。Python 标准库负责 SQLite 事务和进程间传输。
 
+分组很多时请先看[内存分项实验与复验命令](VOLUME-MEMORY.md)。0.43.0 对稀疏告警使用索引探测，保留 MoonBit 状态头 v1 及回执算法。新建 SQLite 库采用存储格式 v2，旧库不自动升级。新选项请使用 v0.43.0 源码中的宿主程序。
+
 ## 从两次调用开始
 
 在 macOS 或 Linux 的源码根目录准备 MoonBit 和 Python 3.9 以上版本。使用新的数据库路径，重复运行同一个期次会触发修订号校验。
@@ -20,6 +22,30 @@ python3 scripts/indexed_monitor.py work/shop.sqlite --compact
 
 每次调用可传一个[变更对象](../examples/indexed-monitor/start.json)或非空数组，必须提供 `period`、`revision`、`puts`、`deletes`、`links`、`unlinks`。增删顺序、稳定键与状态语义沿用[原生监控](NATIVE-MONITOR.md)。示例固定窗口 3、最少 2 个合格历史样本。调用方负责提供可信、完整的变更。丢失一份从未送达的变更无法从当前索引推算。
 
+## 防止覆盖错误的历史
+
+上一批结果中有一条 `receipt`，请把它随业务批次保存到数据库之外。下一次提交可以同时指定 `--expected` 和 `--expected-receipt`。如果两个库序号相同却来自不同的交付历史，只有对照事先保存的回执才能区分。不要在写入前从待检数据库临时抄取回执作为外部依据。
+
+下面用一个新的临时目录演示。保存第一个进程交付的 JSON，在第二个进程中复用。第一笔提交若没有历史，可以省略回执参数。
+
+```sh
+out=$(mktemp -d)
+python3 scripts/indexed_monitor.py "$out/shop.db" --apply examples/indexed-monitor/start.json --expected 0 > "$out/first.json"
+receipt=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["receipt"])' "$out/first.json")
+python3 scripts/indexed_monitor.py "$out/shop.db" --apply examples/indexed-monitor/repair.json --expected 3 --expected-receipt "$receipt" --verify-before
+```
+
+- 带 `--verify-before` 时，在同一个 `BEGIN IMMEDIATE` 写事务中先全量审计、再校验交付、写入并提交。单独执行一次 `--audit` 无法排除另一个进程在审计和写入之间修改数据库。对来源不确定、从备份恢复或特别重要的批次，建议使用这个选项。它会读取所有索引。
+- SQLite v2 在主记录、引用、回执或游标被普通 SQL 修改时，通过持久化触发器在同一事务中留下标记。宿主先检查触发器定义和标记，再执行批次，只有所有批次和回执成功写入才清除标记并一起提交。绕开宿主直接写入后，即使关掉数据库再打开也会拒绝续写。外部无效更新也可能留下标记。标记异常时请恢复可信备份或从原始批次重建，避免手动清理。
+- 需要使用旧库时，先备份数据库。未升级的 v1 库每次提交前都会全表审计，可能较慢。确实希望改为 v2 时执行 `python3 scripts/indexed_monitor.py work/shop.sqlite --upgrade-guard`。升级在一个事务内审计并安装保护，保留业务序号、回执和原有数据，多次执行不会重复升级。旧版宿主无法打开升级后的库。升级不会找回 v1 中先前已丢失的历史回执前缀。
+- 正常报告以 UTF-8 JSON 写到标准输出。输入错误、回执不匹配、检测到损坏时退出 2。若进程在提交后、调用方收到输出前异常断开，应先核查序号和回执，不能假定没有提交。
+
+```sh
+python3 scripts/test_index_guard.py
+```
+
+[回归测试](../scripts/test_index_guard.py)在副本中删除和改写索引、回执与触发器，检查 16 个损坏场景均拒绝续写且未改变原库。另对照相同序号的不同历史、迁移失败的回滚、中文输出、整批写事务和正常复发。真实快照演示见[机场交付与受损副本](VOLUME-MEMORY.md#换成真实的增量导入)。
+
 ## 持久化协议
 
 [`DeliveryMonitor::stage_index`](../src/core/delivery_index.mbt) 是无副作用的 MoonBit 接口。在同一个一致性快照内读取 `DeliveryProjection`，计算 `DeliveryPatch`，再由宿主原子写入。实现其他存储时可参照 [SQLite 宿主](../scripts/indexed_monitor.py)。
@@ -36,7 +62,7 @@ python3 scripts/indexed_monitor.py work/shop.sqlite --compact
 
 正常恢复无需回放历史。主表、引用、复发记录与反向索引落盘。内存占用仍受单批变化、相关子记录、分组数量、未解决问题和待返回报告大小影响。切换合格基线还需清理上一期的初始分组。大量新键、频繁换组和高扇出关系会增加开销。每次请求按批启动 Native 程序并通过标准输入传递 JSON，拆分大批时要遵守期次与修订语义。
 
-`--audit` 检查 SQLite 完整性、当前头与最新回执、保留区间的链式摘要、每个索引项的 SHA-256 和全表异或汇总。快速路径只校验已读记录，静默删除可能直到全量审计才被发现。回执仅检查意外损坏，同步替换数据和摘要或整体回滚到旧副本需依靠外部可信记录识别。数据库含业务原值，权限、备份和加密由宿主负责。
+`--audit` 检查 SQLite 完整性、当前头与最新回执、保留区间的链式摘要、每个索引项的 SHA-256 和全表异或汇总。快速路径校验标记和已读记录。磁盘损坏、绕过触发器的修改和未读页异常仍可能需要全库审计。标记和摘要用于检测意外错误，无法防止能够同时替换数据库和保护信息的人伪造状态。整体回退或分叉需要与外部可信回执比对。数据库含业务原值，权限、备份和加密由宿主负责。
 
 ## 可复验测量
 
@@ -59,4 +85,4 @@ python3 scripts/benchmark_indexed_monitor.py --rows 1000000 --periods 64 --repea
 
 百万行单次建库和审计合计约 41.36 秒，SQLite 文件约 304 MB。三档均只读一条主记录和一条引用，另取历史及分组状态。此测量只适用于已有索引的稀疏更新，不能推断首次导入、全量重建或大批修改的性能。
 
-另用独立 SQLite 全表复算核对 71 批，前 8 批同时比较 Native、JS 和 Wasm-GC 的完整补丁。测试覆盖并发冲突、事务中断、子进程异常退出、五种损坏、压缩后恢复和继续写入。
+以上为 0.38.0 的历史测量。另用独立 SQLite 全表复算核对 71 批，前 8 批同时比较 Native、JS 和 Wasm-GC 的完整补丁。测试覆盖并发冲突、事务中断、子进程异常退出、五种损坏、压缩后恢复和继续写入。

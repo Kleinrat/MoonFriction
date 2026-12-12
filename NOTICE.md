@@ -32,3 +32,7 @@ covered by ODbL 1.0 and individual contents by DbCL 1.0. The
 [data attribution](examples/openflights/DATA-LICENSE) and links to original
 snapshots accompany the tables. These terms apply separately from the MIT
 license on the software.
+
+## Iris correction example
+
+[examples/iris-correction](examples/iris-correction/README.md) uses Fisher, R. (1936). [Iris](https://doi.org/10.24432/C56C76). UCI Machine Learning Repository, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The example preserves the archive and two scikit-learn snapshots, adds stable sample numbers for these ordered files, and expands the class labels in the comparison inputs. The snapshots include the original [BSD 3-Clause notice](examples/iris-correction/COPYING). See the [input manifest](examples/iris-correction/case.json) for source revisions, hashes and the upstream correction.

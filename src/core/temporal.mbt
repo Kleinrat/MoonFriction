@@ -3,7 +3,7 @@
 ///
 /// Supported default formats:
 /// - date:      YYYY-MM-DD
-/// - time:      hh:mm:ss with an optional fractional-second suffix
+/// - time:      hh:mm:ss with an optional fraction and optional Z or ±HH:MM
 /// - datetime:  YYYY-MM-DDThh:mm:ss with an optional fractional-second suffix,
 ///              followed by Z or a ±HH:MM offset
 /// - year:      YYYY, with optional minus sign and expanded digits
@@ -376,6 +376,8 @@ fn normalize_calendar_period(
 
 ///|
 /// Normalize one Table Schema v1 default-format temporal value.
+/// A zoned time stays readable as default ISO even when UTC crosses
+/// midnight. Use cast_cell to obtain a typed key shared with custom %z.
 /// Returns Err for unsupported type names, malformed formats, impossible
 /// calendar dates/clocks and out-of-range results of offset normalization.
 pub fn normalize_temporal(
@@ -393,16 +395,7 @@ pub fn normalize_temporal(
       }
       Ok(format_date(year, month, day))
     }
-    "time" => {
-      let (hour, minute, second, fraction, end) = match parse_time_at(raw, 0) {
-        Ok(value) => value
-        Err(message) => return Err(message)
-      }
-      if end != raw.length() {
-        return Err("Unexpected characters after time")
-      }
-      Ok(format_time_fraction(hour, minute, second, fraction))
-    }
+    "time" => normalize_iso_time(raw, for_key=false)
     "datetime" => {
       if raw.length() < 20 || !expect_char(raw, 10, 'T') {
         return Err("Expected datetime as YYYY-MM-DDThh:mm:ssZ or ±HH:MM")
@@ -461,9 +454,67 @@ fn clock_from_micros(micros : Int64) -> String {
 }
 
 ///|
-// A time has no date. Wrapping the UTC difference at midnight would collapse
-// distinct values. Use the nearest endpoint of the local day and retain the
-// remaining difference as an ISO offset; this also supplies a stable key.
+// Move a clock into the UTC day without wrapping at midnight. Use the
+// smallest whole-minute offset that keeps the wall clock representable.
+// This never rounds either seconds or fractional digits.
+fn iso_clock(
+  hour : Int32,
+  minute : Int32,
+  second : Int32,
+  fraction : String,
+  offset : Int32,
+) -> String {
+  let utc_minute = hour * 60 + minute - offset / 60
+  let wall_minute = if utc_minute < 0 {
+    0
+  } else if utc_minute > 1439 {
+    1439
+  } else {
+    utc_minute
+  }
+  let zone = wall_minute - utc_minute
+  let suffix = if zone == 0 {
+    "Z"
+  } else {
+    let n = if zone < 0 { -zone } else { zone }
+    (if zone < 0 { "-" } else { "+" }) + pad2(n / 60) + ":" + pad2(n % 60)
+  }
+  format_time_fraction(wall_minute / 60, wall_minute % 60, second, fraction) +
+  suffix
+}
+
+///|
+fn normalize_iso_time(raw : String, for_key~ : Bool) -> Result[String, String] {
+  let (h, m, s, f, end) = match parse_time_at(raw, 0) {
+    Ok(value) => value
+    Err(message) => return Err(message)
+  }
+  if end == raw.length() {
+    return Ok(format_time_fraction(h, m, s, f))
+  }
+  match parse_offset_at(raw, end) {
+    Err(message) => Err(message)
+    Ok(zone) if for_key => Ok(canonical_zoned_time(h, m, s, f, (zone, 0)))
+    Ok(zone) => Ok(iso_clock(h, m, s, f, zone))
+  }
+}
+
+///|
+// A typed cell must use one key across default, any and explicit %z
+// formats, including previously serialized keys with sub-minute offsets.
+fn temporal_cell_key(
+  kind : FieldType,
+  raw : String,
+  format : String,
+) -> Result[String, String] {
+  if kind is Time && (format == "default" || format == "any") {
+    normalize_iso_time(raw, for_key=true)
+  } else {
+    normalize_temporal_format(kind_label(kind), raw, format)
+  }
+}
+
+///|
 fn canonical_zoned_time(
   hour : Int32,
   minute : Int32,
@@ -471,6 +522,11 @@ fn canonical_zoned_time(
   fraction : String,
   offset : (Int32, Int32),
 ) -> String {
+  // Only ISO clocks can have more than six digits. They always have
+  // whole-minute offsets and cannot use the microsecond key below.
+  if fraction.length() > 6 {
+    return iso_clock(hour, minute, second, fraction, offset.0)
+  }
   let utc = time_utc_micros(hour, minute, second, fraction, offset)
   let last = 86399999999L
   if utc < 0L {
@@ -488,8 +544,8 @@ fn canonical_time_parts(
 ) -> (Int32, Int32, Int32, String, (Int32, Int32))? {
   guard parse_time_at(raw, 0) is Ok((hour, minute, second, fraction, end)) &&
     end < raw.length() &&
-    fraction.length() <= 6 &&
     offset_candidates(raw, end).last() is Some((offset, finish)) &&
+    (fraction.length() <= 6 || (offset.0 % 60 == 0 && offset.1 == 0)) &&
     finish == raw.length() else {
     return None
   }
@@ -499,16 +555,19 @@ fn canonical_time_parts(
 ///|
 fn is_canonical_temporal(kind : String, raw : String) -> Bool {
   if kind == "time" && canonical_time_parts(raw) is Some((h, m, s, f, z)) {
-    canonical_zoned_time(h, m, s, f, z) == raw
+    canonical_zoned_time(h, m, s, f, z) == raw ||
+    (z.1 == 0 && z.0 % 60 == 0 && iso_clock(h, m, s, f, z.0) == raw)
   } else {
     normalize_temporal(kind, raw) == Ok(raw)
   }
 }
 
 ///|
-fn canonical_time_micros(value : String) -> Int64? {
+fn canonical_time_key(value : String) -> (Int64, String)? {
   canonical_time_parts(value).map(parts => {
-    time_utc_micros(parts.0, parts.1, parts.2, parts.3, parts.4)
+    let micros = time_utc_micros(parts.0, parts.1, parts.2, parts.3, parts.4)
+    let tail = if parts.3.length() > 6 { parts.3[6:].to_owned() } else { "" }
+    (micros, tail)
   })
 }
 
@@ -634,8 +693,9 @@ fn compare_calendar_period(left : String, right : String) -> Int32 {
 /// depends on the unknown local offset (XML Schema Part 2 §3.2.7.4).
 pub fn temporal_order(kind : String, left : String, right : String) -> Int32? {
   if kind == "time" {
-    return match (canonical_time_micros(left), canonical_time_micros(right)) {
-      (Some(a), Some(b)) => Some(a.compare(b))
+    return match (canonical_time_key(left), canonical_time_key(right)) {
+      (Some((a, x)), Some((b, y))) =>
+        Some(if a == b { compare_fraction(x, y) } else { a.compare(b) })
       (None, None) =>
         Some(
           compare_with_fraction(left, right, 8, left.length(), right.length()),
@@ -737,7 +797,7 @@ fn temporal_bound(
     String(raw) =>
       // Standard bound literals use the same format as data. Also accept
       // canonical literals so a descriptor can change its wire format safely.
-      match normalize_temporal_format(kind_label(kind), raw, format) {
+      match temporal_cell_key(kind, raw, format) {
         Ok(value) => Ok(TemporalValue(value))
         Err(_) if kind is Time &&
           format.split("%%").any(part => part.contains("%z")) =>
@@ -747,6 +807,8 @@ fn temporal_bound(
           } else {
             Err("Expected time with a numeric offset")
           }
+        Err(_) if kind is Time && canonical_time_parts(raw) is Some(_) =>
+          Err("Unexpected time offset for this format")
         Err(_) => cast_json_cell(value, kind, [])
       }
     _ => cast_json_cell(value, kind, [])

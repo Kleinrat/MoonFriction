@@ -6,3 +6,7 @@ import {
 }
 
 pkgtype(kind: "executable")
+
+options(
+  "native-stub": [ "stdio_chunks.c" ],
+)

@@ -101,6 +101,8 @@ try {
     ['I,E,"end\r\nnote"oops\n', 'csv', 5],
     ['I,E,unexpected"quote\n', 'csv', 4],
     ['I,E,"open\r\nnote', 'csv', 5],
+    ['I,E,"open\r\nnote\r\n', 'csv', 5],
+    ['I,E,"open\r', 'csv', 4],
     ['I,E,"closed",extra\r\n', 'group-count', 4],
   ]) {
     await writeFile(newFile, quotedHeader + '1,E,"first\r\nrest"\r\n' + badRow);

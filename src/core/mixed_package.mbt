@@ -1,5 +1,5 @@
 ///|
-/// Text chunks for one CSV or JSON table. Inline data is already in the descriptor.
+/// One text per path, in descriptor order. Inline resources take no parts.
 #derive(Debug, @json.FromJson)
 pub(all) struct TabularResourceInput {
   name : String
@@ -129,7 +129,7 @@ fn tabular_format(item : Json) -> String {
     String(name) => name.to_lower()
     _ => {
       let media = json_text(prop(item, "mediatype")).unwrap_or("")
-      let paths = strings(prop(item, "path")).unwrap_or([])
+      let paths = resource_paths(item).unwrap_or([])
       if prop(item, "data") is Array(_) ||
         media == "application/json" ||
         (!paths.is_empty() && paths.all(p => p.to_lower().has_suffix(".json"))) {
@@ -190,6 +190,19 @@ fn csv_table_from_parts(
             "CSV part " + (index + 1).to_string() + ": " + message,
           ),
         )
+    }
+    // No callback means there was no physical record (empty or comments
+    // only). A blank or malformed header has its own span and diagnostic.
+    if settings.header && local_row == 0 {
+      return Err(
+        issue(
+          "header",
+          name,
+          0,
+          "",
+          "CSV part " + (index + 1).to_string() + ": No CSV header found",
+        ),
+      )
     }
     if settings.header && !settings.matches_header(part.header, names) {
       return Err(
@@ -298,6 +311,16 @@ pub fn validate_mixed_package(
           ],
         }
       }
+      let paths = resource_paths(item).unwrap_or([])
+      if input.parts.length() != paths.length() {
+        return failure(
+          "input",
+          "Expected one input per path in order (" +
+          paths.length().to_string() +
+          "), got " +
+          input.parts.length().to_string(),
+        )
+      }
       let inline = prop(item, "data")
       let names = resource.fields.map(field => field.name)
       if tabular_format(item) == "json" {
@@ -332,7 +355,6 @@ pub fn validate_mixed_package(
           Ok(settings) => settings
           Err(message) => return failure("csv", message)
         }
-        let paths = strings(prop(item, "path")).unwrap_or([])
         let locate = on_source.map(emit => {
           fn(row : Int32, part : Int32, start : Int32, end : Int32) {
             let file = paths.get(part).unwrap_or(resource.name)

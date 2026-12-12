@@ -138,6 +138,38 @@ with tempfile.TemporaryDirectory(prefix='moonfriction-reference-') as temporary:
     assert not frictionless.Package(str(multipart_export / 'datapackage.json')).validate().valid
     print('Mixed Table Schema: inline JSON keys resolve against the second CSV part and round-trip PASS')
 
+    # Read the framework's own serialized descriptor, not just the original v1 array.
+    framework = exchange / 'framework.json'
+    product = json.loads(multipart.read_text())['resources'][0]
+    generated = frictionless.Package.from_descriptor({'resources': [product]}).to_descriptor(validate=True)
+    framework.write_text(json.dumps(generated), encoding='utf-8')
+    expected_paths = ['products.csv', 'products-annex.csv']
+    expected_rows = [row['sku'] for row in frictionless.Package(str(framework)).resources[0].read_rows()]
+    assert expected_rows == ['P10', 'P20', 'P30']
+    for command in ('inspect-package', 'validate', 'validate-external'):
+        result = subprocess.run(cli + [command, str(framework)], check=True, capture_output=True)
+        resource, = json.loads(result.stdout)['resources']
+        if command == 'inspect-package':
+            assert resource['paths'] == expected_paths
+        else:
+            assert resource['rows'] == len(expected_rows)
+    for command in ('export', 'export-package'):
+        destination = work / ('framework-' + command)
+        subprocess.run(cli + [command, str(framework), str(destination)], check=True, capture_output=True)
+        copied = destination / 'datapackage.json'
+        assert json.loads(copied.read_text()) == generated
+        output = frictionless.Package(str(copied))
+        assert output.validate().valid
+        assert [row['sku'] for row in output.resources[0].read_rows()] == expected_rows
+    (destination / expected_paths[1]).write_text('sku,name\nP10,Duplicate\n', encoding='utf-8')
+    assert not frictionless.Package(str(copied)).validate().valid
+    for command in ('validate', 'validate-external'):
+        failed = subprocess.run(cli + [command, str(copied)], capture_output=True)
+        assert failed.returncode == 1
+        error, = json.loads(failed.stdout)['errors']
+        assert (error['code'], error['source']['path']) == ('primary-key-duplicate', expected_paths[1])
+    print('Framework multipart descriptor: every part validated and exported in order PASS')
+
     time_schema = work / 'fraction.schema.json'
     time_data = work / 'fraction.csv'
     for dtype, format_name, valid, invalid in [

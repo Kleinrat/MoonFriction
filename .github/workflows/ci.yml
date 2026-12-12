@@ -23,6 +23,7 @@ jobs:
           moon update
           for target in native js wasm-gc; do
             moon test src/core --target "$target"
+            python scripts/check_clock_exchange.py --target "$target"
             moon run examples/native-monitor --target "$target" > "native-$target.json"
           done
           cmp native-js.json native-wasm-gc.json
@@ -32,6 +33,16 @@ jobs:
           moon build --target native --release examples/indexed-monitor
           python scripts/test_indexed_monitor.py > native-indexed.json
           cmp native-indexed.json docs/benchmarks/indexed-tests-0.38.0.json
+          moon build --target native --release examples/volume-scale
+          python scripts/test_index_guard.py > native-index-guard.json
+          python scripts/benchmark_index_cascade.py --check-only > native-cascades.json
+          python scripts/test_projection_chunks.py > native-projection-chunks.json
+          python scripts/test_head_stream.py
+          python scripts/test_volume_index.py
+          python scripts/test_volume_oracle.py
+          python scripts/benchmark_volume_memory.py --rounds 1 > native-volume.json
+          python scripts/benchmark_index_cascade.py --rounds 1 > native-impact.json
+          python scripts/check_volume_memory.py --replay native-volume.json --cascade native-impact.json
           python scripts/benchmark_indexed_monitor.py --rows 10000 --periods 64 > native-restart.json
       - uses: actions/upload-artifact@v4
         with:
@@ -63,6 +74,7 @@ jobs:
       - name: Check, build and test
         run: |
           moon update
+          python scripts/check_distribution.py
           python scripts/check_warnings.py
           sh scripts/build.sh
           moon test --target js
@@ -107,6 +119,7 @@ jobs:
           python scripts/test_row_delta.py
           python scripts/test_evidence.py
           python scripts/replay_corrections.py --report corrections.json
+          python examples/iris-correction/run.py --check
           python scripts/test_monitor_causes.py > monitor-causes.json
           python scripts/test_diagnose_external.py > csv-diagnose-external.json
           python scripts/replay_delivery.py
@@ -203,6 +216,10 @@ jobs:
           python scripts/verify_sarif_consumer.py work/interop
           python examples/moonframe-audit/run.py > work/interop/moonframe.txt
           cat work/interop/moonframe.txt
+          python examples/iana-gate/run.py > work/interop/iana-registry.txt
+          python examples/iana-gate/run.py --local . > work/interop/iana-candidate.txt
+          diff -u <(tail -n +2 work/interop/iana-registry.txt) <(tail -n +2 work/interop/iana-candidate.txt)
+          cat work/interop/iana-candidate.txt
       - uses: actions/upload-artifact@v4
         with:
           name: iana-interoperability
@@ -459,6 +476,7 @@ jobs:
           python scripts/test_row_delta.py
           python scripts/test_evidence.py
           python scripts/replay_corrections.py --report corrections.json
+          python examples/iris-correction/run.py --check
           python scripts/test_monitor_causes.py > monitor-causes.json
           python scripts/test_diagnose_external.py > csv-diagnose-external.json
           python scripts/replay_delivery.py

@@ -91,7 +91,8 @@ fn diff_enum(out : Array[SchemaChange], old : Field, current : Field) -> Unit {
       for (source, target, tighter) in [(xs, ys, true), (ys, xs, false)] {
         let delta : Array[Cell] = []
         for x in source {
-          if !target.contains(x) && !delta.contains(x) {
+          if !enum_contains(target, x, old.kind) &&
+            !enum_contains(delta, x, old.kind) {
             delta.push(x)
           }
         }

@@ -35,6 +35,53 @@ test "general data package reads all locator forms in declaration order" {
 }
 
 ///|
+test "Framework multipart locators preserve order, metadata and single-file boundaries" {
+  let descriptor =
+    #|{"resources":[{"name":"parts","scheme":"multipart","path":"a.csv","extrapaths":["b.csv","c.csv"],"schema":{"fields":[{"name":"id"}]}}]}
+  let data = parse_data_package(descriptor).unwrap()
+  assert_eq(data.original.stringify(), descriptor)
+  let parts = data.resources[0]
+    .read(
+      path => {
+        match path {
+          "a.csv" => Ok(b"a")
+          "b.csv" => Ok(b"b")
+          "c.csv" => Ok(b"c")
+          _ => Err("unknown part")
+        }
+      },
+      _ => Err("unexpected URL"),
+    )
+    .unwrap()
+  assert_true(parts is FileBytes(b"abc"))
+  assert_true(parse_descriptor(descriptor) is Err(_))
+  let single =
+    #|{"resources":[{"name":"a","scheme":"file","path":"a.csv","extrapaths":[]},{"name":"b","path":"b.csv","extrapaths":["annotation"]}]}
+  let objects = parse_data_package(single).unwrap().resources
+  assert_true(objects[0].location is LocalPaths(["a.csv"]))
+  assert_true(objects[1].location is LocalPaths(["b.csv"]))
+}
+
+///|
+test "explicit multipart requires a first path and additional paths of the same kind" {
+  for
+    suffix in [
+      "\"path\":\"a.csv\"", "\"path\":\"a.csv\",\"extrapaths\":[]", "\"path\":\"a.csv\",\"extrapaths\":\"b.csv\"",
+      "\"path\":\"a.csv\",\"extrapaths\":[null]", "\"path\":\"a.csv\",\"extrapaths\":[\"\"]",
+      "\"path\":[\"a.csv\"],\"extrapaths\":[\"b.csv\"]", "\"data\":[],\"extrapaths\":[\"b.csv\"]",
+      "\"path\":\"a.csv\",\"extrapaths\":[\"https://example.org/b.csv\"]",
+    ] {
+    let text = "{\"resources\":[{\"name\":\"parts\",\"scheme\":\"multipart\"," +
+      suffix +
+      "}]}"
+    let errors = parse_data_package(text).unwrap_err()
+    assert_true(
+      errors.any(e => e.resource == "parts" && e.field == "path/data"),
+    )
+  }
+}
+
+///|
 test "general descriptor rejects invalid locators and metadata with context" {
   for
     (suffix, field) in [

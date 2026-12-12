@@ -82,8 +82,18 @@ def location_cases():
               for i, (row, start, end) in enumerate(parsed[1:], 1) if row[1] != "ok"]
     cases = [{"name": "multiline-errors", "data": data, "dialect": options,
               "schema": rules, "rows": 3, "errors": errors}]
-    for title, tail in [("dangling-escape", "C|x|tail\\"),
-                        ("unfinished-quote", 'C|x|"line\r\nnext')]:
+    tails = [("dangling-escape", "C|x|tail\\"),
+             ("unfinished-quote", 'C|x|"line\r\nnext')]
+    # reader.line_num counts the physical lines actually consumed, not the EOF cursor.
+    for name, ending in [("cr", "\r"), ("lf", "\n"), ("crlf", "\r\n")]:
+        tails.extend([
+            ("unfinished-" + name, 'C|x|"未闭合' + ending),
+            ("unfinished-two-" + name, 'C|x|"跨行' + ending + '末尾' + ending),
+            ("unfinished-blank-" + name, 'C|x|"末尾' + ending * 2),
+            ("unfinished-escape-" + name, 'C|x|"末尾\\' + ending),
+            ("unfinished-space-" + name, 'C|x|"空白' + ending + ' '),
+        ])
+    for title, tail in tails:
         broken = csv_text(rows[:2], dialect, csv.QUOTE_MINIMAL, "\r\n") + tail
         reader = csv.reader(io.StringIO(broken, newline=""), **dialect, strict=True)
         assert next(reader) == HEADER and next(reader) == rows[1]

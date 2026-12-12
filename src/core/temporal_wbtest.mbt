@@ -42,7 +42,7 @@ test "time normalization supports fractions and strict 24-hour clock" {
   )
   for
     raw in [
-      "24:00:00", "12:60:00", "12:00:60", "1:00:00", "12:0:00", "12:00", "12:00:00Z",
+      "24:00:00", "12:60:00", "12:00:60", "1:00:00", "12:0:00", "12:00", "12:00:00Z!",
       "12:00:00.", "12:00:00.a", "12:00:00.1.2", " 12:00:00",
     ] {
     assert_true(normalize_temporal("time", raw) is Err(_))
@@ -362,4 +362,79 @@ test "ISO bounds on a custom date format handle equality outside and invalid dat
     invalid is Err(errors) &&
     errors.any(error => error.code == "descriptor" && error.field == "day"),
   )
+}
+
+///|
+test "ISO time: compare aware clocks without truncating fractions or wrapping midnight" {
+  for fmt in ["default", "any"] {
+    assert_eq(
+      normalize_temporal_format("time", "20:00:00+08:00", fmt),
+      Ok("12:00:00Z"),
+    )
+    assert_eq(
+      normalize_temporal_format("time", "12:00:00Z", fmt),
+      Ok("12:00:00Z"),
+    )
+  }
+  for
+    pair in [
+      ("00:15:00.000000001+01:00", "01:15:00.000000001+02:00"),
+      ("23:15:00.000000001-01:00", "22:15:00.000000001-02:00"),
+      ("02:00:00.000000001+02:00", "00:00:00.0000000010Z"),
+    ] {
+    let a = normalize_temporal("time", pair.0).unwrap()
+    let b = normalize_temporal("time", pair.1).unwrap()
+    assert_eq(a, b)
+    assert_true(is_canonical_temporal("time", a))
+    assert_eq(temporal_order("time", a, b), Some(0))
+    assert_eq(temporal_order("time", a, "00:00:00"), None)
+  }
+  assert_eq(
+    temporal_order("time", "00:00:00.000000001Z", "00:00:00.000000002Z"),
+    Some(-1),
+  )
+  assert_eq(temporal_order("time", "00:00:00.000000001Z", "00:00:00Z"), Some(1))
+  assert_eq(temporal_order("time", "00:00:00+01:00", "23:00:00Z"), Some(-1))
+  assert_eq(temporal_order("time", "23:30:00-01:00", "00:30:00Z"), Some(1))
+}
+
+///|
+test "ISO clocks remain valid ISO on either side of UTC midnight" {
+  for
+    raw in [
+      "00:15:00+08:00", "23:45:00-01:00", "00:00:00+23:59", "23:59:59.999999-23:59",
+      "23:59:59.001-00:01", "00:01:02.000003+04:05", "00:15:00.000000001+08:00",
+      "23:45:00.123456789123456789-01:00", "00:00:00Z", "00:00:00", "01:02:03.1000-00:00",
+    ] {
+    let value = normalize_temporal("time", raw).unwrap()
+    assert_eq(normalize_temporal("time", value), Ok(value))
+    assert_eq(normalize_temporal_format("time", raw, "any"), Ok(value))
+    assert_eq(temporal_order("time", raw, value), Some(0))
+    assert_eq(cast_cell(raw, Time, []), cast_cell(value, Time, []))
+    assert_true(is_canonical_temporal("time", value))
+  }
+  for raw in ["12:00:00+00:00:00", "12:00:00-00:00:00.1", "12:00:00+2400"] {
+    assert_true(normalize_temporal("time", raw) is Err(_))
+  }
+}
+
+///|
+test "ISO and explicit time formats retain one comparison key across midnight" {
+  for
+    (raw, peer) in [
+      ("00:15:00+08:00", "01:15:00+09:00"),
+      ("23:45:00-01:00", "22:45:00-02:00"),
+    ] {
+    let value = normalize_temporal("time", raw).unwrap()
+    let key = normalize_temporal_format("time", peer, "%H:%M:%S%z").unwrap()
+    assert_eq(cast_cell(raw, Time, []), Ok(TemporalValue(key)))
+    let spec = {
+      ..field("t", Time),
+      temporal_minimum: Some(value),
+      temporal_maximum: Some(value),
+      enum_values: Some([TemporalValue(value)]),
+    }
+    let result = validate_table("clocks", [spec], ["t"], [[peer]])
+    assert_eq(result.errors.length(), 0)
+  }
 }

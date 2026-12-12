@@ -286,7 +286,7 @@ async function loadDataPackage(descriptorPath, readLocalFiles, {allowRemote = fa
   }
   const files = new Map();
   if (report.ok && readLocalFiles) {
-    const descriptorPaths = new Set();
+    const references = new Map();
     for (const resource of report.resources) {
       if (resource.location === 'local') {
         for (const file of resource.paths) files.set(file, null);
@@ -295,7 +295,7 @@ async function loadDataPackage(descriptorPath, readLocalFiles, {allowRemote = fa
         if (ref && !isRemote(ref)) {
           if (!safeRelative(ref)) throw Error('Invalid descriptor reference: ' + ref);
           files.set(ref, null);
-          descriptorPaths.add(ref);
+          references.set(ref, null);
         }
       }
     }
@@ -304,13 +304,30 @@ async function loadDataPackage(descriptorPath, readLocalFiles, {allowRemote = fa
     }
     for (const file of files.keys()) {
       const bytes = await readRelativePackageFile(base, file);
-      if (descriptorPaths.has(file)) {
+      if (references.has(file)) {
         const schema = parseDocument(decode(bytes));
         if (!schema || typeof schema !== 'object' || Array.isArray(schema) || JSON.isRawJSON(schema)) {
           throw Error('Expected a JSON descriptor object in ' + file);
         }
+        references.set(file, schema);
       }
       files.set(file, {path: file, bytes});
+    }
+    if (references.size) {
+      // Apply the same MoonBit checks as for inline Table Schemas. Keep the
+      // original locators in the exported descriptor and the CLI report.
+      const expanded = parseDocument(descriptorText);
+      let changed = false;
+      for (const item of expanded.resources) {
+        if (item.profile === 'tabular-data-resource' && references.has(item.schema)) {
+          item.schema = references.get(item.schema);
+          changed = true;
+        }
+      }
+      if (changed) {
+        const checked = JSON.parse(inspect_data_package_json(JSON.stringify(expanded)));
+        if (!checked.ok) return {report: checked};
+      }
     }
     for (const resource of report.resources) {
       if (resource.location === 'local') verifyResource(resource, resource.paths.map(file => files.get(file).bytes));

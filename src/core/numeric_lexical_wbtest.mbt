@@ -112,3 +112,89 @@ test "unit-bearing integer bounds retain exactness" {
     assert_true(parse_table_schema(descriptor) is Err(_))
   }
 }
+
+///|
+test "unit-bearing decimal digits survive boundaries and stay exact" {
+  for kind in ["number", "integer"] {
+    let schema = parse_table_schema(
+      "{\"fields\":[{\"name\":\"v\",\"type\":\"\{kind}\",\"bareNumber\":false,\"constraints\":{\"maximum\":9}}]}",
+    ).unwrap()
+    let csv = schema.validate("a", ["v"], [
+      ["￥９5元"],
+      ["1２"],
+      ["١3"],
+      ["𝟡5"],
+      ["９５"],
+      ["5元"],
+    ])
+    assert_eq(csv.errors.map(e => (e.code, e.row)), [
+      ("maximum", 1),
+      ("maximum", 2),
+      ("maximum", 3),
+      ("maximum", 4),
+      ("maximum", 5),
+    ])
+    let inline = schema.validate_json(
+      "a",
+      input_from_json(
+        "a", "[[\"￥９5元\"],[\"1２\"],[\"١3\"],[\"𝟡5\"],[\"９５\"],[\"5元\"]]",
+      ).unwrap(),
+    )
+    assert_eq(inline.errors, csv.errors)
+    assert_eq(inline.table.rows, csv.table.rows)
+  }
+  let exact = parse_table_schema(
+    (
+      #|{"fields":[{"name":"v","type":"integer","bareNumber":false,"constraints":{"minimum":"￥９223372036854775809元","unique":true}}]}
+    ),
+  ).unwrap()
+  assert_eq(
+    exact.validate("a", ["v"], [
+      ["9223372036854775808"],
+      ["9223372036854775809"],
+      ["￥９22337203685477580９元"],
+    ]).errors.map(e => (e.code, e.row)),
+    [("minimum", 1), ("unique", 3)],
+  )
+}
+
+///|
+test "do not truncate decimals or strip digits hidden behind punctuation" {
+  let schema = parse_table_schema(
+    (
+      #|{"fields":[{"name":"v","type":"number","bareNumber":false,"constraints":{"enum":["0.5","95","12000"]}}]}
+    ),
+  ).unwrap()
+  let report = schema.validate("a", ["v"], [
+    ["$.５"],
+    ["Rs. 95"],
+    ["95 kr."],
+    ["12E３"],
+    ["9元5"],
+    ["９.５元"],
+    ["5.."],
+    ["9９a5"],
+  ])
+  assert_eq(report.errors.map(e => (e.code, e.row)), [
+    ("type", 5),
+    ("enum", 6),
+    ("type", 7),
+    ("type", 8),
+  ])
+  let localized = parse_table_schema(
+    (
+      #|{"fields":[{"name":"v","type":"number","bareNumber":false,"decimalChar":",","groupChar":".","constraints":{"enum":[1234.5]}}]}
+    ),
+  ).unwrap()
+  assert_true(
+    localized.validate("a", ["v"], [["€１.2３4,５元"]]).errors.is_empty(),
+  )
+  assert_true(
+    parse_table_schema(
+      (
+        #|{"fields":[{"name":"v","type":"number","bareNumber":false,"groupChar":"９"}]}
+      ),
+    )
+    is Err(_),
+  )
+}

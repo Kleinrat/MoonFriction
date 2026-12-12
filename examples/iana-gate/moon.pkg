@@ -1,0 +1,9 @@
+import {
+  "moonbitlang/core/json",
+  "moonbitlang/x/fs",
+  "moonbitlang/core/env",
+  "Kleinrat/frictionless/src/core",
+  "ihb2032/MoonFrame" @moonframe,
+}
+
+pkgtype(kind: "executable")

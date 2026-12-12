@@ -22,7 +22,7 @@ node scripts/cli.mjs validate-external examples/iana-tzdb/relations.json --memor
 
 ## 可复现实验
 
-当前版本对照见[0.42.0 外存排序](SPILL-MEMORY.md)。下表保留 0.15.0 的历史环境和测量口径。
+分组窗口与索引恢复见[0.43.0 内存对照](VOLUME-MEMORY.md)，外存排序见[0.42.0 实测](SPILL-MEMORY.md)。下表保留 0.15.0 的历史环境和测量口径。
 
 ```sh
 python3 scripts/benchmark_external.py --sizes 100000 500000 1000000 --memory-mib 4 --repeat 3

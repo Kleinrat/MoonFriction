@@ -1,0 +1,407 @@
+{
+  "measurements": {
+    "before": {
+      "classes": {
+        "Iris-setosa": 50,
+        "Iris-versicolor": 50,
+        "Iris-virginica": 50
+      },
+      "identical_rows": [
+        [
+          10,
+          35,
+          38
+        ],
+        [
+          102,
+          143
+        ]
+      ],
+      "sizes": [
+        50,
+        62,
+        38
+      ],
+      "calinski_harabasz": 560.399924247
+    },
+    "after": {
+      "classes": {
+        "Iris-setosa": 50,
+        "Iris-versicolor": 50,
+        "Iris-virginica": 50
+      },
+      "identical_rows": [
+        [
+          102,
+          143
+        ]
+      ],
+      "sizes": [
+        50,
+        62,
+        38
+      ],
+      "calinski_harabasz": 561.62775663
+    }
+  },
+  "runs": {
+    "forward": {
+      "class": {
+        "exit": 0,
+        "ok": true,
+        "complete": true,
+        "report": {
+          "group_by": [
+            "class"
+          ],
+          "min_loss": 1,
+          "min_percent": 0,
+          "old_rows": 150,
+          "new_rows": 150,
+          "old_groups": 3,
+          "new_groups": 3,
+          "unchanged_groups": 3,
+          "alert_count": 0,
+          "changes": []
+        }
+      },
+      "combination": {
+        "exit": 1,
+        "ok": false,
+        "complete": true,
+        "report": {
+          "group_by": [
+            "class",
+            "sepal_length",
+            "sepal_width",
+            "petal_length",
+            "petal_width"
+          ],
+          "min_loss": 1,
+          "min_percent": 0,
+          "old_rows": 150,
+          "new_rows": 150,
+          "old_groups": 147,
+          "new_groups": 149,
+          "unchanged_groups": 146,
+          "alert_count": 1,
+          "changes": [
+            {
+              "key": [
+                "Iris-setosa",
+                "4.9",
+                "3.1",
+                "1.5",
+                "0.1"
+              ],
+              "kind": "decreased",
+              "old_count": 3,
+              "new_count": 1,
+              "delta": -2,
+              "alert": true
+            },
+            {
+              "key": [
+                "Iris-setosa",
+                "4.9",
+                "3.1",
+                "1.5",
+                "0.2"
+              ],
+              "kind": "added",
+              "old_count": 0,
+              "new_count": 1,
+              "delta": 1,
+              "alert": false
+            },
+            {
+              "key": [
+                "Iris-setosa",
+                "4.9",
+                "3.6",
+                "1.4",
+                "0.1"
+              ],
+              "kind": "added",
+              "old_count": 0,
+              "new_count": 1,
+              "delta": 1,
+              "alert": false
+            }
+          ]
+        }
+      },
+      "samples": {
+        "exit": 0,
+        "ok": true,
+        "complete": true,
+        "report": {
+          "old_rows": 150,
+          "new_rows": 150,
+          "columns_added": [],
+          "columns_removed": [],
+          "added": [],
+          "removed": [],
+          "changed": [
+            {
+              "key": [
+                "35"
+              ],
+              "old_lines": [
+                36,
+                36
+              ],
+              "new_lines": [
+                36,
+                36
+              ],
+              "fields": [
+                {
+                  "field": "petal_width",
+                  "before": "0.1",
+                  "after": "0.2"
+                }
+              ]
+            },
+            {
+              "key": [
+                "38"
+              ],
+              "old_lines": [
+                39,
+                39
+              ],
+              "new_lines": [
+                39,
+                39
+              ],
+              "fields": [
+                {
+                  "field": "petal_length",
+                  "before": "1.5",
+                  "after": "1.4"
+                },
+                {
+                  "field": "sepal_width",
+                  "before": "3.1",
+                  "after": "3.6"
+                }
+              ]
+            }
+          ],
+          "unchanged": 148,
+          "conflicts": []
+        }
+      }
+    },
+    "reverse": {
+      "class": {
+        "exit": 0,
+        "ok": true,
+        "complete": true,
+        "report": {
+          "group_by": [
+            "class"
+          ],
+          "min_loss": 1,
+          "min_percent": 0,
+          "old_rows": 150,
+          "new_rows": 150,
+          "old_groups": 3,
+          "new_groups": 3,
+          "unchanged_groups": 3,
+          "alert_count": 0,
+          "changes": []
+        }
+      },
+      "combination": {
+        "exit": 1,
+        "ok": false,
+        "complete": true,
+        "report": {
+          "group_by": [
+            "class",
+            "sepal_length",
+            "sepal_width",
+            "petal_length",
+            "petal_width"
+          ],
+          "min_loss": 1,
+          "min_percent": 0,
+          "old_rows": 150,
+          "new_rows": 150,
+          "old_groups": 149,
+          "new_groups": 147,
+          "unchanged_groups": 146,
+          "alert_count": 2,
+          "changes": [
+            {
+              "key": [
+                "Iris-setosa",
+                "4.9",
+                "3.1",
+                "1.5",
+                "0.1"
+              ],
+              "kind": "increased",
+              "old_count": 1,
+              "new_count": 3,
+              "delta": 2,
+              "alert": false
+            },
+            {
+              "key": [
+                "Iris-setosa",
+                "4.9",
+                "3.1",
+                "1.5",
+                "0.2"
+              ],
+              "kind": "disappeared",
+              "old_count": 1,
+              "new_count": 0,
+              "delta": -1,
+              "alert": true
+            },
+            {
+              "key": [
+                "Iris-setosa",
+                "4.9",
+                "3.6",
+                "1.4",
+                "0.1"
+              ],
+              "kind": "disappeared",
+              "old_count": 1,
+              "new_count": 0,
+              "delta": -1,
+              "alert": true
+            }
+          ]
+        }
+      },
+      "samples": {
+        "exit": 0,
+        "ok": true,
+        "complete": true,
+        "report": {
+          "old_rows": 150,
+          "new_rows": 150,
+          "columns_added": [],
+          "columns_removed": [],
+          "added": [],
+          "removed": [],
+          "changed": [
+            {
+              "key": [
+                "35"
+              ],
+              "old_lines": [
+                36,
+                36
+              ],
+              "new_lines": [
+                36,
+                36
+              ],
+              "fields": [
+                {
+                  "field": "petal_width",
+                  "before": "0.2",
+                  "after": "0.1"
+                }
+              ]
+            },
+            {
+              "key": [
+                "38"
+              ],
+              "old_lines": [
+                39,
+                39
+              ],
+              "new_lines": [
+                39,
+                39
+              ],
+              "fields": [
+                {
+                  "field": "petal_length",
+                  "before": "1.4",
+                  "after": "1.5"
+                },
+                {
+                  "field": "sepal_width",
+                  "before": "3.6",
+                  "after": "3.1"
+                }
+              ]
+            }
+          ],
+          "unchanged": 148,
+          "conflicts": []
+        }
+      }
+    },
+    "self": {
+      "class": {
+        "exit": 0,
+        "ok": true,
+        "complete": true,
+        "report": {
+          "group_by": [
+            "class"
+          ],
+          "min_loss": 1,
+          "min_percent": 0,
+          "old_rows": 150,
+          "new_rows": 150,
+          "old_groups": 3,
+          "new_groups": 3,
+          "unchanged_groups": 3,
+          "alert_count": 0,
+          "changes": []
+        }
+      },
+      "combination": {
+        "exit": 0,
+        "ok": true,
+        "complete": true,
+        "report": {
+          "group_by": [
+            "class",
+            "sepal_length",
+            "sepal_width",
+            "petal_length",
+            "petal_width"
+          ],
+          "min_loss": 1,
+          "min_percent": 0,
+          "old_rows": 150,
+          "new_rows": 150,
+          "old_groups": 149,
+          "new_groups": 149,
+          "unchanged_groups": 149,
+          "alert_count": 0,
+          "changes": []
+        }
+      },
+      "samples": {
+        "exit": 0,
+        "ok": true,
+        "complete": true,
+        "report": {
+          "old_rows": 150,
+          "new_rows": 150,
+          "columns_added": [],
+          "columns_removed": [],
+          "added": [],
+          "removed": [],
+          "changed": [],
+          "unchanged": 150,
+          "conflicts": []
+        }
+      }
+    }
+  }
+}

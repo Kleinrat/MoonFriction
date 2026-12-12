@@ -87,9 +87,7 @@ pub fn cast_cell(
       geojson_cell(value)
     }
     Date | Time | DateTime | Year | YearMonth =>
-      normalize_temporal(kind_label(kind), raw).map(value => {
-        TemporalValue(value)
-      })
+      temporal_cell_key(kind, raw, "default").map(value => TemporalValue(value))
     ObjectValueType | ArrayValueType => {
       let value = @json.parse(raw, preserve_number_repr=true) catch {
         _ => return Err("Expected valid JSON data")

@@ -66,7 +66,7 @@ def exercise(cli, directory, case):
         writer = csv.writer(stream, lineterminator="\n")
         writer.writerow(["值", "行号"])
         writer.writerows((cell, i) for i, cell in enumerate(physical, 1))
-    descriptor = {"resources": [{"name": "a", "path": data.name,
+    descriptor = {"resources": [{"name": "a", "path": data.name, "encoding": "utf-8",
                                   "schema": {"fields": [numeric_field, {"name": "行号", "type": "integer"}]}}]}
     manifest = directory / "datapackage.json"
     # Python Frictionless serializes the descriptor: independent producer -> MoonFriction.
@@ -126,7 +126,58 @@ CASES = [
     ("unit_integer_enum_unique", field("integer", bareNumber=False,
                                        constraints={"enum": ["95元", "100元"], "unique": True}),
      ["95元", "95"], [], [("unique", 2)]),
+    ("no_group_separator", field(groupChar=""), ["1.5", "1234"], ["1.5", "1234"], []),
+    ("mixed_exponent", field(bareNumber=False, constraints={"maximum": 100}),
+     ["12E３"], [], [("maximum", 1)]),
 ]
+
+for kind in ("integer", "number"):
+    CASES.extend([
+        (kind + "_unit_period", field(kind, bareNumber=False),
+         ["Rs. 95", "95 kr.", "￥９5元", "5元"], ["95", "95", "95", "5"], []),
+        (kind + "_digit_maximum", field(kind, bareNumber=False, constraints={"maximum": 9}),
+         ["￥９5元", "1２", "1٣", "𝟡5", "5"], [], [("maximum", i) for i in range(1, 5)]),
+        (kind + "_digit_minimum", field(kind, bareNumber=False, constraints={"minimum": "￥９5元"}),
+         ["8", "95"], [], [("minimum", 1)]),
+        (kind + "_digit_unique", field(kind, bareNumber=False, constraints={"unique": True}),
+         ["￥９5元", "5", "95"], [], [("unique", 3)]),
+    ])
+
+
+def foreign_key(cli, folder, kind, parent, inline):
+    # A missing leading nine used to reverse both decisions. Verify the parent
+    # actually selected, not just the logical row count of a successful import.
+    folder.mkdir()
+    resources = []
+    for name, value in (("parent", parent), ("child", "￥９5元")):
+        if name == "parent":
+            schema = {"fields": [field(kind)], "primaryKey": "值"}
+        else:
+            schema = {"fields": [field(kind, bareNumber=False)], "foreignKeys": [
+                {"fields": "值", "reference": {"resource": "parent", "fields": "值"}}
+            ]}
+        item = {"name": name, "schema": schema}
+        if inline:
+            item["data"] = [{"值": value}]
+        else:
+            item.update(encoding="utf-8", path=name + ".csv")
+            (folder / item["path"]).write_text("值\n" + value + "\n", encoding="utf-8")
+        resources.append(item)
+    manifest = folder / "datapackage.json"
+    manifest.write_text(json.dumps({"resources": resources}, ensure_ascii=False), encoding="utf-8")
+    package = Package(str(manifest))
+    row, = package.get_resource("child").read_rows()
+    assert row["值"] == 95
+    reference_report = package.validate()
+    assert reference_report.valid == (parent == "95"), reference_report
+    for command in (["validate"] if inline else ["validate", "validate-external"]):
+        report = cli_report(cli, command, manifest)
+        assert report["ok"] == reference_report.valid, report
+        if not report["ok"]:
+            error, = report["errors"]
+            assert (error["code"], error["resource"], error["row"]) == ("foreign-key", "child", 1), error
+            if not inline:
+                assert error["source"] == dict(path="child.csv", startLine=2, endLine=2)
 
 
 def main():
@@ -142,6 +193,11 @@ def main():
             except (AssertionError, ValueError) as error:
                 failures.append(case[0])
                 print("DIFF", case[0], error)
+        for kind in ("integer", "number"):
+            for inline in (True, False):
+                for parent in ("5", "95"):
+                    foreign_key(args.cli.resolve(), Path(temp) / f"{kind}-{inline}-{parent}", kind, parent, inline)
+    print("Mixed-digit parent lookup checked in 8 CSV/inline packages.")
     print(f"Frictionless 5.21.0: {len(CASES)} cases, {exports} valid two-way exchanges, "
           f"{len(failures)} difference(s).")
     if failures:

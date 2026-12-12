@@ -40,7 +40,7 @@ def package(destination):
                  "test_monitor_transit.py", "test_monitor_series.py", "benchmark_delivery_scale.py",
                  "benchmark_public.py", "test_public_benchmark.py", "test_diagnosis_transit.py", "replay_delivery.py", "test_csv_manifest.py", "test_csv_trace.py", "test_diagnose_external.py", "benchmark_diagnose_external.py", "benchmark_external.py", "compare_transit_replay.py", "replay_transit.py", "fetch_transit_replay.py", "test_transit_replay.py", "test_csv_counts.py", "test_csv_diagnosis.py"):
         files["scripts/" + name] = ROOT / "scripts" / name
-    for directory in ("examples/public-watch", "examples/corrections", "examples/csv-evidence", "examples/csv-monitor", "examples/public-benchmark", "examples/csv-trace", "examples/csv-manifest", "examples/transit-replay", "examples/store-counts", "third_party", "action/notices"):
+    for directory in ("examples/iris-correction", "examples/public-watch", "examples/corrections", "examples/csv-evidence", "examples/csv-monitor", "examples/public-benchmark", "examples/csv-trace", "examples/csv-manifest", "examples/transit-replay", "examples/store-counts", "third_party", "action/notices"):
         for path in sorted((ROOT / directory).rglob("*")):
             if path.is_file() and "__pycache__" not in path.parts:
                 files[path.relative_to(ROOT).as_posix()] = path
@@ -53,6 +53,7 @@ def package(destination):
             for name, source in files.items():
                 bundle.write(source, name)
             bundle.writestr("README.txt", "需要 Node.js 24 和 Python 3.9 或更高版本。\n"
+                            "python3 examples/iris-correction/run.py --check 离线复核 Iris 历史更正和聚类得分。\n"
                             "node scripts/test_spill_order.mjs 验证外存排序与分块边界。\n"
                             "python3 scripts/test_stream_exports.py 复验两表导出与失败清理。\n"
                             "python3 examples/openflights/replay.py 核对编号改归与历史引用。\n"
@@ -76,6 +77,7 @@ def package(destination):
         extracted = working / "extracted"
         with ZipFile(archive) as bundle:
             bundle.extractall(extracted)
+        subprocess.run([sys.executable, "examples/iris-correction/run.py", "--check"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_stream_exports.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "examples/openflights/replay.py"], cwd=extracted, check=True)
         subprocess.run(["node", "scripts/test_spill_order.mjs"], cwd=extracted, check=True)

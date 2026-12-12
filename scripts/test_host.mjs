@@ -7,6 +7,7 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {promisify} from 'node:util';
 import {loadBundle,exportBundle} from './cli.mjs';
+import {inspect_data_package_json,validate_mixed_json} from '../_build/js/release/build/src/api/api.js';
 const temp=await mkdtemp(path.join(os.tmpdir(),'moonfriction-test-'));
 try{
  const chinese=path.join(temp,'中文项目');
@@ -149,6 +150,31 @@ try{
  const escaped = generic('export-package', generalManifest, path.join(temp,'escaped'));
  assert.equal(escaped.status, 2);
  assert.match(escaped.stderr, /escapes/);
+ // A referenced Table Schema must satisfy the same rules as the inline form.
+ const tableFile = path.join(general, '表结构.json');
+ const tableManifest = path.join(general, 'table.json');
+ const table = {name:'items', profile:'tabular-data-resource', path:'items.csv', schema:'./表结构.json'};
+ const tableDescriptor = {profile:'tabular-data-package', resources:[table]};
+ const invalidSchema = {fields:[{type:'integer'}]};
+ await writeFile(path.join(general, 'items.csv'), 'id\n1\n');
+ await writeFile(tableManifest, JSON.stringify(tableDescriptor));
+ assert.equal(generic('inspect-package', tableManifest).status, 0);
+ await writeFile(tableFile, JSON.stringify(invalidSchema));
+ const tableCopy = path.join(temp, 'table-copy');
+ const rejected = generic('export-package', tableManifest, tableCopy);
+ assert.equal(rejected.status, 1, rejected.stdout + rejected.stderr);
+ await assert.rejects(readFile(path.join(tableCopy, 'datapackage.json')), {code:'ENOENT'});
+ await writeFile(tableManifest, JSON.stringify({resources:[{...table, schema:invalidSchema}]}));
+ const inline = generic('export-package', tableManifest, tableCopy);
+ assert.equal(inline.status, 1);
+ assert.deepEqual(JSON.parse(rejected.stdout).errors, JSON.parse(inline.stdout).errors);
+ await writeFile(tableManifest, JSON.stringify(tableDescriptor));
+ const validSchema = '{"fields":[{"name":"id","type":"integer"}]}';
+ await writeFile(tableFile, validSchema);
+ assert.equal(generic('export-package', tableManifest, tableCopy).status, 0);
+ assert.deepEqual(JSON.parse(await readFile(path.join(tableCopy,'datapackage.json'),'utf8')), tableDescriptor);
+ assert.equal(await readFile(path.join(tableCopy,'表结构.json'),'utf8'), validSchema);
+ assert.equal(generic('validate', path.join(tableCopy,'datapackage.json')).status, 0);
  const aliasManifest = path.join(general, 'alias.json');
  await writeFile(aliasManifest, JSON.stringify({resources: [{name: 'alias', path: '././datapackage.json', format: 'csv', schema: {fields: [{name: 'id'}]}}]}));
  for (const cmd of ['export', 'export-package']) {
@@ -195,6 +221,66 @@ try{
  assert.equal(badHeader.status, 1);
  assert.equal(JSON.parse(badHeader.stdout).errors[0].code, 'header');
 
+ // Framework descriptors split the v1 path array between path and extrapaths.
+ const frameworkFile = path.join(general, 'framework.json');
+ const frameworkPaths = ['items-a.csv', './分片//第二片.csv'];
+ const frameworkText = JSON.stringify({resources:[{
+   name:'items', scheme:'multipart', path:frameworkPaths[0], extrapaths:frameworkPaths.slice(1),
+   schema:{fields:[{name:'id',type:'integer'}]},
+ }]});
+ await writeFile(frameworkFile, frameworkText);
+ await mkdir(path.join(general,'分片'));
+ const firstPart = 'id\n1\n';
+ const badPart = 'id\nbad\n';
+ await writeFile(path.join(general,frameworkPaths[0]), firstPart);
+ await writeFile(path.join(general,frameworkPaths[1]), badPart);
+ assert.deepEqual(JSON.parse(inspect_data_package_json(frameworkText)).resources[0].paths, frameworkPaths);
+ const batch = parts => JSON.parse(validate_mixed_json(frameworkText, JSON.stringify([{name:'items',parts}])));
+ assert.equal(batch([firstPart]).errors[0].code, 'input');
+ // The same completeness rule applies to v1 path arrays and inline data.
+ for (const [locator, count] of [
+   [{path:frameworkPaths}, 2],
+   [{path:frameworkPaths[0]}, 1],
+   [{data:[{id:1}]}, 0],
+   [{path:frameworkPaths[0],scheme:'multipart',extrapaths:frameworkPaths.slice(1)}, 2],
+ ]) {
+   const descriptor = JSON.stringify({resources:[{name:'items',...locator,schema:{fields:[{name:'id',type:'integer'}]}}]});
+   for (let n = 0; n <= 3; n++) {
+     const supplied = JSON.stringify([{name:'items',parts:Array(n).fill(firstPart)}]);
+     const report = JSON.parse(validate_mixed_json(descriptor, supplied));
+     assert.equal(report.ok, n === count, JSON.stringify({locator,n,report}));
+     if (n !== count) assert.equal(report.errors[0].code, 'input');
+   }
+ }
+ assert.equal(batch([firstPart,badPart]).errors[0].source.path, frameworkPaths[1]);
+ assert.equal(batch([firstPart,'id\n2\n']).resources[0].rows, 2);
+ for (const cmd of ['validate', 'validate-external', 'export']) {
+   const result = generic(cmd, frameworkFile, ...(cmd === 'export' ? [path.join(temp,'bad-frame')] : []));
+   assert.equal(result.status, 1, result.stdout + result.stderr);
+   const [problem] = JSON.parse(result.stdout).errors;
+   assert.deepEqual([problem.code,problem.row,problem.source.path], ['type',2,frameworkPaths[1]]);
+ }
+ // A missing header is a file-level finding. Anchor it at the start of the
+ // part, even if a CRLF after a comment advanced the streaming cursor.
+ const comments = JSON.parse(frameworkText);
+ comments.resources[0].dialect = {header:true,commentChar:'#'};
+ const commentsFile = path.join(general,'comments.json');
+ await writeFile(commentsFile, JSON.stringify(comments));
+ for (const [text, line, missing] of [
+   ['',1,true], ['# only\r\n# nothing\r\n',1,true], ['# 备注\n# 没有表头',1,true],
+   ['# 备注\r\nother\r\n',2,false], ['# 备注\n\n',2,false],
+ ]) {
+   await writeFile(path.join(general,frameworkPaths[1]), text);
+   for (const mode of ['validate','validate-external']) {
+     const result = generic(mode, commentsFile);
+     assert.equal(result.status, 1, result.stdout + result.stderr);
+     const [error] = JSON.parse(result.stdout).errors;
+     assert.deepEqual([error.code,error.row,error.source], ['header',0,
+       {path:frameworkPaths[1],startLine:line,endLine:line}]);
+     assert.equal(error.message.includes('No CSV header found'), missing, error.message);
+   }
+ }
+ await writeFile(path.join(general,frameworkPaths[1]), badPart);
  const requests = [];
  const server = createServer((request,response) => {
    requests.push(request.url);

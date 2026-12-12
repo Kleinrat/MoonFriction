@@ -59,7 +59,7 @@ fn valid_numeric_separator(raw : String) -> Bool {
   raw.iter().count() == 1 &&
   raw
   .iter()
-  .all(c => !(c >= '0' && c <= '9') && !['+', '-', 'e', 'E'].contains(c))
+  .all(c => unicode_decimal(c) is None && !['+', '-', 'e', 'E'].contains(c))
 }
 
 ///|
@@ -76,7 +76,8 @@ fn numeric_format(
   if bare is Null && decimal is Null && group is Null {
     return None
   }
-  let group_string = json_text(group)
+  // A producer may serialize its default empty grouping separator.
+  let group_string = if group is String("") { None } else { json_text(group) }
   let decimal_string = json_text(decimal).unwrap_or(".")
   let valid = bare is (Null | True | False) &&
     (decimal is Null || (kind == Number && decimal is String(_))) &&
@@ -85,6 +86,7 @@ fn numeric_format(
     valid_numeric_separator(decimal_string) &&
     (
       group is Null ||
+      (kind == Number && group is String("")) ||
       (
         group_string is Some(s) &&
         valid_numeric_separator(s) &&
@@ -114,12 +116,34 @@ fn normalize_physical_number(
     c >= '0' && c <= '9'
   }
   if !format.bare {
-    while start < end &&
-          !digit(chars[start]) &&
-          !['+', '-', decimal].contains(chars[start]) {
+    // A decimal digit at either edge belongs to the number, even when the
+    // other digits are ASCII. Normalize before trimming, never via Double.
+    for i in 0..<end {
+      if chars[i].to_int() > 127 && unicode_decimal(chars[i]) is Some(d) {
+        chars[i] = (48 + d).to_char().unwrap()
+      }
+    }
+    // A period in a unit such as "Rs. 95" is not the start of ".95".
+    // Leave adjacent decimal marks for the strict syntax check.
+    while start < end && !digit(chars[start]) {
+      let c = chars[start]
+      if c == '+' ||
+        c == '-' ||
+        (
+          c == decimal &&
+          start + 1 < end &&
+          (digit(chars[start + 1]) || chars[start + 1] == decimal)
+        ) {
+        break
+      }
       start += 1
     }
-    while end > start && !digit(chars[end - 1]) && chars[end - 1] != decimal {
+    while end > start && !digit(chars[end - 1]) {
+      if chars[end - 1] == decimal &&
+        end > start + 1 &&
+        (digit(chars[end - 2]) || chars[end - 2] == decimal) {
+        break
+      }
       end -= 1
     }
   }
@@ -184,7 +208,7 @@ fn cast_field_text(
     return Ok(Missing)
   }
   if temporal_kind(f.kind) && f.format != "default" {
-    return normalize_temporal_format(kind_label(f.kind), raw, f.format).map(value => {
+    return temporal_cell_key(f.kind, raw, f.format).map(value => {
       TemporalValue(value)
     })
   }

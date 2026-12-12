@@ -190,7 +190,10 @@ fn csv_input(
     i += 1
   }
   if !record_start && on_span is Some(emit) {
-    emit(first_line, line)
+    // A quoted or escaped line break at EOF consumes the last physical
+    // line. The scanner's next-line cursor is outside the source.
+    let at_eol = text.has_suffix("\r") || text.has_suffix("\n")
+    emit(first_line, if at_eol && line > first_line { line - 1 } else { line })
   }
   if state == Quoted {
     return Err("Unterminated quoted field")

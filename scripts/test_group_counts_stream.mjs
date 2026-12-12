@@ -62,6 +62,17 @@ try {
   await writeFile(newFile, Buffer.from([0x74,0xc3]));
   assert.ok(run(2, ...args).message.includes(newFile));
 
+  // Keys that look like flags are literal column names in the attached form.
+  await writeFile(oldFile, 'shop,--id,--min-drop\nA,001,x\nA,001,x\n');
+  await writeFile(newFile, '--min-drop,--id,shop\nx,001,A\n');
+  const literal = [oldFile, newFile, '--group', 'shop', '--group=--id', '--group=--min-drop'];
+  const flagged = run(1, ...literal).report;
+  assert.deepEqual(flagged.group_by, ['shop','--id','--min-drop']);
+  assert.deepEqual(flagged.changes[0].key, ['A','001','x']);
+  assert.equal(run(0, ...literal, '--min-drop', '2').report.alert_count, 0);
+  run(2, oldFile, newFile, '--group=');
+  run(2, oldFile, newFile, '--group', '--min-drop', '2');
+
   // Quoted records span multiple reads. A quote inside either a key or the
   // ignored notes still has to follow CSV syntax.
   const quotedHeader = 'trip_id,direction,note\r\n';

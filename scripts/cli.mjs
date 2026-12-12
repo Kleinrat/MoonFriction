@@ -458,9 +458,20 @@ export async function compareCsvCounts(args, highWaterMark = 65536) {
   }
   const groups = [];
   const limits = new Map();
-  for (let i = 0; i < options.length; i += 2) {
-    const flag = options[i], value = options[i + 1];
-    if (!value || value.startsWith('--')) throw Error('Missing value for ' + flag);
+  for (let i = 0; i < options.length;) {
+    const flag = options[i++];
+    // Use the attached form for literal headers such as --id or --min-drop.
+    if (flag.startsWith('--group=')) {
+      const column = flag.slice('--group='.length);
+      if (!column) throw Error('Missing value for --group');
+      groups.push(column);
+      continue;
+    }
+    const value = options[i++];
+    if (!value || value.startsWith('--')) {
+      if (flag === '--group' && value) throw Error('Missing value for --group. For a literal column use --group=' + value);
+      throw Error('Missing value for ' + flag);
+    }
     if (flag === '--group') {
       groups.push(value);
       continue;

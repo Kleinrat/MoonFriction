@@ -1,6 +1,6 @@
 // The trace engine owns one private database per replay. Keep histories,
 // issue identities and report rows on disk. Only complete projections with
-// identical content and schema may be reused, and only within this run.
+// identical content and policy may be reused after SHA-256 verification.
 import {createHash} from 'node:crypto';
 import {open, realpath, stat} from 'node:fs/promises';
 import {once} from 'node:events';
@@ -41,9 +41,11 @@ async function fingerprint(base, relative) {
   } finally { await handle.close(); }
 }
 
-function projections(db, memory) {
-  const cache=new Map(), volumes=new Set();
-  let serial=0;
+function projections(db, memory, saved) {
+  const cache=new Map(saved?.files), volumes=new Set(saved?.volumes);
+  let serial=saved?.serial??0;
+  let indexedFiles=0;
+  const capture=()=>({serial,files:[...cache],volumes:[...volumes]});
   async function load(base,policy,frame,prior) {
     const inputs=[], hashes=new Map();
     function hash(file) {
@@ -67,6 +69,7 @@ function projections(db, memory) {
           volumes.add(tab);
         }
         cache.set(id,indexed);
+        indexedFiles++;
       }
       inputs.push(cache.get(id));
     }
@@ -90,7 +93,7 @@ function projections(db, memory) {
       volumes.delete(tab);
     }
   }
-  return {load,prune};
+  return {load,prune,capture,indexedFiles:()=>indexedFiles};
 }
 
 function evidence() {
@@ -108,7 +111,7 @@ function evidence() {
 
 // The sorted UNION is a merge of primary-key cursors. Do not aggregate a
 // list of all groups, or concatenate histories into an unbounded JSON field.
-function volumes(db,policy,peers,now,samples) {
+function volumes(db,policy,peers,now,samples,details) {
   const n=peers.length;
   const volume={ready:n>=policy.min_history,history_size:n,drops:[]};
   samples.counts.volume_drops=0;
@@ -137,6 +140,7 @@ function volumes(db,policy,peers,now,samples) {
     if (!alert) return;
     insert.run(key);
     samples.counts.volume_drops++;
+    if (current===0) details.empty_groups++;
     if (volume.drops.length<sampleLimit) {
       alert.group=unpack(key);
       samples.add('volume_drops',volume.drops,alert);
@@ -168,7 +172,7 @@ function omissions(db,policy,before,now,samples) {
   const q=sql=>db.prepare(sql);
   const previous=q(`SELECT n FROM v${before.tab} WHERE grp=?`);
   const current=q(`SELECT n FROM v${now.tab} WHERE grp=?`);
-  db.exec('CREATE TABLE suffixes(g TEXT,p TEXT,w INTEGER,d TEXT,PRIMARY KEY(g,p,w,d)) WITHOUT ROWID');
+  db.exec('CREATE TEMP TABLE suffixes(g TEXT,p TEXT,w INTEGER,d TEXT,PRIMARY KEY(g,p,w,d)) WITHOUT ROWID');
   const save=q('INSERT INTO suffixes VALUES(?,?,?,?)');
   const rows=q(`SELECT a.k,a.grp,a.lo,a.hi FROM issues i JOIN g${before.tab} b USING(k)
     JOIN ${before.tab} a ON a.rowid=b.r WHERE i.kind='missing' AND i.idx=-1`);
@@ -262,7 +266,7 @@ function recheck(db,policy,state,now,samples) {
     if (!samples.add('unverified_missing_keys',unverified_missing_keys,unpack(k))) break;
 
   const tables=new Map(policy.tables.map(({name},i)=>[name,now[i].tab]));
-  db.exec('CREATE TABLE pending(idx INTEGER,k TEXT,reason TEXT)');
+  db.exec('CREATE TEMP TABLE pending(idx INTEGER,k TEXT,reason TEXT)');
   for (const [i,edge] of policy.relationships.entries()) {
     const child=tables.get(edge.child), parent=tables.get(edge.parent);
     // A missing child or a cleared reference does not prove a repair.
@@ -285,13 +289,50 @@ function recheck(db,policy,state,now,samples) {
   return {unverified_references,unverified_missing_keys};
 }
 
-function makeMonitor(db,memory) {
-  const cache=projections(db,memory);
-  db.exec(`CREATE TABLE journal(lane INTEGER,kind TEXT,idx INTEGER,k TEXT,stamp TEXT NOT NULL,
+function makeMonitor(db,memory,options) {
+  const persistent=!!options.stateDir;
+  const prefix=options.prefix??0;
+  const saved=prefix ? JSON.parse(db.prepare('SELECT payload FROM checkpoint WHERE id=1').get().payload) : null;
+  if (saved && (saved.ledger.length!==prefix || saved.policy!==options.policyHash))
+    throw Error('Incompatible monitor checkpoint');
+  const cache=projections(db,memory,saved?.indexes);
+  if (!prefix) db.exec(`CREATE TABLE journal(lane INTEGER,kind TEXT,idx INTEGER,k TEXT,stamp TEXT NOT NULL,
     PRIMARY KEY(lane,kind,idx,k)) WITHOUT ROWID;
     CREATE INDEX active ON journal(lane,stamp,kind,idx);
-    CREATE TABLE issues(kind TEXT,idx INTEGER,k TEXT,PRIMARY KEY(kind,idx,k)) WITHOUT ROWID;
+    CREATE TABLE checkpoint(id INTEGER PRIMARY KEY,payload TEXT);
     CREATE TABLE timeline(payload TEXT);`);
+  if (!options.readOnly)
+    db.exec('CREATE TEMP TABLE issues(kind TEXT,idx INTEGER,k TEXT,PRIMARY KEY(kind,idx,k)) WITHOUT ROWID');
+
+  let verifiedFiles=0;
+  async function restore(base,config,states,ledger,receipt,digest) {
+    if (!saved) return {previous:null,flagged:0};
+    const verified=new Map();
+    let previous=null;
+    for (const [i,entry] of saved.ledger.entries()) {
+      const frame=config.snapshots[i], hashes=[];
+      for (const {name} of config.tables) {
+        const file=frame.files[name];
+        if (!verified.has(file)) verified.set(file,await fingerprint(base,file));
+        hashes.push(verified.get(file));
+      }
+      if (entry!==receipt(previous,frame,hashes))
+        throw Error('Checkpoint history mismatch at delivery '+(i+1)+'. Append a revision or rebuild with a new --state-dir.');
+      previous=digest(entry);
+      ledger.push(entry);
+    }
+    verifiedFiles=verified.size;
+    for (const [lane,state] of saved.states) states.set(lane,state);
+    return {previous,flagged:saved.flagged};
+  }
+
+  function save(states,ledger,flagged) {
+    if (!persistent || options.readOnly) return;
+    const lanes=[...states].map(([lane,s])=>[lane,{id:s.id,history:s.history,
+      activeCount:s.activeCount,stamp:s.stamp,cleanSelf:s.cleanSelf}]);
+    const payload=JSON.stringify({policy:options.policyHash,states:lanes,ledger,flagged,indexes:cache.capture()});
+    db.prepare('INSERT OR REPLACE INTO checkpoint VALUES(1,?)').run(payload);
+  }
 
   async function compare(base,policy,frame,peers,state) {
     const prior=peers.at(-1);
@@ -301,6 +342,8 @@ function makeMonitor(db,memory) {
       after:frame.files[t.name]})),relationships:policy.relationships};
     db.exec('DELETE FROM issues');
     const samples=evidence();
+    const details={moved_keys:0,blank_keys:0,duplicate_keys:0,
+      disappeared_keys:0,all_keys_missing_groups:0,empty_groups:0};
     const hooks={
       files:[before,now],
       references(i) {
@@ -308,10 +351,30 @@ function makeMonitor(db,memory) {
           JOIN nodes n ON e.child=n.id WHERE (e.result&128)!=0`);
       },
       identities(report) {
-        if (report.tables.some(t=>t.conflict_count))
+        if (report.tables.some(t=>t.conflict_count)) {
           db.exec("INSERT INTO issues SELECT 'conflict',t,k FROM nodes WHERE cls>=4");
-        if (policy.identity==='stable' && report.tables[0].removed)
+          for (const r of db.prepare('SELECT cls,count(*) n FROM nodes WHERE cls>=4 GROUP BY cls').iterate())
+            details[r.cls===4?'blank_keys':'duplicate_keys']+=r.n;
+        }
+        if (policy.identity!=='stable' || before[0].tab===now[0].tab) return;
+        const b=before[0].tab,a=now[0].tab;
+        if (report.tables[0].retained)
+          details.moved_keys=db.prepare(`SELECT count(*) n FROM nodes n
+            JOIN ${b} b ON b.id=n.oi JOIN ${a} a ON a.id=n.ni
+            WHERE n.t=0 AND n.cls=3 AND b.grp<>a.grp`).get().n;
+        if (report.tables[0].removed) {
           db.exec("INSERT INTO issues SELECT 'missing',-1,k FROM nodes WHERE t=0 AND cls=2");
+          // A group with no surviving rows may also contain ambiguous keys.
+          // Require every original row to be independently confirmed missing.
+          const gaps=db.prepare(`WITH lost AS (
+            SELECT b.grp,count(*) n FROM nodes n JOIN ${b} b ON b.id=n.oi
+              WHERE n.t=0 AND n.cls=2 GROUP BY b.grp)
+            SELECT coalesce(sum(l.n),0) k,coalesce(sum(l.n=v.n),0) g
+            FROM lost l JOIN v${b} v USING(grp) LEFT JOIN v${a} a USING(grp)
+            WHERE a.grp IS NULL`).get();
+          details.disappeared_keys=gaps.k;
+          details.all_keys_missing_groups=gaps.g;
+        }
       }
     };
 
@@ -319,7 +382,8 @@ function makeMonitor(db,memory) {
     // A previously clean self-comparison has neither conflicts nor broken
     // links. Its counts are reusable only for the exact same projection tuple.
     // Volume, unresolved watches and the incident ledger always run anew.
-    const same=now.every((f,i)=>f===before[i]);
+    // Rehydrated descriptors share immutable table IDs, not JS identities.
+    const same=now.every((f,i)=>f.tab===before[i].tab);
     if (same && state.cleanSelf && state.cleanSelf.tabs.every((tab,i)=>tab===now[i].tab)) {
       const cached=state.cleanSelf.report;
       graph={...cached,tables:cached.tables.map((t,i)=>({...t,before_file:plan.tables[i].before,
@@ -331,7 +395,7 @@ function makeMonitor(db,memory) {
         state.cleanSelf={tabs:now.map(f=>f.tab),report:graph};
     }
     db.exec('BEGIN');
-    const volume=volumes(db,policy,peers,now[0],samples);
+    const volume=volumes(db,policy,peers,now[0],samples,details);
     const gaps=omissions(db,policy,before[0],now[0],samples);
     const unresolved=recheck(db,policy,state,now,samples);
     const changes=transitions(db,policy,state,stamp,volume,samples);
@@ -342,32 +406,46 @@ function makeMonitor(db,memory) {
       tables:graph.tables,relationships:graph.relationships,affected:graph.roots,counts};
     row.examples_truncated=graph.examples_truncated || Object.entries(samples.counts).some(
       ([k,n])=>n>(k==='volume_drops'?volume.drops:row[k]).length);
-    return {ok,row,hashes:now.map(f=>f.sha256),sample:now};
+    return {...details,ok,row,hashes:now.map(f=>f.sha256),sample:now};
   }
 
   function write(row) {
     db.prepare('INSERT INTO timeline VALUES(?)').run(JSON.stringify(row));
   }
 
-  async function emit(summary) {
-    // Publish only after the full input, history pins and all receipts pass.
-    // Bound output buffering even when the consumer is a slow pipe.
-    async function send(text) {
-      if (!process.stdout.write(text)) await once(process.stdout,'drain');
-    }
-    const header={...summary,mode:'external',bounded_examples:true,sample_limit:sampleLimit};
-    await send(JSON.stringify(header).slice(0,-1)+',"timeline":[');
-    let first=true;
-    for (const {payload} of db.prepare('SELECT payload FROM timeline ORDER BY rowid').iterate()) {
-      await send((first?'':',')+payload);
-      first=false;
-    }
-    await send(']}\n');
-    return {exitCode:summary.ok?0:1};
+  function emit(summary) {
+    if (!persistent) return emitTimeline(db,summary);
+    return {...summary,incremental:{
+      reused_deliveries:prefix,computed_deliveries:summary.deliveries-prefix,
+      verified_history_files:verifiedFiles,indexed_files:cache.indexedFiles()
+    }};
   }
-  return {compare,prune:cache.prune,write,emit};
+  return {compare,prune:cache.prune,write,emit,restore,save};
 }
 
-export function withDiskMonitor(options,run) {
-  return withTraceDatabase(options,(db,memory)=>run(makeMonitor(db,memory)));
+async function emitTimeline(db,summary) {
+  // Publish only after the full input, history pins and all receipts pass.
+  // Bound output buffering even when the consumer is a slow pipe.
+  async function send(text) {
+    if (!process.stdout.write(text)) await once(process.stdout,'drain');
+  }
+  const header={...summary,mode:'external',bounded_examples:true,sample_limit:sampleLimit};
+  await send(JSON.stringify(header).slice(0,-1)+',"timeline":[');
+  let first=true;
+  for (const {payload} of db.prepare('SELECT payload FROM timeline ORDER BY rowid').iterate()) {
+    await send((first?'':',')+payload);
+    first=false;
+  }
+  await send(']}\n');
+  return {exitCode:summary.ok?0:1};
+}
+
+export async function withDiskMonitor(options,run) {
+  const execute=extra=>{
+    const settings={...options,...extra};
+    return withTraceDatabase(settings,(db,memory)=>run(makeMonitor(db,memory,settings)));
+  };
+  if (!options.stateDir) return execute({});
+  const {withMonitorState}=await import('./monitor-state.mjs');
+  return withMonitorState(options,execute,emitTimeline);
 }

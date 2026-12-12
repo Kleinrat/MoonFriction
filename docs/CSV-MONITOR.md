@@ -2,9 +2,13 @@
 
 同样是少了两条记录，夜班交接、商品下架和文件漏传的处理方式可能不同。先选择可比的交付周期，再决定是否要求编号跨期保留。命令会回放计划内的全部交付，给出每次变化和当前仍待处理的问题。
 
+`timeline[i].causes` 分开列出观察结果、可能原因和排查动作，见[异常归因](MONITOR-CAUSES.md)。[外部对照](MONITOR-PEERS.md)说明了按键差异、单批外键校验和跨期判断各自能回答的问题。
+
+持续接收新数据时，加 `--external --state-dir state`。再次运行会核对原始文件和检查点，仅计算新追加的交付。回执可单独启用。示例、写入中断和恢复步骤见[增量计算](MONITOR-INCREMENTAL.md)。
+
 ## 七天示例
 
-在 [离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.34.0/MoonFriction-0.34.0-transit-replay.zip) 解压目录运行，需 Node.js 24。源码用户先运行 `moon update` 和 `sh scripts/build.sh`。
+在 [离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.35.0/MoonFriction-0.35.0-transit-replay.zip) 解压目录运行，需 Node.js 24。源码用户先运行 `moon update` 和 `sh scripts/build.sh`。
 
 ```sh
 node scripts/cli.mjs csv monitor examples/csv-monitor/plan.json --history receipts
@@ -64,5 +68,5 @@ node scripts/cli.mjs csv monitor examples/csv-monitor/plan.json --external --mem
 
 - `python3 scripts/test_monitor_external.py` 检查跨模式回执、同日修订、疑似恢复、超过 16 MiB 的跨行 CSV 和超过 10 万个分组的监控。
 - `python3 scripts/test_monitor_series.py` 以独立 Python 计算核对三种周期及两种身份策略的 572 次交付。
-- `python3 scripts/test_monitor_transit.py work/transit-replay` 需要先按[公交复验说明](TRANSIT-REPLAY.md)下载五份归档。五期原始站点表在示例阈值下没有告警。另从第四期人工删除 50 个类型 3 的站点，检查下降、同日补交和下一周期。[记录](benchmarks/monitor-transit-0.34.0.json)
+- `python3 scripts/test_monitor_transit.py work/transit-replay` 需要先按[公交复验说明](TRANSIT-REPLAY.md)下载五份归档。五期原始站点表在示例阈值下没有告警。另从第四期人工删除 50 个类型 3 的站点，检查下降、同日补交和下一周期。[记录](benchmarks/monitor-transit-0.35.0.json)
 - 只需在自己的 MoonBit 项目中检查数量时，可使用 [review_volumes 示例](../examples/history-consumer/main.mbt)，运行 `moon run examples/history-consumer --target wasm-gc`。

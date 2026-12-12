@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: Kleinrat/MoonFriction@v0.34.0
+      - uses: Kleinrat/MoonFriction@v0.35.0
         with:
           csv: data/cycles.csv
           schema: rules/cycles.schema.json

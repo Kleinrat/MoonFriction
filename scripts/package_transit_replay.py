@@ -24,7 +24,9 @@ def package(destination):
             "docs/benchmarks/diagnosis-mbta-0.32.0.json", "docs/CSV-DIAGNOSIS.md", *DIAGNOSIS_DOCS, *STORE_EXAMPLES,
         ]
     }
-    for name in (*HOST, "benchmark_monitor_scale.py", "benchmark_monitor_burst.py", "test_monitor_external.py",
+    for name in (*HOST, "benchmark_monitor_incremental.py", "benchmark_monitor_peers.py",
+                 "test_monitor_incremental.py", "test_monitor_causes.py", "test_monitor_peers.py",
+                 "benchmark_monitor_scale.py", "benchmark_monitor_burst.py", "test_monitor_external.py",
                  "test_manifest_external.py", "test_trace_external.py", "test_csv_monitor.py",
                  "test_monitor_transit.py", "test_monitor_series.py", "benchmark_delivery_scale.py",
                  "benchmark_public.py", "test_public_benchmark.py", "test_diagnosis_transit.py", "replay_delivery.py", "test_csv_manifest.py", "test_csv_trace.py", "test_diagnose_external.py", "benchmark_diagnose_external.py", "benchmark_external.py", "compare_transit_replay.py", "replay_transit.py", "fetch_transit_replay.py", "test_transit_replay.py", "test_csv_counts.py", "test_csv_diagnosis.py"):
@@ -45,6 +47,8 @@ def package(destination):
                             "python3 scripts/benchmark_public.py 复验公开异常基准。\n"
                             "python3 scripts/test_csv_monitor.py 复验七天监控、补交和复发。\n"
                             "python3 scripts/test_monitor_external.py 对照内存与磁盘监控结果。\n"
+                            "python3 scripts/test_monitor_incremental.py 检查断点续算，异常排查见 docs/MONITOR-CAUSES.md。\n"
+                            "外部工具版本和可选安装说明见 docs/MONITOR-PEERS.md。\n"
                             "python3 scripts/benchmark_monitor_scale.py 在 macOS 或 Linux 上验证连续交付。\n"
                             "完整千万行实验和大批异常复验见 docs/MONITOR-SCALE.md。\n"
                             "python3 scripts/benchmark_delivery_scale.py 在 macOS 或 Linux 复验外存模式。\n"
@@ -60,12 +64,13 @@ def package(destination):
         subprocess.run([sys.executable, "scripts/test_transit_replay.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_csv_counts.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_csv_diagnosis.py"], cwd=extracted, check=True)
-        for name in ("test_csv_monitor", "test_monitor_external", "test_csv_manifest", "test_csv_trace", "test_diagnose_external", "replay_delivery"):
+        for name in ("test_csv_monitor", "test_monitor_external", "test_monitor_incremental", "test_monitor_causes",
+                     "test_monitor_peers", "test_csv_manifest", "test_csv_trace", "test_diagnose_external", "replay_delivery"):
             subprocess.run([sys.executable, f"scripts/{name}.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/benchmark_public.py", "--report", "evidence.json"],
                        cwd=extracted, check=True)
         if sys.platform.startswith(("darwin", "linux")):
-            for exercise in ("benchmark_monitor_scale", "benchmark_monitor_burst"):
+            for exercise in ("benchmark_monitor_scale", "benchmark_monitor_burst", "benchmark_monitor_incremental"):
                 subprocess.run([sys.executable, f"scripts/{exercise}.py"], cwd=extracted, check=True)
             subprocess.run([sys.executable, "scripts/benchmark_delivery_scale.py"],
                            cwd=extracted, check=True)

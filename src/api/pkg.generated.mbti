@@ -52,6 +52,8 @@ pub fn merge_diagnosis_row(@core.CsvMergeCursor, String, Bool, Bool, String, Str
 
 pub fn merge_disk_runs(Int32, (Int32) -> String, (String) -> Unit) -> Unit
 
+pub fn monitor_causes_json(String) -> String
+
 pub fn monitor_csv_json(CsvTraceInput, String) -> String
 
 pub fn monitor_loss_reason(Int32, Int32) -> String

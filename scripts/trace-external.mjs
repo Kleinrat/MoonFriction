@@ -25,8 +25,8 @@ export function traceExternal(plan, base, options) {
   return withTraceDatabase(options,(db, memory) => traceIndexed(db, memory, plan, base));
 }
 
-// Every index lives in a fresh, private database. Continuous replay reuses
-// the same classifiers and retains only the projections still needed.
+// A stateful monitor supplies a private working copy or an immutable reader.
+// Scratch tables never survive the invocation; only named projections do.
 export async function withTraceDatabase(options, use) {
   const {DatabaseSync} = await import('node:sqlite').catch(() => {
     throw Error('External CSV trace requires Node.js 24 with node:sqlite');
@@ -37,17 +37,21 @@ export async function withTraceDatabase(options, use) {
   const memory = options.memoryMiB || 4;
   let db;
   try {
-    db = new DatabaseSync(path.join(location, 'trace.sqlite'));
+    db = new DatabaseSync(options.databasePath ?? path.join(location, 'trace.sqlite'),
+      {readOnly: !!options.readOnly});
+    if (options.readOnly) return await use(db, memory, location);
+    if (options.databasePath) db.exec('PRAGMA auto_vacuum=FULL');
     db.exec(`PRAGMA temp_store=FILE; PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;
       PRAGMA cache_size=-${Math.max(512, Math.floor(memory*512))};
+      PRAGMA temp.cache_size=-${Math.max(512, Math.floor(memory*512))};
       PRAGMA mmap_size=0; PRAGMA cache_spill=ON; PRAGMA automatic_index=OFF;`);
     // Node's SQLite callbacks can retain native argument handles until the
     // statement finishes. Evaluate the two finite MoonBit classifiers once
     // (18 and 500 states), then use indexed lookups even on very large joins.
     // A missing state must fail the NOT NULL insert, never drop a source row.
-    db.exec(`CREATE TABLE identities(blank INTEGER,oc INTEGER,nc INTEGER,cls INTEGER,
+    db.exec(`CREATE TEMP TABLE identities(blank INTEGER,oc INTEGER,nc INTEGER,cls INTEGER,
         PRIMARY KEY(blank,oc,nc)) WITHOUT ROWID;
-      CREATE TABLE classifications(bs INTEGER,ns INTEGER,same INTEGER,prior INTEGER,conflict INTEGER,result INTEGER,
+      CREATE TEMP TABLE classifications(bs INTEGER,ns INTEGER,same INTEGER,prior INTEGER,conflict INTEGER,result INTEGER,
         PRIMARY KEY(bs,ns,same,prior,conflict)) WITHOUT ROWID; BEGIN;`);
     const identity=db.prepare('INSERT INTO identities VALUES(?,?,?,?)');
     const classify=db.prepare('INSERT INTO classifications VALUES(?,?,?,?,?,?)');
@@ -80,8 +84,8 @@ export async function indexTraceFile(db, tab, base, relative, table, refs, memor
     throw Error('CSV escapes plan directory: ' + relative);
   }
   if (!(await stat(file)).isFile()) throw Error('Expected a regular CSV file: '+relative);
-  db.exec(`CREATE TABLE ${tab}(k TEXT, lo INTEGER, hi INTEGER${groups?',grp TEXT':''}${refs.map(r=>',q'+r.i+' TEXT').join('')}); BEGIN;`);
-  const save = db.prepare(`INSERT INTO ${tab} VALUES (${Array(3+refs.length+(groups?1:0)).fill('?').join(',')})`);
+  db.exec(`CREATE TABLE ${tab}(id INTEGER PRIMARY KEY,k TEXT, lo INTEGER, hi INTEGER${groups?',grp TEXT':''}${refs.map(r=>',q'+r.i+' TEXT').join('')}); BEGIN;`);
+  const save = db.prepare(`INSERT INTO ${tab} VALUES (NULL,${Array(3+refs.length+(groups?1:0)).fill('?').join(',')})`);
   let positions;
   const scanned = await scanCsv(file,{
     memoryMiB:Math.max(1,Math.floor(memory/4)),
@@ -142,10 +146,10 @@ export async function traceIndexed(db, memory, plan, base, monitor) {
   }
   const q = sql => db.prepare(sql);
   const get = (sql,...args) => q(sql).get(...args);
-  db.exec(`CREATE TABLE nodes(id INTEGER PRIMARY KEY, t INTEGER, k TEXT,
+  db.exec(`CREATE TEMP TABLE nodes(id INTEGER PRIMARY KEY, t INTEGER, k TEXT,
     oc INTEGER, nc INTEGER, oi INTEGER, ni INTEGER, cls INTEGER NOT NULL);
-    CREATE TABLE direct(parent INTEGER, child INTEGER, rel INTEGER);
-    CREATE TABLE current(parent INTEGER, child INTEGER, rel INTEGER);`);
+    CREATE TEMP TABLE direct(parent INTEGER, child INTEGER, rel INTEGER);
+    CREATE TEMP TABLE current(parent INTEGER, child INTEGER, rel INTEGER);`);
   for (let t=0; t<plan.tables.length; t++) {
     const table = plan.tables[t];
     const refs = incoming[t];
@@ -206,7 +210,7 @@ export async function traceIndexed(db, memory, plan, base, monitor) {
     const after = sqlState('a.'+col,'np.nc');
     const prior = sqlState('a.'+col,'np.oc');
     const where = `WHERE c.id>${start} AND c.id<=${end} AND c.cls<=3`;
-    db.exec(`CREATE TABLE evaluation(child INTEGER,parent INTEGER,result INTEGER NOT NULL);
+    db.exec(`CREATE TEMP TABLE evaluation(child INTEGER,parent INTEGER,result INTEGER NOT NULL);
       INSERT INTO evaluation SELECT c.id,np.id,
         (SELECT result FROM classifications WHERE (bs,ns,same,prior,conflict)=
           (${before},${after},b.${col} IS a.${col},${prior},coalesce(np.cls>=4,0)))
@@ -256,11 +260,11 @@ export async function traceIndexed(db, memory, plan, base, monitor) {
     // All removed identities have no current row, so they cannot appear again
     // as a child. The visited key (root,node) deduplicates loops and diamonds.
     db.exec(`CREATE INDEX current_parent ON current(parent);
-      CREATE TABLE visited(root INTEGER,node INTEGER,prev INTEGER,rel INTEGER,depth INTEGER,
+      CREATE TEMP TABLE visited(root INTEGER,node INTEGER,prev INTEGER,rel INTEGER,depth INTEGER,
         PRIMARY KEY(root,node)) WITHOUT ROWID;
-      CREATE TABLE frontier(root INTEGER,node INTEGER,prev INTEGER,rel INTEGER,
+      CREATE TEMP TABLE frontier(root INTEGER,node INTEGER,prev INTEGER,rel INTEGER,
         PRIMARY KEY(root,node)) WITHOUT ROWID;
-      CREATE TABLE following(root INTEGER,node INTEGER,prev INTEGER,rel INTEGER,
+      CREATE TEMP TABLE following(root INTEGER,node INTEGER,prev INTEGER,rel INTEGER,
         PRIMARY KEY(root,node)) WITHOUT ROWID;
       INSERT OR IGNORE INTO frontier SELECT parent,child,parent,rel FROM direct;
       INSERT INTO visited SELECT root,node,prev,rel,1 FROM frontier;`);

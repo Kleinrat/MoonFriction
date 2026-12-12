@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {link, mkdir, mkdtemp, readdir, realpath, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {shape, name, columns, validatePlan, readRegular, relativePath} from './trace.mjs';
-import {open_csv_trace, add_trace_csv, open_lookup_csv, monitor_csv_json}
+import {open_csv_trace, add_trace_csv, open_lookup_csv, monitor_csv_json, monitor_causes_json}
   from '../_build/js/release/build/src/api/api.js';
 
 const MiB = 1048576;
@@ -152,6 +152,38 @@ function update(state, frame, answer) {
     tables:step.trace.tables,relationships,affected};
 }
 
+// Use the complete aggregate evidence, even when an external report contains
+// only a handful of example keys. This is explanatory, not a second verdict.
+function explain(row,policy,evidence) {
+  const primary=row.tables[0];
+  const count=k=>row.counts?.[k]??row[k].length;
+  const conflicts=reason=>row.tables.reduce((n,t)=>n+t.conflicts.filter(c=>c.reason===reason).length,0);
+  const links=reason=>row.relationships.reduce((n,r)=>n+(r.finding_counts
+    ? r.finding_counts[reason]??0 : r.findings.filter(f=>f.reason===reason).length),0);
+  const facts={
+    stable_keys:policy.identity==='stable',has_baseline:row.baseline.length>0,
+    volume_ready:row.volume.ready,total_drop:!!row.volume.total?.alert,
+    examples_truncated:!!row.examples_truncated,
+    old_rows:primary.old_rows,rows:row.rows,added:primary.added,
+    missing:count('missing'),missing_sequences:count('missing_sequences'),
+    disappeared_keys:evidence.disappeared_keys??row.missing.filter(r=>r.reason==='group_disappeared').length,
+    all_keys_missing_groups:evidence.all_keys_missing_groups,moved_keys:evidence.moved_keys,
+    volume_drops:row.counts?.volume_drops??row.volume.drops.length,
+    empty_groups:evidence.empty_groups??row.volume.drops.filter(d=>d.observed===0).length,
+    blank_keys:evidence.blank_keys??conflicts('empty_key'),
+    duplicate_keys:evidence.duplicate_keys??conflicts('duplicate_key'),
+    target_removed:links('target_removed'),source_added:links('source_added'),
+    reference_changed:links('reference_changed'),already_missing:links('already_missing'),
+    ambiguous_target:links('ambiguous_target'),
+    potential_rows:row.tables.reduce((n,t)=>n+t.potential_affected_rows,0),
+    unverified_references:count('unverified_references'),unverified_missing_keys:count('unverified_missing_keys'),
+    active_count:row.active_count,resolved:count('resolved'),recurring:count('recurring')
+  };
+  const answer=JSON.parse(monitor_causes_json(asJSON(facts)));
+  if (!answer.complete) throw Error(row.delivery+' '+answer.message);
+  return answer.report;
+}
+
 // Immutable receipts store the input fingerprints, not a cached verdict.
 // Replaying an old record re-runs the rules. link() never replaces a ledger entry.
 async function receipts(dir, items, pin) {
@@ -177,6 +209,16 @@ async function receipts(dir, items, pin) {
   } finally { await rm(stage,{recursive:true,force:true}); }
 }
 
+// Resolve the longest existing prefix, including aliases of missing children.
+async function directoryTarget(dir) {
+  const file=path.resolve(dir);
+  try { return await realpath(file); }
+  catch (error) {
+    if (error.code!=='ENOENT' || file===path.dirname(file)) throw error;
+    return path.join(await directoryTarget(path.dirname(file)),path.basename(file));
+  }
+}
+
 export async function monitorCsv(args) {
   let options;
   if (args.includes('--external')) {
@@ -185,21 +227,29 @@ export async function monitorCsv(args) {
     args=options.args;
   }
   const [input,...flags] = args;
-  if (!input || input.startsWith('--')) throw Error('Usage: csv monitor PLAN.json [--external] [--memory-mib N] [--temp-dir DIR] [--history DIR] [--expect-history SHA256] [--fail-on-history]');
-  let dir, pin, strict=false;
+  if (!input || input.startsWith('--')) throw Error('Usage: csv monitor PLAN.json [--external [--state-dir DIR]] [--memory-mib N] [--temp-dir DIR] [--history DIR] [--expect-history SHA256] [--fail-on-history]');
+  let dir, pin, stateDir, strict=false;
   for (let i=0; i<flags.length; i++) {
     if (flags[i]==='--history' && !dir && flags[i+1] && !flags[i+1].startsWith('--')) dir=flags[++i];
+    else if (flags[i]==='--state-dir' && options && !stateDir && flags[i+1] && !flags[i+1].startsWith('--')) stateDir=flags[++i];
     else if (flags[i]==='--expect-history' && !pin && /^[a-f0-9]{64}$/.test(flags[i+1]??'')) pin=flags[++i];
     else if (flags[i]==='--fail-on-history' && !strict) strict=true;
     else throw Error('Unexpected or repeated monitor option: '+flags[i]);
   }
   if (pin && !dir) throw Error('--expect-history requires --history');
+  if (stateDir && dir) {
+    const rel=path.relative(await directoryTarget(stateDir),await directoryTarget(dir));
+    if (!path.isAbsolute(rel) && rel!=='..' && !rel.startsWith('..'+path.sep))
+      throw Error('Keep --history outside --state-dir');
+  }
   const plan = await realpath(input), base = path.dirname(plan);
   const config = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readRegular(plan,MiB,'Monitor plan')));
   validate(config);
   if (options) {
     const {withDiskMonitor}=await import('./monitor-external.mjs');
-    return withDiskMonitor(options, disk=>replay(base,config,dir,pin,strict,disk));
+    const {snapshots,...policy}=config;
+    return withDiskMonitor({...options,stateDir,frameCount:snapshots.length,policyHash:digest(canonical(policy))},
+      disk=>replay(base,config,dir,pin,strict,disk));
   }
   return replay(base,config,dir,pin,strict);
 }
@@ -208,8 +258,13 @@ export async function monitorCsv(args) {
 async function replay(base,config,dir,pin,strict,disk) {
   const {snapshots,...policy}=config, policyHash=digest(canonical(policy));
   const timeline=[], states=new Map(), ledger=[];
-  let previous=null, flagged=0, outputBytes=0, storedPartitions=0;
-  for (const frame of snapshots) {
+  const receipt=(previous,frame,input_sha256)=>canonical({
+    format:'moonfriction.history.v1',policy_sha256:policyHash,previous,frame,input_sha256
+  })+'\n';
+  let {previous,flagged}=disk ? await disk.restore(base,config,states,ledger,receipt,digest)
+    : {previous:null,flagged:0};
+  let outputBytes=0,storedPartitions=0;
+  for (const frame of snapshots.slice(ledger.length)) {
     const lane=bucket(config.cycle,frame);
     if (!states.has(lane)) states.set(lane,{id:states.size,history:[],active:new Map(),lastSeen:new Map(),activeCount:0});
     const state=states.get(lane), history=state.history;
@@ -227,6 +282,7 @@ async function replay(base,config,dir,pin,strict,disk) {
     row.period=lane;
     row.baseline=peers.map(h=>label(h.frame));
     row.input_sha256=answer.hashes;
+    row.causes=explain(row,policy,answer);
     if (disk) disk.write(row);
     else {
       outputBytes+=Buffer.byteLength(asJSON(row));
@@ -245,11 +301,11 @@ async function replay(base,config,dir,pin,strict,disk) {
       if (storedPartitions>100000) throw Error('History exceeds 100000 stored partition counts. Use --external');
     } else flagged++;
     if (disk) disk.prune(states);
-    const entry=canonical({format:'moonfriction.history.v1',policy_sha256:policyHash,
-      previous,frame,input_sha256:answer.hashes})+'\n';
+    const entry=receipt(previous,frame,answer.hashes);
     ledger.push(entry);
     previous=digest(entry);
   }
+  if (disk) disk.save(states,ledger,flagged);
   if (dir) await receipts(dir,ledger,pin);
   const open_periods=[...states].filter(([,s])=>s.activeCount).map(([period,s])=>({period,active:s.activeCount}));
   const ok=!open_periods.length && (!strict || !flagged);

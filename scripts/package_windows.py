@@ -10,12 +10,15 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 API = "_build/js/release/build/src/api/api.js"
-HOST = ("cli.mjs", "monitor.mjs", "monitor-external.mjs", "trace-external.mjs", "manifest-external.mjs", "disk-csv.mjs", "manifest.mjs", "trace.mjs", "diagnose-external.mjs", "external.mjs", "spill.mjs", "index-snapshot.mjs", "snapshot-store.mjs")
+HOST = ("cli.mjs", "monitor.mjs", "monitor-external.mjs", "monitor-state.mjs", "trace-external.mjs", "manifest-external.mjs", "disk-csv.mjs", "manifest.mjs", "trace.mjs", "diagnose-external.mjs", "external.mjs", "spill.mjs", "index-snapshot.mjs", "snapshot-store.mjs")
 DIAGNOSIS_DOCS = (
     "docs/MONITOR-SCALE.md", "docs/CSV-MONITOR.md", "docs/DELIVERY-SCALE.md",
     "docs/CSV-TRACE.md", "docs/CSV-MANIFEST.md", "docs/CSV-EXTERNAL-DIAGNOSIS.md",
     "docs/zh/windows.md", "docs/benchmarks/monitor-0.34.0.jsonl",
-    "docs/benchmarks/monitor-burst-0.34.0.json", "docs/benchmarks/monitor-transit-0.34.0.json",
+    "docs/benchmarks/monitor-burst-0.34.0.json", "docs/benchmarks/monitor-transit-0.35.0.json",
+    "docs/MONITOR-INCREMENTAL.md", "docs/MONITOR-CAUSES.md", "docs/MONITOR-PEERS.md",
+    "docs/benchmarks/monitor-incremental-0.35.0.jsonl", "docs/benchmarks/monitor-peers-0.35.0.json",
+    "examples/cause-consumer/main.mbt", "examples/cause-consumer/moon.pkg",
     "docs/benchmarks/delivery-0.33.0.jsonl",
     "examples/window-consumer/main.mbt", "examples/window-consumer/moon.pkg",
     "examples/history-consumer/main.mbt", "examples/history-consumer/moon.pkg",

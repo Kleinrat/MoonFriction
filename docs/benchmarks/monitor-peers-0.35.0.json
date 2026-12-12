@@ -1,0 +1,802 @@
+{
+  "contract": {
+    "seed": 35129,
+    "products_per_region": 256,
+    "packages": {
+      "csv-diff": "1.2",
+      "dictdiffer": "0.9.0",
+      "duckdb": "1.3.2",
+      "frictionless": "5.21.0"
+    },
+    "inputs_sha256": "315b5ede5ebe0a49bd23656b050de5d898e05aaf65a6d6b6813b40d30426c61f",
+    "rows_by_delivery": [
+      3578,
+      3578,
+      3578,
+      3576,
+      3577,
+      3578,
+      3578,
+      3578,
+      3578,
+      3578,
+      3578
+    ],
+    "deliveries": [
+      "2026-12-01#0",
+      "2026-12-02#0",
+      "2026-12-03#0",
+      "2026-12-04#0",
+      "2026-12-04#1",
+      "2026-12-04#2",
+      "2026-12-05#0",
+      "2026-12-05#1",
+      "2026-12-06#0",
+      "2026-12-06#1",
+      "2026-12-07#0"
+    ],
+    "labels": [
+      {
+        "missing": [],
+        "direct": [],
+        "downstream": [],
+        "physical": [],
+        "volume": [],
+        "status": "warming_up",
+        "previous": [],
+        "resolved": []
+      },
+      {
+        "missing": [],
+        "direct": [],
+        "downstream": [],
+        "physical": [],
+        "volume": [],
+        "status": "warming_up",
+        "previous": [],
+        "resolved": []
+      },
+      {
+        "missing": [],
+        "direct": [],
+        "downstream": [],
+        "physical": [],
+        "volume": [],
+        "status": "warming_up",
+        "previous": [],
+        "resolved": []
+      },
+      {
+        "missing": [
+          [
+            "north",
+            "000236"
+          ],
+          [
+            "south",
+            "000008"
+          ]
+        ],
+        "direct": [
+          [
+            "north",
+            "000236",
+            "O236-0"
+          ],
+          [
+            "north",
+            "000236",
+            "O236-1"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-0"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-1"
+          ]
+        ],
+        "downstream": [
+          [
+            "north",
+            "000236",
+            "O236-0",
+            "PO236-0-0"
+          ],
+          [
+            "north",
+            "000236",
+            "O236-0",
+            "PO236-0-1"
+          ],
+          [
+            "north",
+            "000236",
+            "O236-1",
+            "PO236-1-0"
+          ],
+          [
+            "north",
+            "000236",
+            "O236-1",
+            "PO236-1-1"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-0",
+            "PO264-0-0"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-0",
+            "PO264-0-1"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-1",
+            "PO264-1-0"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-1",
+            "PO264-1-1"
+          ]
+        ],
+        "physical": [
+          [
+            "orders",
+            "O236-0",
+            920,
+            921
+          ],
+          [
+            "orders",
+            "O236-1",
+            630,
+            631
+          ],
+          [
+            "orders",
+            "O264-0",
+            523,
+            523
+          ],
+          [
+            "orders",
+            "O264-1",
+            63,
+            63
+          ],
+          [
+            "parcels",
+            "PO236-0-0",
+            1339,
+            1339
+          ],
+          [
+            "parcels",
+            "PO236-0-1",
+            2016,
+            2016
+          ],
+          [
+            "parcels",
+            "PO236-1-0",
+            959,
+            959
+          ],
+          [
+            "parcels",
+            "PO236-1-1",
+            778,
+            778
+          ],
+          [
+            "parcels",
+            "PO264-0-0",
+            81,
+            81
+          ],
+          [
+            "parcels",
+            "PO264-0-1",
+            328,
+            328
+          ],
+          [
+            "parcels",
+            "PO264-1-0",
+            301,
+            301
+          ],
+          [
+            "parcels",
+            "PO264-1-1",
+            1419,
+            1419
+          ],
+          [
+            "products",
+            "north",
+            "000236",
+            183,
+            184
+          ],
+          [
+            "products",
+            "south",
+            "000008",
+            163,
+            163
+          ]
+        ],
+        "volume": [
+          "north",
+          "south",
+          "total"
+        ],
+        "status": "alert",
+        "previous": [],
+        "resolved": []
+      },
+      {
+        "missing": [
+          [
+            "south",
+            "000008"
+          ]
+        ],
+        "direct": [
+          [
+            "south",
+            "000008",
+            "O264-0"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-1"
+          ]
+        ],
+        "downstream": [
+          [
+            "south",
+            "000008",
+            "O264-0",
+            "PO264-0-0"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-0",
+            "PO264-0-1"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-1",
+            "PO264-1-0"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-1",
+            "PO264-1-1"
+          ]
+        ],
+        "physical": [
+          [
+            "orders",
+            "O264-0",
+            532,
+            532
+          ],
+          [
+            "orders",
+            "O264-1",
+            519,
+            519
+          ],
+          [
+            "parcels",
+            "PO264-0-0",
+            917,
+            917
+          ],
+          [
+            "parcels",
+            "PO264-0-1",
+            2073,
+            2073
+          ],
+          [
+            "parcels",
+            "PO264-1-0",
+            775,
+            775
+          ],
+          [
+            "parcels",
+            "PO264-1-1",
+            882,
+            882
+          ],
+          [
+            "products",
+            "south",
+            "000008",
+            163,
+            163
+          ]
+        ],
+        "volume": [
+          "south",
+          "total"
+        ],
+        "status": "partial_recovery",
+        "previous": [],
+        "resolved": [
+          [
+            "missing",
+            "north",
+            "000236"
+          ],
+          [
+            "reference",
+            "O236-0"
+          ],
+          [
+            "reference",
+            "O236-1"
+          ],
+          [
+            "volume",
+            "north"
+          ]
+        ]
+      },
+      {
+        "missing": [],
+        "direct": [],
+        "downstream": [],
+        "physical": [],
+        "volume": [],
+        "status": "recovered",
+        "previous": [],
+        "resolved": [
+          [
+            "missing",
+            "south",
+            "000008"
+          ],
+          [
+            "reference",
+            "O264-0"
+          ],
+          [
+            "reference",
+            "O264-1"
+          ],
+          [
+            "volume",
+            "south"
+          ],
+          [
+            "volume",
+            "total"
+          ]
+        ]
+      },
+      {
+        "missing": [
+          [
+            "north",
+            "000236"
+          ],
+          [
+            "south",
+            "000008"
+          ]
+        ],
+        "direct": [
+          [
+            "north",
+            "000236",
+            "O236-0"
+          ],
+          [
+            "north",
+            "000236",
+            "O236-1"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-0"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-1"
+          ]
+        ],
+        "downstream": [
+          [
+            "north",
+            "000236",
+            "O236-0",
+            "PO236-0-0"
+          ],
+          [
+            "north",
+            "000236",
+            "O236-0",
+            "PO236-0-1"
+          ],
+          [
+            "north",
+            "000236",
+            "O236-1",
+            "PO236-1-0"
+          ],
+          [
+            "north",
+            "000236",
+            "O236-1",
+            "PO236-1-1"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-0",
+            "PO264-0-0"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-0",
+            "PO264-0-1"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-1",
+            "PO264-1-0"
+          ],
+          [
+            "south",
+            "000008",
+            "O264-1",
+            "PO264-1-1"
+          ]
+        ],
+        "physical": [
+          [
+            "orders",
+            "O236-0",
+            938,
+            939
+          ],
+          [
+            "orders",
+            "O236-1",
+            990,
+            991
+          ],
+          [
+            "orders",
+            "O264-0",
+            865,
+            865
+          ],
+          [
+            "orders",
+            "O264-1",
+            788,
+            788
+          ],
+          [
+            "parcels",
+            "PO236-0-0",
+            1386,
+            1386
+          ],
+          [
+            "parcels",
+            "PO236-0-1",
+            167,
+            167
+          ],
+          [
+            "parcels",
+            "PO236-1-0",
+            398,
+            398
+          ],
+          [
+            "parcels",
+            "PO236-1-1",
+            432,
+            432
+          ],
+          [
+            "parcels",
+            "PO264-0-0",
+            572,
+            572
+          ],
+          [
+            "parcels",
+            "PO264-0-1",
+            604,
+            605
+          ],
+          [
+            "parcels",
+            "PO264-1-0",
+            1662,
+            1662
+          ],
+          [
+            "parcels",
+            "PO264-1-1",
+            1663,
+            1663
+          ],
+          [
+            "products",
+            "north",
+            "000236",
+            215,
+            216
+          ],
+          [
+            "products",
+            "south",
+            "000008",
+            411,
+            411
+          ]
+        ],
+        "volume": [],
+        "status": "recurring",
+        "previous": [
+          [
+            "missing",
+            "north",
+            "000236",
+            "2026-12-04#0"
+          ],
+          [
+            "missing",
+            "south",
+            "000008",
+            "2026-12-04#1"
+          ],
+          [
+            "reference",
+            "O236-0",
+            "2026-12-04#0"
+          ],
+          [
+            "reference",
+            "O236-1",
+            "2026-12-04#0"
+          ],
+          [
+            "reference",
+            "O264-0",
+            "2026-12-04#1"
+          ],
+          [
+            "reference",
+            "O264-1",
+            "2026-12-04#1"
+          ]
+        ],
+        "resolved": []
+      },
+      {
+        "missing": [],
+        "direct": [],
+        "downstream": [],
+        "physical": [],
+        "volume": [],
+        "status": "recovered",
+        "previous": [],
+        "resolved": [
+          [
+            "missing",
+            "north",
+            "000236"
+          ],
+          [
+            "missing",
+            "south",
+            "000008"
+          ],
+          [
+            "reference",
+            "O236-0"
+          ],
+          [
+            "reference",
+            "O236-1"
+          ],
+          [
+            "reference",
+            "O264-0"
+          ],
+          [
+            "reference",
+            "O264-1"
+          ]
+        ]
+      },
+      {
+        "missing": [
+          [
+            "north",
+            "000228"
+          ]
+        ],
+        "direct": [],
+        "downstream": [],
+        "physical": [
+          [
+            "products",
+            "north",
+            "000228",
+            282,
+            282
+          ]
+        ],
+        "volume": [],
+        "status": "alert",
+        "previous": [],
+        "resolved": []
+      },
+      {
+        "missing": [],
+        "direct": [],
+        "downstream": [],
+        "physical": [],
+        "volume": [],
+        "status": "recovered",
+        "previous": [],
+        "resolved": [
+          [
+            "missing",
+            "north",
+            "000228"
+          ]
+        ]
+      },
+      {
+        "missing": [],
+        "direct": [],
+        "downstream": [],
+        "physical": [],
+        "volume": [],
+        "status": "normal",
+        "previous": [],
+        "resolved": []
+      }
+    ],
+    "peers": {
+      "csv-diff": {
+        "fields": [
+          "missing"
+        ],
+        "verified_sha256": "3709f33a18063efe3d0344902bcb25b8d76c4c7d8163a28e354c0be552dac888"
+      },
+      "frictionless": {
+        "fields": [
+          "direct"
+        ],
+        "verified_sha256": "5308878fe2fce906300253c3fc079f6106b1ee2493e317e79d59f694c8df3c9f"
+      },
+      "duckdb+python": {
+        "fields": [
+          "missing",
+          "direct",
+          "downstream",
+          "physical",
+          "volume",
+          "status",
+          "previous",
+          "resolved"
+        ],
+        "verified_sha256": "bfb9d1f0d0186c38611b24907dc56e2b806159ac02abb38658378929a5efe4d2"
+      },
+      "moonfriction": {
+        "fields": [
+          "missing",
+          "direct",
+          "downstream",
+          "physical",
+          "volume",
+          "status",
+          "previous",
+          "resolved"
+        ],
+        "verified_sha256": "bfb9d1f0d0186c38611b24907dc56e2b806159ac02abb38658378929a5efe4d2"
+      }
+    }
+  },
+  "measurements": {
+    "csv-diff": {
+      "seconds": [
+        0.0671,
+        0.0693,
+        0.0707,
+        0.0708
+      ],
+      "peak_rss_mib": [
+        18.78,
+        18.8,
+        18.83,
+        18.89
+      ],
+      "median_seconds": 0.07
+    },
+    "frictionless": {
+      "seconds": [
+        0.6973,
+        0.7058,
+        0.7032,
+        0.6963
+      ],
+      "peak_rss_mib": [
+        49.61,
+        49.53,
+        49.64,
+        49.58
+      ],
+      "median_seconds": 0.7003
+    },
+    "duckdb+python": {
+      "seconds": [
+        0.1715,
+        0.1724,
+        0.1727,
+        0.1719
+      ],
+      "peak_rss_mib": [
+        49.41,
+        49.28,
+        49.2,
+        49.23
+      ],
+      "median_seconds": 0.1721
+    },
+    "moonfriction": {
+      "seconds": [
+        0.2182,
+        0.2252,
+        0.2225,
+        0.2258
+      ],
+      "peak_rss_mib": [
+        79.48,
+        79.27,
+        79.53,
+        78.83
+      ],
+      "median_seconds": 0.2238
+    }
+  },
+  "repeats": 4,
+  "machine": "arm64",
+  "os": "Darwin",
+  "python": "3.9.6",
+  "node": "v24.22.3",
+  "csv_bytes": 1039167
+}

@@ -1,0 +1,85 @@
+{
+  "external_and_ram_agree": true,
+  "incremental_matches_full": true,
+  "controlled_patterns": [
+    "volume_drop"
+  ],
+  "source": "MBTA archived stops.txt, January 2025",
+  "original": [
+    {
+      "date": "2025-01-03",
+      "rows": 10216,
+      "by_type": {
+        "0": 7779,
+        "1": 269,
+        "2": 320,
+        "3": 1848
+      },
+      "sha256": "61f4dbc7d1e43a6c032f90a41ba20e84e79a565be7aac64bff218743af8ae23b"
+    },
+    {
+      "date": "2025-01-10",
+      "rows": 10211,
+      "by_type": {
+        "0": 7774,
+        "1": 269,
+        "2": 320,
+        "3": 1848
+      },
+      "sha256": "5e328c82fc9f00186a08b2e4528cfb02b15891ae6ed3ad207a814d464b8ddde3"
+    },
+    {
+      "date": "2025-01-17",
+      "rows": 10211,
+      "by_type": {
+        "0": 7774,
+        "1": 269,
+        "2": 320,
+        "3": 1848
+      },
+      "sha256": "bf7ec9885f6861ebd76d798580bc661411d8506ba07c98ad2fc8099b878193da"
+    },
+    {
+      "date": "2025-01-24",
+      "rows": 10228,
+      "by_type": {
+        "0": 7791,
+        "1": 269,
+        "2": 320,
+        "3": 1848
+      },
+      "sha256": "3090481c4590ec62750ce495e26b20f577b93a69ede5512658a341c086d2b83f"
+    },
+    {
+      "date": "2025-01-31",
+      "rows": 10228,
+      "by_type": {
+        "0": 7791,
+        "1": 269,
+        "2": 320,
+        "3": 1848
+      },
+      "sha256": "ae8cde850b457c869f70cee271186e8efb41be4579891b3dda1e2f543b2cfdf3"
+    }
+  ],
+  "original_alerts": 0,
+  "test": "controlled omission, not an upstream error",
+  "controlled_removed": 50,
+  "day": "2025-01-24",
+  "finding": {
+    "group": [
+      "3"
+    ],
+    "observed": 1798,
+    "median": 1848,
+    "mad": 0,
+    "drop": 50,
+    "alert": true
+  },
+  "controlled_status": [
+    "alert",
+    "recovered",
+    "normal"
+  ],
+  "original_last_status": "normal"
+}

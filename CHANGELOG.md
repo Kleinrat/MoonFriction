@@ -1,5 +1,11 @@
 # 更新记录
 
+## 0.35.0 — 2026-12-12
+
+- [增量监控](docs/MONITOR-INCREMENTAL.md)新增 `--external --state-dir DIR`，校验历史输入和索引摘要后续算。覆盖中断、冲突写入、同日补交、复发和状态损坏。保留全量模式与原有回执格式。
+- [异常归因](docs/MONITOR-CAUSES.md)新增 MoonBit 证据和解释接口，内存与磁盘报告列明事实、可能原因和排查步骤。验证等量替换、连续缺号、多重断链和大于明细上限的计数。
+- [四种方法对照](docs/MONITOR-PEERS.md)在同一组 11 次交付上核对 csv-diff、Frictionless、DuckDB 与 Python、MoonFriction 的结果。增加五期公交数据的增量对照和千万行合成数据记录。
+
 ## 0.34.0 — 2026-12-12
 
 - [连续交付监控](docs/CSV-MONITOR.md)新增 `--external`。用临时磁盘索引处理大表，跨期保留异常历史，按完整计数识别恢复和复发。完整明细仍可使用原有小表模式。两种模式共用规则与回执。

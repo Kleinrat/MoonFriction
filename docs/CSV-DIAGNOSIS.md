@@ -21,7 +21,7 @@
 
 ## 命令行复验
 
-源码目录先运行 `moon update` 与 `sh scripts/build.sh`。也可直接使用[离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.34.0/MoonFriction-0.34.0-transit-replay.zip)中的已编译程序。Windows 便携包把命令开头的 `node scripts/cli.mjs` 换成 `.\moonfriction.cmd` 即可。
+源码目录先运行 `moon update` 与 `sh scripts/build.sh`。也可直接使用[离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.35.0/MoonFriction-0.35.0-transit-replay.zip)中的已编译程序。Windows 便携包把命令开头的 `node scripts/cli.mjs` 换成 `.\moonfriction.cmd` 即可。
 
 ```sh
 node scripts/cli.mjs csv diagnose examples/store-counts/before.csv examples/store-counts/after.csv --key 流水号 --group 商品
@@ -56,6 +56,6 @@ node scripts/cli.mjs csv diagnose examples/store-counts/before.csv examples/stor
 
 ## 独立验证和库接入
 
-在源码或离线复验包中运行 `python3 scripts/test_csv_diagnosis.py`。Python 标准库独立解析 CSV，用 SQLite 连接两期快照，核对分组收支、实际行号、引用状态和归因。源码还提供[独立 MoonBit 程序](https://github.com/Kleinrat/MoonFriction/blob/v0.34.0/examples/diagnosis-consumer/main.mbt)。运行 `moon run examples/diagnosis-consumer --target js`，输出 0 个计数提醒，随后指出上期第 2 行的 001 消失并影响订单 A。
+在源码或离线复验包中运行 `python3 scripts/test_csv_diagnosis.py`。Python 标准库独立解析 CSV，用 SQLite 连接两期快照，核对分组收支、实际行号、引用状态和归因。源码还提供[独立 MoonBit 程序](https://github.com/Kleinrat/MoonFriction/blob/v0.35.0/examples/diagnosis-consumer/main.mbt)。运行 `moon run examples/diagnosis-consumer --target js`，输出 0 个计数提醒，随后指出上期第 2 行的 001 消失并影响订单 A。
 
 [真实赛果复验](https://kleinrat.github.io/MoonFriction/austria/)使用已知更正版作基准，反向检查上游历史文件。下载结果中的 `diagnosisAgainstCorrected` 可逐条核对缺少的 11 场比赛、四个地点和更正版行号。此例没有订单表，亦不代表在更正公布前就能独立发现漏报。

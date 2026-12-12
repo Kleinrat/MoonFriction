@@ -46,8 +46,18 @@ def replay(directory):
             assert ram['flagged_deliveries']==disk['flagged_deliveries']
             assert len(disk['timeline'])==len(ram['timeline'])
             for x,y in zip(ram['timeline'],disk['timeline']):
-                for k in ['period','baseline','delivery','rows','input_sha256','volume','active_count','status']:
+                for k in ['period','baseline','delivery','rows','input_sha256','volume','active_count','status','causes']:
                     assert x[k]==y[k], (k,x['delivery'])
+            state = work / f"state-{len(plan['snapshots'])}"
+            path.write_text(json.dumps(dict(plan,snapshots=plan['snapshots'][:4])),encoding='utf-8')
+            options = ('--external','--memory-mib',1,'--state-dir',state)
+            run(path, int(disk['timeline'][3]['status']=='alert'), *options)
+            path.write_text(json.dumps(plan),encoding='utf-8')
+            resumed=run(path,0,*options)
+            counters=resumed.pop('incremental')
+            assert counters['reused_deliveries']==4
+            assert counters['computed_deliveries']==len(plan['snapshots'])-4
+            assert resumed==disk
             return disk
         normal=both()
         assert len(observed)==5 and not normal['flagged_deliveries']
@@ -78,7 +88,8 @@ def replay(directory):
         assert drop['median']==baseline and drop['drop']==50
         assert repair['baseline']==alert['baseline']
         assert next_period['baseline'][-1]==repair['delivery']
-        return dict(external_and_ram_agree=True,source='MBTA archived stops.txt, January 2025',original=observed,
+        return dict(external_and_ram_agree=True,incremental_matches_full=True,
+                    controlled_patterns=[i['pattern'] for i in alert['causes']['findings']],source='MBTA archived stops.txt, January 2025',original=observed,
                     original_alerts=normal['flagged_deliveries'],test='controlled omission, not an upstream error',
                     controlled_removed=skipped,day=frame['date'],finding=drop,
                     controlled_status=[r['status'] for r in (alert,repair,next_period)],

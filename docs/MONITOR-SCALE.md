@@ -4,7 +4,7 @@
 
 ## 运行
 
-下载 [0.34.0 离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.34.0/MoonFriction-0.34.0-transit-replay.zip) 并解压，使用包含 `node:sqlite` 的 Node.js 24。源码用户先运行 `moon update` 和 `sh scripts/build.sh`。Windows 用户也可使用 [x64 命令包](zh/windows.md)。
+下载 [0.35.0 离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.35.0/MoonFriction-0.35.0-transit-replay.zip) 并解压，使用包含 `node:sqlite` 的 Node.js 24。源码用户先运行 `moon update` 和 `sh scripts/build.sh`。Windows 用户也可使用 [x64 命令包](zh/windows.md)。
 
 ```sh
 node scripts/cli.mjs csv monitor examples/csv-monitor/plan.json --external --memory-mib 16 --history receipts > report.json
@@ -29,6 +29,8 @@ python3 scripts/benchmark_monitor_scale.py --sizes 10000 1000000 10000000 > moni
 python3 scripts/benchmark_monitor_burst.py --rows 1000000 > burst.json
 ```
 
+下面两组历史测量来自 0.34.0。0.35.0 加入了可选持久化，见[增量与全量对照](MONITOR-INCREMENTAL.md)。
+
 **八次交付。** 四份不同的订单文件构成八个快照，发运和包裹表各有三条记录。按租户与订单编号组成主键。前三次使用同一完整文件建立基线，第四天依次漏交两条、补交一条、补全。第五天用两条新记录替换原编号，保持总量和分区数量不变，最后恢复原文件。
 
 在千万行测试中，B 租户的 `04999997` 占物理第 10,000,000 至 10,000,001 行，`04999998` 占第 10,000,002 行。首次缺失时，两条发运记录直接断链，两条包裹记录有潜在影响。补交一条后仍有一条发运断链。等量替换时，两个旧编号再次缺失。Python 使用 `csv` 流式读取四份文件，独立核对编号、物理行、数量、关联路径、复发和历史摘要链。输出中 `python_csv_verified` 和 `receipts_verified` 应均为真。
@@ -46,6 +48,6 @@ python3 scripts/benchmark_monitor_burst.py --rows 1000000 > burst.json
 ## 资源取舍
 
 - MoonBit 解析 CSV，识别记录身份和引用，使用[单窗口统计](../examples/window-consumer/main.mbt)计算中位数与绝对偏差中位数。Node.js 把键、行范围、引用和问题历史存入临时 SQLite 库。按分组有序归并，为历史缺席的组补零，避免把全部分组装入内存。
-- 每个周期保留最近两个合格版本的行索引以处理同日修订，更早的窗口成员仅保留分组计数。复用前检查输入摘要。同一进程结束后删除临时库，下次从原文件重新回放。输出按交付分段写入，先完成全部校验和回执核对。
+- 每个周期保留最近两个合格版本的行索引以处理同日修订，更早的窗口成员仅保留分组计数。复用前检查输入摘要。默认在进程结束后删除临时库，下次从原文件重新回放。加 `--state-dir` 可以保留检查点。输出按交付分段写入，先完成全部校验和回执核对。
 - `--memory-mib` 取 1–256，默认 4，调节数据库缓存和单条记录缓冲。进程还需要 V8 和 SQLite 工作内存。单条 CSV 记录扫描上限为 `65536 × max(1, floor(M/4))` 个 Unicode 码点，单行投影键、分组及引用合计最多 M MiB。物理行号最大 2,147,483,647。
 - 临时空间随不同键的数量、活跃周期、关联展开和异常历史增长。先在目标机器小规模试跑，预留输入及临时空间。大量多对多影响可能比示例更慢、更占磁盘。异常中断后检查临时目录是否有残留。计划大小、交付次数和表关系数量仍受[计划限制](CSV-MONITOR.md)约束。

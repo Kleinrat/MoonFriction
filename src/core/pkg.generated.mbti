@@ -29,6 +29,8 @@ pub fn diff_table_schemas(TableSchema, TableSchema) -> Array[SchemaChange]
 
 pub fn encode_csv_record(Array[String]) -> String
 
+pub fn explain_monitor_causes(MonitorCauseFacts) -> Result[MonitorCauseReview, String]
+
 pub fn field(String, FieldType) -> Field
 
 pub fn infer_table_schema(Array[String], Array[Array[String]], sample_limit? : Int32, missing_values? : Array[String]) -> SchemaInference
@@ -36,6 +38,8 @@ pub fn infer_table_schema(Array[String], Array[Array[String]], sample_limit? : I
 pub fn input_from_csv(String, String, dialect? : CsvDialect) -> Result[InputTable, String]
 
 pub fn input_from_json(String, String) -> Result[JsonInputTable, String]
+
+pub fn inspect_csv_delivery(Array[TraceTableInput], Array[TraceRelationship], Array[String], Array[VolumeSample], stable_keys? : Bool, watch? : Array[ReferenceWatch], min_history? : Int32, min_drop? : Int32, mad_multiplier? : Int32) -> Result[CsvDeliveryEvidence, String]
 
 pub fn kind_label(FieldType) -> String
 
@@ -144,6 +148,14 @@ pub(all) struct CsvChangedRow {
   new_lines : (Int32, Int32)
   fields : Array[CsvFieldChange]
 }
+
+pub(all) struct CsvDeliveryEvidence {
+  stable_keys : Bool
+  step : CsvMonitorStep
+  moved_keys : Int32
+  all_keys_missing_groups : Int32
+}
+pub fn CsvDeliveryEvidence::explain(Self, has_baseline? : Bool, pending_missing_keys? : Array[Array[String]], resolved? : Int32, recurring? : Int32) -> Result[MonitorCauseReview, String]
 
 pub(all) struct CsvDependents {
   before : LookupTable
@@ -657,6 +669,53 @@ pub(all) struct ManifestVerification {
   prefix_truncation_candidate : Bool
 }
 pub fn ManifestVerification::is_clean(Self) -> Bool
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct MonitorCauseFacts {
+  stable_keys : Bool
+  has_baseline : Bool
+  volume_ready : Bool
+  total_drop : Bool
+  examples_truncated : Bool
+  old_rows : Int32
+  rows : Int32
+  added : Int32
+  missing : Int32
+  missing_sequences : Int32
+  disappeared_keys : Int32
+  all_keys_missing_groups : Int32
+  moved_keys : Int32
+  volume_drops : Int32
+  empty_groups : Int32
+  blank_keys : Int32
+  duplicate_keys : Int32
+  target_removed : Int32
+  source_added : Int32
+  reference_changed : Int32
+  already_missing : Int32
+  ambiguous_target : Int32
+  potential_rows : Int32
+  unverified_references : Int32
+  unverified_missing_keys : Int32
+  active_count : Int32
+  resolved : Int32
+  recurring : Int32
+}
+
+#derive(@json.ToJson)
+pub(all) struct MonitorCauseFinding {
+  pattern : String
+  evidence : Array[String]
+  observation : String
+  hypothesis : String?
+  next_check : String
+}
+
+#derive(@json.ToJson)
+pub(all) struct MonitorCauseReview {
+  facts : MonitorCauseFacts
+  findings : Array[MonitorCauseFinding]
+}
 
 #derive(@debug.Debug)
 pub(all) struct NumericFormat {

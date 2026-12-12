@@ -23,7 +23,7 @@ pub fn monitor_csv_json(session : CsvTraceInput, options : String) -> String {
     Err(e) => return lookup_error(e)
   }
   match
-    @core.monitor_csv_step(
+    @core.inspect_csv_delivery(
       tables,
       config.relationships,
       config.groups,
@@ -34,7 +34,15 @@ pub fn monitor_csv_json(session : CsvTraceInput, options : String) -> String {
       min_drop=config.min_drop,
       mad_multiplier=config.mad_multiplier,
     ) {
-    Ok(report) => comparison_report(report.is_clean(), @json.to_json(report))
+    Ok(detail) =>
+      (
+        {
+          "ok": detail.step.is_clean(),
+          "complete": true,
+          "report": @json.to_json(detail.step),
+          "moved_keys": detail.moved_keys,
+          "all_keys_missing_groups": detail.all_keys_missing_groups,
+        } : Json).stringify()
     Err(e) => lookup_error(e)
   }
 }

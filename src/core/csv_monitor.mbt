@@ -193,6 +193,46 @@ pub fn monitor_csv_step(
   min_drop~ : Int32 = 1,
   mad_multiplier~ : Int32 = 3,
 ) -> Result[CsvMonitorStep, String] {
+  match
+    inspect_csv_delivery(
+      tables,
+      relationships,
+      groups,
+      previous,
+      stable_keys~,
+      watch~,
+      min_history~,
+      min_drop~,
+      mad_multiplier~,
+    ) {
+    Ok(detail) => Ok(detail.step)
+    Err(e) => Err(e)
+  }
+}
+
+///|
+/// Additional counts from the same identity comparison as the original step.
+/// Only comparable, unique primary keys are eligible for a confirmed move.
+pub(all) struct CsvDeliveryEvidence {
+  stable_keys : Bool
+  step : CsvMonitorStep
+  moved_keys : Int32
+  all_keys_missing_groups : Int32
+}
+
+///|
+/// Preserve monitor_csv_step's result layout for existing consumers.
+pub fn inspect_csv_delivery(
+  tables : Array[TraceTableInput],
+  relationships : Array[TraceRelationship],
+  groups : Array[String],
+  previous : Array[VolumeSample],
+  stable_keys~ : Bool = true,
+  watch~ : Array[ReferenceWatch] = [],
+  min_history~ : Int32 = 3,
+  min_drop~ : Int32 = 1,
+  mad_multiplier~ : Int32 = 3,
+) -> Result[CsvDeliveryEvidence, String] {
   if tables.is_empty() {
     return Err("Expected a primary table")
   }
@@ -216,11 +256,19 @@ pub fn monitor_csv_step(
     Ok(value) => value
     Err(e) => return Err(e)
   }
+  let mut moved_keys = 0
+  let mut all_keys_missing_groups = 0
   let missing = if stable_keys {
     let diagnosis = match
       diagnose_csv_versions(main.before, main.after, main.keys, groups) {
       Ok(value) => value
       Err(e) => return Err(e)
+    }
+    moved_keys = diagnosis.moved.length()
+    for b in diagnosis.balances {
+      if b.old_count > 0 && b.new_count == 0 && b.missing == b.old_count {
+        all_keys_missing_groups += 1
+      }
     }
     diagnosis.missing
   } else {
@@ -238,7 +286,12 @@ pub fn monitor_csv_step(
     Ok(x) => x
     Err(e) => return Err(e)
   }
-  Ok({ sample, volume, missing, missing_sequences, trace, unverified, })
+  Ok({
+    stable_keys,
+    step: { sample, volume, missing, missing_sequences, trace, unverified, },
+    moved_keys,
+    all_keys_missing_groups,
+  })
 }
 
 ///|

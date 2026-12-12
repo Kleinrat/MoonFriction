@@ -94,6 +94,11 @@ try {
         $onDisk = Run-Cli 0 @('csv','monitor',(Join-Path $app 'examples/csv-monitor/plan.json'),'--external','--memory-mib','1','--history',(Join-Path $work '历史'),'--expect-history',$timeline.history_sha256)
         Require ($onDisk.mode -eq 'external' -and $onDisk.history_sha256 -eq $timeline.history_sha256) 'Disk replay lost the pinned history'
         Require ($onDisk.timeline[3].counts.affected_pairs -eq 4 -and $onDisk.timeline[7].status -eq 'recurring' -and $onDisk.timeline[8].status -eq 'recovered') 'Disk replay lost affected pairs or recurrence'
+        $resumeArgs = @('csv','monitor',(Join-Path $app 'examples/csv-monitor/plan.json'),'--external','--state-dir',(Join-Path $work 'state'))
+        $firstPass = Run-Cli 0 $resumeArgs
+        $reused = Run-Cli 0 $resumeArgs
+        Require ($firstPass.incremental.computed_deliveries -eq 9 -and $reused.incremental.reused_deliveries -eq 9) 'Checkpoint did not survive restart'
+        Require ($reused.history_sha256 -eq $timeline.history_sha256 -and $reused.timeline[7].causes.findings.pattern -contains 'recurring') 'Lost verified history or anomaly explanation'
         $childFiles = @((Join-Path $stores 'before-orders.csv'), (Join-Path $stores 'after-orders.csv'))
         $diagnoseOptions = @('--key', '流水号', '--group', '商品', '--group', '门店')
         $childOptions = @('--child-key', '订单号', '--ref', '流水号')

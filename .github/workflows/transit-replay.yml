@@ -11,6 +11,11 @@ on:
       - 'scripts/replay_transit.py'
       - 'scripts/test_csv_counts.py'
       - 'scripts/test_csv_diagnosis.py'
+      - 'scripts/test_diagnosis_transit.py'
+      - 'scripts/diagnose-external.mjs'
+      - 'scripts/spill.mjs'
+      - 'src/core/disk_diagnosis.mbt'
+      - 'src/api/disk_diagnosis.mbt'
       - 'src/core/csv_diagnosis.mbt'
       - 'examples/store-counts/**'
       - 'scripts/benchmark_csv_counts.py'
@@ -56,6 +61,8 @@ jobs:
           python scripts/test_csv_versions.py --archives work/transit-replay --peer "$(command -v csv-diff)" > version-comparison.json
       - name: Compare all trip record counts with SQLite
         run: python scripts/test_csv_counts.py --archives work/transit-replay > csv-counts.json
+      - name: Verify stop-time identities and source lines with SQLite
+        run: python scripts/test_diagnosis_transit.py --archives work/transit-replay > mbta-diagnosis.json
       - name: Check out the 0.30.1 timing baseline
         uses: actions/checkout@v4
         with:
@@ -75,6 +82,7 @@ jobs:
             transit-replay.json
             version-comparison.json
             csv-counts.json
+            mbta-diagnosis.json
             csv-counts-performance.json
             csv-counts-notes-performance.json
             work/transit-replay-kit.zip

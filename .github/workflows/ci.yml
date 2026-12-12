@@ -53,6 +53,10 @@ jobs:
           python scripts/test_csv_versions.py
           python scripts/test_csv_counts.py
           python scripts/test_csv_diagnosis.py > csv-diagnosis.json
+          python scripts/test_csv_trace.py > csv-trace.json
+          python scripts/test_csv_manifest.py > csv-manifest.json
+          python scripts/test_diagnose_external.py > csv-diagnose-external.json
+          python scripts/replay_delivery.py
           node scripts/test_group_counts_stream.mjs
           node scripts/test_group_counts_retention.mjs
           node scripts/test_beginner.mjs
@@ -66,6 +70,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.30.1
           python scripts/test_embedding.py --upgrade-from 0.30.2
           python scripts/test_embedding.py --upgrade-from 0.30.7
+          python scripts/test_embedding.py --upgrade-from 0.31.0
           python scripts/test_foreign_key_mutation.py
           python scripts/benchmark_foreign_keys.py --sizes 1000 4000 8000 --repeat 3 > foreign-key-benchmark.json
       - name: Build and test the shareable CSV trial
@@ -155,6 +160,7 @@ jobs:
       - name: Full external validation and pinned MBTA data
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         run: |
+          python scripts/benchmark_diagnose_external.py --sizes 1000000 --cache > external-diagnosis.jsonl
           python scripts/benchmark_external.py --repeat 3 > external-full.json
           curl -fL --retry 2 https://cdn.mbtace.com/archive/20250131.zip -o "$RUNNER_TEMP/mbta.zip"
           python scripts/test_external_transit.py "$RUNNER_TEMP/mbta.zip" > external-transit.json
@@ -167,10 +173,14 @@ jobs:
             chinook-normalize.json
             csv-signature.json
             csv-diagnosis.json
+            csv-trace.json
+            csv-manifest.json
+            csv-diagnose-external.json
             row-rules.json
             foreign-key-benchmark.json
             relationship-plan.json
             external-*.json
+            external-*.jsonl
   action-bundle:
     runs-on: ubuntu-latest
     steps:
@@ -240,6 +250,10 @@ jobs:
           python scripts/test_csv_versions.py
           python scripts/test_csv_counts.py
           python scripts/test_csv_diagnosis.py > csv-diagnosis.json
+          python scripts/test_csv_trace.py > csv-trace.json
+          python scripts/test_csv_manifest.py > csv-manifest.json
+          python scripts/test_diagnose_external.py > csv-diagnose-external.json
+          python scripts/replay_delivery.py
           node scripts/test_group_counts_stream.mjs
           node scripts/test_group_counts_retention.mjs
           python scripts/test_reconcile_sarif.py

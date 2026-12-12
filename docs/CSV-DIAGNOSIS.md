@@ -21,7 +21,7 @@
 
 ## 命令行复验
 
-源码目录先运行 `moon update` 与 `sh scripts/build.sh`。也可直接使用[离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.31.0/MoonFriction-0.31.0-transit-replay.zip)中的已编译程序。Windows 便携包把命令开头的 `node scripts/cli.mjs` 换成 `.\moonfriction.cmd` 即可。
+源码目录先运行 `moon update` 与 `sh scripts/build.sh`。也可直接使用[离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.32.0/MoonFriction-0.32.0-transit-replay.zip)中的已编译程序。Windows 便携包把命令开头的 `node scripts/cli.mjs` 换成 `.\moonfriction.cmd` 即可。
 
 ```sh
 node scripts/cli.mjs csv diagnose examples/store-counts/before.csv examples/store-counts/after.csv --key 流水号 --group 商品
@@ -46,10 +46,16 @@ node scripts/cli.mjs csv diagnose examples/store-counts/before.csv examples/stor
 
 `impact` 在未传关联表时为 `null`。提供关联表时，`impact.findings` 列出两期引用值、状态、行号和原因。`target_removed` 才计入主表的直接影响清单。关联表自身重号或编号不完整的记录单列在 `impact.child_conflicts`。若这些冲突尚未处理，已归因的数量可能低于实际影响。
 
-命令行每份 CSV 上限 16 MiB，UTF-8、逗号分隔。两期在内存中按原文匹配，`001`、`1` 及带空白的编号各自独立。一次检查一组直接引用关系。两期都缺失的行无法从这两份文件推断。只关心非键列的修改可运行 `csv diff`，只需统计大表条数时用流式 `csv counts`。
+默认内存模式下，命令行每份 CSV 上限 16 MiB，UTF-8、逗号分隔。两期在内存中按原文匹配，`001`、`1` 及带空白的编号各自独立。一次检查一组直接引用关系。两期都缺失的行无法从这两份文件推断。只关心非键列的修改可运行 `csv diff`，只需统计大表条数时用流式 `csv counts`。
+
+## 按任务选择入口
+
+- 两份大表逐行对账可用 [外部排序模式](CSV-EXTERNAL-DIAGNOSIS.md)。用 `--external` 输出逐行 JSON，支持跨期复用索引。
+- 比较多组关联表可用 [csv trace](CSV-TRACE.md)。输出直接断链及潜在下游影响的最短路径。
+- 已知本批次交付目标可用 [csv manifest](CSV-MANIFEST.md)。接收端只需要清单和收到的文件。
 
 ## 独立验证和库接入
 
-在源码或离线复验包中运行 `python3 scripts/test_csv_diagnosis.py`。Python 标准库独立解析 CSV，用 SQLite 连接两期快照，核对分组收支、实际行号、引用状态和归因。源码还提供[独立 MoonBit 程序](https://github.com/Kleinrat/MoonFriction/blob/v0.31.0/examples/diagnosis-consumer/main.mbt)。运行 `moon run examples/diagnosis-consumer --target js`，输出 0 个计数提醒，随后指出上期第 2 行的 001 消失并影响订单 A。
+在源码或离线复验包中运行 `python3 scripts/test_csv_diagnosis.py`。Python 标准库独立解析 CSV，用 SQLite 连接两期快照，核对分组收支、实际行号、引用状态和归因。源码还提供[独立 MoonBit 程序](https://github.com/Kleinrat/MoonFriction/blob/v0.32.0/examples/diagnosis-consumer/main.mbt)。运行 `moon run examples/diagnosis-consumer --target js`，输出 0 个计数提醒，随后指出上期第 2 行的 001 消失并影响订单 A。
 
 [真实赛果复验](https://kleinrat.github.io/MoonFriction/austria/)使用已知更正版作基准，反向检查上游历史文件。下载结果中的 `diagnosisAgainstCorrected` 可逐条核对缺少的 11 场比赛、四个地点和更正版行号。此例没有订单表，亦不代表在更正公布前就能独立发现漏报。

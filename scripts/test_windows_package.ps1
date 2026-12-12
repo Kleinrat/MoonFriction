@@ -69,6 +69,17 @@ try {
         $loss = $byStore.report.changes[0]
         Require ($byStore.report.alert_count -eq 1 -and $loss.key[0] -ceq '001' -and $loss.key[1] -ceq '北店' -and $loss.delta -eq -2) 'Store loss hidden by product totals'
         $diagnoseFiles = @('csv', 'diagnose', (Join-Path $stores 'before.csv'), (Join-Path $stores 'after.csv'))
+        $lines = & $launcher @diagnoseFiles '--key' '流水号' '--group' '商品' '--external' '--memory-mib' '1'
+        $externalStatus = $LASTEXITCODE
+        $summary = $lines[-1] | ConvertFrom-Json
+        Require ($externalStatus -eq 1 -and $summary.complete -and $summary.missing -eq 2 -and $summary.alerts -eq 0) 'External diagnosis lost offset changes'
+        $graph = Run-Cli 1 @('csv','trace',(Join-Path $app 'examples/csv-trace/plan.json'))
+        Require ($graph.report.roots[0].affected.Count -eq 5) 'Dependency graph did not deduplicate paths'
+        $delivery = Join-Path $app 'examples/csv-manifest'
+        $checked = Run-Cli 0 @('csv','manifest','verify',(Join-Path $delivery 'manifest.json'),(Join-Path $delivery 'producer.csv'))
+        Require ($checked.file_match) 'Bundled producer bytes do not match manifest'
+        $brokenDelivery = Run-Cli 1 @('csv','manifest','verify',(Join-Path $delivery 'manifest.json'),(Join-Path $delivery 'received.csv'))
+        Require ($brokenDelivery.report.missing.Count -eq 4) 'Incomplete delivery was not diagnosed'
         $childFiles = @((Join-Path $stores 'before-orders.csv'), (Join-Path $stores 'after-orders.csv'))
         $diagnoseOptions = @('--key', '流水号', '--group', '商品', '--group', '门店')
         $childOptions = @('--child-key', '订单号', '--ref', '流水号')

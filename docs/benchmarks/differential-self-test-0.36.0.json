@@ -1,0 +1,52 @@
+{
+  "kind": "schema",
+  "input": {
+    "descriptor": {
+      "resources": [
+        {
+          "name": "data",
+          "path": "data.csv",
+          "schema": {
+            "fields": [
+              {
+                "name": "qty",
+                "type": "integer",
+                "constraints": {
+                  "required": true,
+                  "unique": false
+                }
+              }
+            ],
+            "missingValues": [
+              "",
+              "NA"
+            ]
+          }
+        }
+      ]
+    },
+    "resources": [
+      {
+        "name": "data",
+        "csv": "qty\r\nNA\r\n"
+      }
+    ]
+  },
+  "expected": {
+    "ok": false,
+    "errors": [
+      [
+        "data",
+        1,
+        "qty",
+        "required"
+      ]
+    ]
+  },
+  "actual": {
+    "ok": true,
+    "errors": []
+  },
+  "attempts": 3,
+  "injected": "drop-required"
+}

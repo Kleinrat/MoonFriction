@@ -24,14 +24,15 @@ def package(destination):
             "docs/benchmarks/diagnosis-mbta-0.32.0.json", "docs/CSV-DIAGNOSIS.md", *DIAGNOSIS_DOCS, *STORE_EXAMPLES,
         ]
     }
-    for name in (*HOST, "benchmark_monitor_incremental.py", "benchmark_monitor_peers.py",
+    for name in (*HOST, "test_row_delta.py", "test_row_blocks.mjs", "test_evidence.py", "benchmark_row_delta.py",
+                 "differential.py", "differential.mjs", "differential_cases.py", "requirements-reference.txt", "benchmark_monitor_incremental.py", "benchmark_monitor_peers.py",
                  "test_monitor_incremental.py", "test_monitor_causes.py", "test_monitor_peers.py",
                  "benchmark_monitor_scale.py", "benchmark_monitor_burst.py", "test_monitor_external.py",
                  "test_manifest_external.py", "test_trace_external.py", "test_csv_monitor.py",
                  "test_monitor_transit.py", "test_monitor_series.py", "benchmark_delivery_scale.py",
                  "benchmark_public.py", "test_public_benchmark.py", "test_diagnosis_transit.py", "replay_delivery.py", "test_csv_manifest.py", "test_csv_trace.py", "test_diagnose_external.py", "benchmark_diagnose_external.py", "benchmark_external.py", "compare_transit_replay.py", "replay_transit.py", "fetch_transit_replay.py", "test_transit_replay.py", "test_csv_counts.py", "test_csv_diagnosis.py"):
         files["scripts/" + name] = ROOT / "scripts" / name
-    for directory in ("examples/csv-monitor", "examples/public-benchmark", "examples/csv-trace", "examples/csv-manifest", "examples/transit-replay", "examples/store-counts", "third_party", "action/notices"):
+    for directory in ("examples/csv-evidence", "examples/csv-monitor", "examples/public-benchmark", "examples/csv-trace", "examples/csv-manifest", "examples/transit-replay", "examples/store-counts", "third_party", "action/notices"):
         for path in sorted((ROOT / directory).rglob("*")):
             if path.is_file():
                 files[path.relative_to(ROOT).as_posix()] = path
@@ -47,6 +48,7 @@ def package(destination):
                             "python3 scripts/benchmark_public.py 复验公开异常基准。\n"
                             "python3 scripts/test_csv_monitor.py 复验七天监控、补交和复发。\n"
                             "python3 scripts/test_monitor_external.py 对照内存与磁盘监控结果。\n"
+                            "逐行增量、身份复核与差分实验见 docs/ROW-DELTA.md、docs/CSV-EVIDENCE.md、docs/DIFFERENTIAL.md。\n"
                             "python3 scripts/test_monitor_incremental.py 检查断点续算，异常排查见 docs/MONITOR-CAUSES.md。\n"
                             "外部工具版本和可选安装说明见 docs/MONITOR-PEERS.md。\n"
                             "python3 scripts/benchmark_monitor_scale.py 在 macOS 或 Linux 上验证连续交付。\n"
@@ -64,13 +66,16 @@ def package(destination):
         subprocess.run([sys.executable, "scripts/test_transit_replay.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_csv_counts.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_csv_diagnosis.py"], cwd=extracted, check=True)
-        for name in ("test_csv_monitor", "test_monitor_external", "test_monitor_incremental", "test_monitor_causes",
+        subprocess.run(["node", "scripts/test_row_blocks.mjs"], cwd=extracted, check=True)
+        subprocess.run([sys.executable, "scripts/differential.py", "--quick", "--out", "diff"],
+                       cwd=extracted, check=True)
+        for name in ("test_row_delta", "test_evidence", "test_csv_monitor", "test_monitor_external", "test_monitor_incremental", "test_monitor_causes",
                      "test_monitor_peers", "test_csv_manifest", "test_csv_trace", "test_diagnose_external", "replay_delivery"):
             subprocess.run([sys.executable, f"scripts/{name}.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/benchmark_public.py", "--report", "evidence.json"],
                        cwd=extracted, check=True)
         if sys.platform.startswith(("darwin", "linux")):
-            for exercise in ("benchmark_monitor_scale", "benchmark_monitor_burst", "benchmark_monitor_incremental"):
+            for exercise in ("benchmark_row_delta", "benchmark_monitor_scale", "benchmark_monitor_burst", "benchmark_monitor_incremental"):
                 subprocess.run([sys.executable, f"scripts/{exercise}.py"], cwd=extracted, check=True)
             subprocess.run([sys.executable, "scripts/benchmark_delivery_scale.py"],
                            cwd=extracted, check=True)

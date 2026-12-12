@@ -60,6 +60,9 @@ jobs:
           python scripts/test_csv_monitor.py > csv-monitor.json
           python scripts/test_monitor_external.py > csv-monitor-external.json
           python scripts/test_monitor_incremental.py > monitor-incremental.json
+          node scripts/test_row_blocks.mjs
+          python scripts/test_row_delta.py
+          python scripts/test_evidence.py
           python scripts/test_monitor_causes.py > monitor-causes.json
           python scripts/test_diagnose_external.py > csv-diagnose-external.json
           python scripts/replay_delivery.py
@@ -80,6 +83,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.32.0
           python scripts/test_embedding.py --upgrade-from 0.33.0
           python scripts/test_embedding.py --upgrade-from 0.34.0
+          python scripts/test_embedding.py --upgrade-from 0.35.0
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl
           python scripts/test_monitor_series.py > monitor-series.json
@@ -181,6 +185,7 @@ jobs:
         run: |
           python scripts/benchmark_monitor_scale.py --sizes 1000000 > external-monitor.jsonl
           python scripts/benchmark_monitor_incremental.py --sizes 1000000 > external-incremental.jsonl
+          python scripts/benchmark_row_delta.py --sizes 1000000 > external-row-delta.jsonl
           python scripts/benchmark_delivery_scale.py --sizes 1000000 > external-delivery.jsonl
           python scripts/benchmark_diagnose_external.py --sizes 1000000 --cache > external-diagnosis.jsonl
           python scripts/benchmark_external.py --repeat 3 > external-full.json
@@ -216,6 +221,33 @@ jobs:
             relationship-plan.json
             external-*.json
             external-*.jsonl
+  differential:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install official MoonBit toolchain
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh -o /tmp/install-moonbit.sh
+          bash /tmp/install-moonbit.sh
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Run independent oracles on 100000 generated inputs
+        run: |
+          moon update
+          sh scripts/build.sh
+          python -m pip install -r scripts/requirements-reference.txt
+          python scripts/differential.py --frictionless --out work/differential
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: differential-report
+          path: work/differential/*.json
+          if-no-files-found: error
   action-bundle:
     runs-on: ubuntu-latest
     steps:
@@ -292,6 +324,9 @@ jobs:
           python scripts/test_csv_monitor.py > csv-monitor.json
           python scripts/test_monitor_external.py > csv-monitor-external.json
           python scripts/test_monitor_incremental.py > monitor-incremental.json
+          node scripts/test_row_blocks.mjs
+          python scripts/test_row_delta.py
+          python scripts/test_evidence.py
           python scripts/test_monitor_causes.py > monitor-causes.json
           python scripts/test_diagnose_external.py > csv-diagnose-external.json
           python scripts/replay_delivery.py

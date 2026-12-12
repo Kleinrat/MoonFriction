@@ -1,10 +1,12 @@
 # 让下一批交付接着算
 
+小幅修订大表时，可以[只重算受影响的行和关联记录](ROW-DELTA.md)。需要确认换号或下架的依据时，使用[身份和审批复核](CSV-EVIDENCE.md)。
+
 `csv monitor --external --state-dir DIR` 在两次命令之间保留行索引、分组窗口、问题历史和时间线。收到新文件时，再运行一次命令，仍然传入从第一批开始的完整计划。程序先核对旧交付，再计算追加部分。它按交付批次增量运行，不会常驻监听目录。
 
 ## 用九次交付试一次
 
-使用 [0.35.0 离线包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.35.0/MoonFriction-0.35.0-transit-replay.zip) 与 Node.js 24，或在源码根目录运行 `moon update` 和 `sh scripts/build.sh`。下面的命令使用全新的 `state` 和 `receipts` 目录。先回放前六次，模拟退出后又收到三次交付。计划中的文件相对于计划所在目录解析，所以短计划与原计划放在一起。
+使用 [0.36.0 离线包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.36.0/MoonFriction-0.36.0-transit-replay.zip) 与 Node.js 24，或在源码根目录运行 `moon update` 和 `sh scripts/build.sh`。下面的命令使用全新的 `state` 和 `receipts` 目录。先回放前六次，模拟退出后又收到三次交付。计划中的文件相对于计划所在目录解析，所以短计划与原计划放在一起。
 
 ```sh
 node -e "const p=require('./examples/csv-monitor/plan.json');p.snapshots.length=6;require('fs').writeFileSync('examples/csv-monitor/first-six.json',JSON.stringify(p),{flag:'wx'})"

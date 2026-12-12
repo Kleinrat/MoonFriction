@@ -1,0 +1,95 @@
+{
+  "seed": 360036,
+  "python": "3.9.6",
+  "sqlite": "3.54.0",
+  "node": "v24.22.3",
+  "cases": 100000,
+  "mismatches": 0,
+  "suites": {
+    "csv": {
+      "cases": 10000,
+      "rejected": 4709,
+      "encoding_windows-1252": 2416,
+      "cells": 82800,
+      "accepted": 5291,
+      "encoding_utf-8": 2579,
+      "encoding_utf-16be": 2444,
+      "encoding_utf-16le": 2561,
+      "distinct": 10000,
+      "sha256": "2c8da44bde2f04a3e3ab86e628d092e212ac2ff559b2d6bf2ee03eb2752dd16b",
+      "mismatches": 0,
+      "seconds": 2.48
+    },
+    "datetime": {
+      "cases": 10000,
+      "rejected": 4731,
+      "error_maximum": 567,
+      "accepted": 5269,
+      "error_unique": 1318,
+      "error_type": 2260,
+      "error_minimum": 586,
+      "distinct": 10000,
+      "sha256": "53dfa94038841bbf552ad3d7c174e60573c6c3a57ef29c36f32ecd6e1558f4e9",
+      "mismatches": 0,
+      "seconds": 3.69
+    },
+    "schema": {
+      "cases": 20000,
+      "rejected": 10618,
+      "error_minimum": 1850,
+      "error_required": 2137,
+      "error_type": 4809,
+      "accepted": 9382,
+      "error_minLength": 942,
+      "error_enum": 2196,
+      "error_maximum": 3715,
+      "error_unique": 1422,
+      "error_maxLength": 1218,
+      "error_pattern": 1469,
+      "distinct": 20000,
+      "sha256": "31919325948cdda74f10d836ae8cf58fef50409cbff2d474af47397de2dd4fb0",
+      "mismatches": 0,
+      "seconds": 2.81
+    },
+    "relations": {
+      "cases": 10000,
+      "rejected": 4087,
+      "error_foreign-key": 10029,
+      "accepted": 5913,
+      "distinct": 10000,
+      "sha256": "bc7e1bd828ca9a8bf6a6b96ab562ef95664fd69b305071566bfe6c11033d5128",
+      "mismatches": 0,
+      "seconds": 1.74
+    },
+    "monitor": {
+      "cases": 50000,
+      "rejected": 30390,
+      "deliveries": 429957,
+      "revisions": 104868,
+      "flagged_deliveries": 164152,
+      "warming_up": 159270,
+      "alert": 48382,
+      "ongoing": 46922,
+      "recovered": 36416,
+      "recurring": 38467,
+      "accepted": 19610,
+      "normal": 70119,
+      "partial_recovery": 30381,
+      "distinct": 50000,
+      "sha256": "b83c1928afb7c6ee21baee212664a81beb08369c2eabe635969b8e7bbcf69f20",
+      "mismatches": 0,
+      "seconds": 96.62
+    }
+  },
+  "self_test": {
+    "injected": "drop-required",
+    "detected": true,
+    "original_rows": 3,
+    "reduced_rows": 1
+  },
+  "frictionless": {
+    "version": "5.21.0",
+    "checked": 200,
+    "mismatches": 0
+  }
+}

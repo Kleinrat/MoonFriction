@@ -76,19 +76,12 @@ export async function withTraceDatabase(options, use) {
   }
 }
 
-export async function indexTraceFile(db, tab, base, relative, table, refs, memory, groups) {
+// Keep the full and incremental projection codec identical, including the
+// cumulative byte limit for keys repeated across several relationships.
+export function traceProjection(relative, table, refs, groups, memory) {
   const projectionLimit = memory * 1048576;
-  const file = await realpath(path.resolve(base,relative));
-  const resolved = path.relative(base,file);
-  if (resolved === '..' || resolved.startsWith('..'+path.sep) || path.isAbsolute(resolved)) {
-    throw Error('CSV escapes plan directory: ' + relative);
-  }
-  if (!(await stat(file)).isFile()) throw Error('Expected a regular CSV file: '+relative);
-  db.exec(`CREATE TABLE ${tab}(id INTEGER PRIMARY KEY,k TEXT, lo INTEGER, hi INTEGER${groups?',grp TEXT':''}${refs.map(r=>',q'+r.i+' TEXT').join('')}); BEGIN;`);
-  const save = db.prepare(`INSERT INTO ${tab} VALUES (NULL,${Array(3+refs.length+(groups?1:0)).fill('?').join(',')})`);
   let positions;
-  const scanned = await scanCsv(file,{
-    memoryMiB:Math.max(1,Math.floor(memory/4)),
+  return {
     onHeader(header) {
       positions = [table.keys,...(groups?[groups]:[]),...refs.map(r=>r.rel.references)].map(columns =>
         columns.map(name=>{
@@ -97,7 +90,7 @@ export async function indexTraceFile(db, tab, base, relative, table, refs, memor
           return col;
         }));
     },
-    onRow(cells,lo,hi) {
+    fields(cells,lo,hi) {
       if (lo<2 || hi<lo || hi>2147483647) throw Error('CSV exceeds the 32-bit physical line limit');
       // Array JSON plus an explicit blank marker is injective across
       // arbitrary compound values, including tabs, quotes, NUL and commas.
@@ -111,6 +104,26 @@ export async function indexTraceFile(db, tab, base, relative, table, refs, memor
         return token;
       });
       if (groups && fields[1][0]==='0') throw Error(relative+': empty grouping column at line '+lo);
+      return fields;
+    }
+  };
+}
+
+export async function indexTraceFile(db, tab, base, relative, table, refs, memory, groups) {
+  const file = await realpath(path.resolve(base,relative));
+  const resolved = path.relative(base,file);
+  if (resolved === '..' || resolved.startsWith('..'+path.sep) || path.isAbsolute(resolved)) {
+    throw Error('CSV escapes plan directory: ' + relative);
+  }
+  if (!(await stat(file)).isFile()) throw Error('Expected a regular CSV file: '+relative);
+  db.exec(`CREATE TABLE ${tab}(id INTEGER PRIMARY KEY,k TEXT, lo INTEGER, hi INTEGER${groups?',grp TEXT':''}${refs.map(r=>',q'+r.i+' TEXT').join('')}); BEGIN;`);
+  const save = db.prepare(`INSERT INTO ${tab} VALUES (NULL,${Array(3+refs.length+(groups?1:0)).fill('?').join(',')})`);
+  const project = traceProjection(relative,table,refs,groups,memory);
+  const scanned = await scanCsv(file,{
+    memoryMiB:Math.max(1,Math.floor(memory/4)),
+    onHeader:project.onHeader,
+    onRow(cells,lo,hi) {
+      const fields=project.fields(cells,lo,hi);
       save.run(fields[0],lo,hi,...fields.slice(1));
     },
   });

@@ -1,0 +1,5 @@
+tenant,sku,product_id,description
+north,002,P72,"boxed
+item"
+north,003,P73,item
+south,002,P72,item

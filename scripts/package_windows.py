@@ -10,8 +10,11 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 API = "_build/js/release/build/src/api/api.js"
-HOST = ("cli.mjs", "monitor.mjs", "monitor-external.mjs", "monitor-state.mjs", "trace-external.mjs", "manifest-external.mjs", "disk-csv.mjs", "manifest.mjs", "trace.mjs", "diagnose-external.mjs", "external.mjs", "spill.mjs", "index-snapshot.mjs", "snapshot-store.mjs")
+HOST = ("cli.mjs", "row-blocks.mjs", "row-delta.mjs", "row-changes.mjs", "evidence.mjs", "monitor.mjs", "monitor-external.mjs", "monitor-state.mjs", "trace-external.mjs", "manifest-external.mjs", "disk-csv.mjs", "manifest.mjs", "trace.mjs", "diagnose-external.mjs", "external.mjs", "spill.mjs", "index-snapshot.mjs", "snapshot-store.mjs")
 DIAGNOSIS_DOCS = (
+    "docs/ROW-DELTA.md", "docs/CSV-EVIDENCE.md", "docs/DIFFERENTIAL.md",
+    "docs/benchmarks/row-delta-0.36.0.jsonl", "docs/benchmarks/differential-0.36.0.json",
+    "docs/benchmarks/differential-self-test-0.36.0.json",
     "docs/MONITOR-SCALE.md", "docs/CSV-MONITOR.md", "docs/DELIVERY-SCALE.md",
     "docs/CSV-TRACE.md", "docs/CSV-MANIFEST.md", "docs/CSV-EXTERNAL-DIAGNOSIS.md",
     "docs/zh/windows.md", "docs/benchmarks/monitor-0.34.0.jsonl",
@@ -49,7 +52,7 @@ def build(out):
     core = Path(os.environ["MOON_HOME"]) / "lib/core"
     files = {name: ROOT / name for name in ("LICENSE", "NOTICE.md", "package.json", API, "docs/CSV-DIAGNOSIS.md", *DIAGNOSIS_DOCS, *STORE_EXAMPLES)}
     files.update({f"scripts/{name}": ROOT / "scripts" / name for name in HOST})
-    for directory in ("examples/csv-monitor", "examples/csv-trace", "examples/csv-manifest", "examples/shop", "examples/broken-foreign-key", "examples/escaped-csv", "examples/row-rules",
+    for directory in ("examples/csv-evidence", "examples/csv-monitor", "examples/csv-trace", "examples/csv-manifest", "examples/shop", "examples/broken-foreign-key", "examples/escaped-csv", "examples/row-rules",
                       "examples/csv-versions", "examples/store-counts", "examples/transit-replay/week-1",
                       "examples/transit-replay/missing-stop", "third_party"):
         for path in sorted((ROOT / directory).rglob("*")):

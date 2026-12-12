@@ -20,6 +20,8 @@ pub fn compare_versions_json(LookupCsv, LookupCsv, String) -> String
 
 pub fn create_csv_manifest_json(LookupCsv, String, String, Bool) -> String
 
+pub fn csv_evidence_json(LookupCsv, LookupCsv, LookupCsv, LookupCsv, String) -> String
+
 pub fn diagnose_versions_json(LookupCsv, LookupCsv, LookupCsv, LookupCsv, String) -> String
 
 pub fn diagnosis_balance(String, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32) -> String
@@ -105,6 +107,10 @@ pub fn reconcile_csv_options(LookupCsv, LookupCsv, String, String, Int32, Bool, 
 pub fn reference_impact_json(LookupCsv, LookupCsv, LookupCsv, LookupCsv, String, String, String) -> String
 
 pub fn relationship_plan_json(String, String, String, String, String) -> String
+
+pub fn reusable_rows(Int32, Int32, Int32, Int32, Bool) -> Int32
+
+pub fn row_change_limit(Int32) -> Int32
 
 pub fn safe_resource_path(String) -> Bool
 

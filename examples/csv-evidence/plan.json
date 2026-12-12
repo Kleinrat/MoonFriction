@@ -1,0 +1,28 @@
+{
+  "before": "before.csv",
+  "after": "after.csv",
+  "keys": ["tenant", "sku"],
+  "identity": ["tenant", "product_id"],
+  "approvals": [
+    {
+      "kind": "rekey",
+      "before": ["north", "002"],
+      "after": ["north", "004"],
+      "identity": ["north", "P72"],
+      "ticket": "CHANGE-12"
+    },
+    {
+      "kind": "retire",
+      "before": ["north", "003"],
+      "after": [],
+      "identity": ["north", "P73"],
+      "ticket": "RETIRE-15"
+    }
+  ],
+  "related": {
+    "before": "orders-before.csv",
+    "after": "orders-after.csv",
+    "keys": ["order"],
+    "references": ["tenant", "sku"]
+  }
+}

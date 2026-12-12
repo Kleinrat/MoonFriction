@@ -1,5 +1,7 @@
 # 连续交付监控与补交复核
 
+小幅修订大表时，可以[只重算受影响的行和关联记录](ROW-DELTA.md)。需要确认换号或下架的依据时，使用[身份和审批复核](CSV-EVIDENCE.md)。
+
 同样是少了两条记录，夜班交接、商品下架和文件漏传的处理方式可能不同。先选择可比的交付周期，再决定是否要求编号跨期保留。命令会回放计划内的全部交付，给出每次变化和当前仍待处理的问题。
 
 `timeline[i].causes` 分开列出观察结果、可能原因和排查动作，见[异常归因](MONITOR-CAUSES.md)。[外部对照](MONITOR-PEERS.md)说明了按键差异、单批外键校验和跨期判断各自能回答的问题。
@@ -8,7 +10,7 @@
 
 ## 七天示例
 
-在 [离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.35.0/MoonFriction-0.35.0-transit-replay.zip) 解压目录运行，需 Node.js 24。源码用户先运行 `moon update` 和 `sh scripts/build.sh`。
+在 [离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.36.0/MoonFriction-0.36.0-transit-replay.zip) 解压目录运行，需 Node.js 24。源码用户先运行 `moon update` 和 `sh scripts/build.sh`。
 
 ```sh
 node scripts/cli.mjs csv monitor examples/csv-monitor/plan.json --history receipts

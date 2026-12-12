@@ -227,15 +227,21 @@ export async function monitorCsv(args) {
     args=options.args;
   }
   const [input,...flags] = args;
-  if (!input || input.startsWith('--')) throw Error('Usage: csv monitor PLAN.json [--external [--state-dir DIR]] [--memory-mib N] [--temp-dir DIR] [--history DIR] [--expect-history SHA256] [--fail-on-history]');
-  let dir, pin, stateDir, strict=false;
+  if (!input || input.startsWith('--')) throw Error('Usage: csv monitor PLAN.json [--external [--state-dir DIR [--row-delta [--changes FILE --expect-changes SHA256]]]] [--memory-mib N] [--temp-dir DIR] [--history DIR] [--expect-history SHA256] [--fail-on-history]');
+  let dir, pin, stateDir, changes, expectChanges, rowDelta=false, strict=false;
   for (let i=0; i<flags.length; i++) {
     if (flags[i]==='--history' && !dir && flags[i+1] && !flags[i+1].startsWith('--')) dir=flags[++i];
     else if (flags[i]==='--state-dir' && options && !stateDir && flags[i+1] && !flags[i+1].startsWith('--')) stateDir=flags[++i];
     else if (flags[i]==='--expect-history' && !pin && /^[a-f0-9]{64}$/.test(flags[i+1]??'')) pin=flags[++i];
+    else if (flags[i]==='--row-delta' && !rowDelta) rowDelta=true;
+    else if (flags[i]==='--changes' && !changes && flags[i+1] && !flags[i+1].startsWith('--')) changes=flags[++i];
+    else if (flags[i]==='--expect-changes' && !expectChanges && /^[a-f0-9]{64}$/.test(flags[i+1]??'')) expectChanges=flags[++i];
     else if (flags[i]==='--fail-on-history' && !strict) strict=true;
     else throw Error('Unexpected or repeated monitor option: '+flags[i]);
   }
+  if (rowDelta && !stateDir) throw Error('--row-delta requires --external --state-dir DIR');
+  if ((changes||expectChanges) && !(rowDelta && changes && expectChanges))
+    throw Error('Supply --row-delta, --changes FILE and --expect-changes SHA256 together');
   if (pin && !dir) throw Error('--expect-history requires --history');
   if (stateDir && dir) {
     const rel=path.relative(await directoryTarget(stateDir),await directoryTarget(dir));
@@ -248,7 +254,7 @@ export async function monitorCsv(args) {
   if (options) {
     const {withDiskMonitor}=await import('./monitor-external.mjs');
     const {snapshots,...policy}=config;
-    return withDiskMonitor({...options,stateDir,frameCount:snapshots.length,policyHash:digest(canonical(policy))},
+    return withDiskMonitor({...options,stateDir,rowDelta,changes,expectChanges,frameCount:snapshots.length,policyHash:digest(canonical(policy))},
       disk=>replay(base,config,dir,pin,strict,disk));
   }
   return replay(base,config,dir,pin,strict);
@@ -291,7 +297,7 @@ async function replay(base,config,dir,pin,strict,disk) {
     }
     if (answer.ok) {
       const sample=disk ? answer.sample : answer.report.sample;
-      history.push({frame,hashes:answer.hashes,sample});
+      history.push({frame,hashes:answer.hashes,sample,rowClean:answer.rowClean});
       if (!disk) storedPartitions+=sample.partitions.length;
       // Keep the displaced peer until we know there is no revision for this date.
       if (history.length>config.window+1) {

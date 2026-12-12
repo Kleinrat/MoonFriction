@@ -41,13 +41,22 @@ CASES_033 = {**CASES_032, "examples/history-consumer": ["north: 60 rows, alert=t
 
 CASES_034 = {**CASES_033, "examples/window-consumer": ["window: 99 rows, alert=true"]}
 
-CURRENT_CASES = {**CASES_034, "examples/cause-consumer": [
+CASES_035 = {**CASES_034, "examples/cause-consumer": [
     "contiguous_key_gap 缺失键中有 1 段连续数字编号。",
     "范围筛选或分页边界可能跳过一段编号，编号连续不能证明文件行连续。",
     "按 missing_sequences 的首尾键回查源表及分页条件，核对两侧记录。",
     "equal_count_replacement 主表仍有 3 行，缺失和新增的唯一键各有 2 个。",
     "可能发生换号，也可能同时下架和新增了不同记录。两组键尚未配对。",
     "核对换号映射和独立业务标识，再查上下架记录。不能仅凭行数相等认定已补齐。"
+]}
+
+
+CURRENT_CASES = {**CASES_035, "examples/csv-evidence": [
+    "P1 002 -> 004 rekey authorized",
+    "  O1 target_removed",
+    "P3 - -> 005 added unexplained",
+    "P4 003 -> - missing authorized",
+    "clean = false"
 ]}
 
 
@@ -124,6 +133,7 @@ def main():
                 "0.32.0": CASES_032,
                 "0.33.0": CASES_033,
                 "0.34.0": CASES_034,
+                "0.35.0": CASES_035,
             }.get(args.upgrade_from, CASES_028)
             baseline = exercise(work / "baseline", args.upgrade_from, cases)
             historical_sources = {case: baseline / case / "main.mbt" for case in cases}

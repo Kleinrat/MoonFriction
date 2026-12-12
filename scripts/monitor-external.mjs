@@ -41,10 +41,30 @@ async function fingerprint(base, relative) {
   } finally { await handle.close(); }
 }
 
-function projections(db, memory, saved) {
+function projections(db, memory, saved, rowDelta) {
   const cache=new Map(saved?.files), volumes=new Set(saved?.volumes);
   let serial=saved?.serial??0;
   let indexedFiles=0;
+  const reserve=()=>'s'+serial++;
+  const lookup=(t,f)=>cache.get(t+'#'+f.sha256);
+  const has=(t,f)=>!!lookup(t,f);
+  const live=(t,f)=>cache.get(t+'#'+f.sha256)?.tab===f.tab;
+  function transfer(t,prev,next) {
+    cache.delete(t+'#'+prev.sha256);
+    cache.set(t+'#'+next.sha256,next);
+    next.reverse=prev.reverse;
+    if (!t) volumes.add(next.tab);
+  }
+  function reverse(policy,files) {
+    for (const [i,table] of policy.tables.entries()) {
+      const f=files[i];
+      if (f.reverse) continue;
+      for (const [j,rel] of policy.relationships.entries()) {
+        if (rel.child===table.name) db.exec(`CREATE INDEX IF NOT EXISTS ${f.tab}_q${j} ON ${f.tab}(q${j})`);
+      }
+      f.reverse=true;
+    }
+  }
   const capture=()=>({serial,files:[...cache],volumes:[...volumes]});
   async function load(base,policy,frame,prior) {
     const inputs=[], hashes=new Map();
@@ -73,6 +93,7 @@ function projections(db, memory, saved) {
       }
       inputs.push(cache.get(id));
     }
+    if (rowDelta) reverse(policy,inputs);
     return inputs;
   }
 
@@ -93,7 +114,7 @@ function projections(db, memory, saved) {
       volumes.delete(tab);
     }
   }
-  return {load,prune,capture,indexedFiles:()=>indexedFiles};
+  return {load,prune,capture,lookup,has,live,reserve,transfer,reverse,indexedFiles:()=>indexedFiles};
 }
 
 function evidence() {
@@ -295,7 +316,10 @@ function makeMonitor(db,memory,options) {
   const saved=prefix ? JSON.parse(db.prepare('SELECT payload FROM checkpoint WHERE id=1').get().payload) : null;
   if (saved && (saved.ledger.length!==prefix || saved.policy!==options.policyHash))
     throw Error('Incompatible monitor checkpoint');
-  const cache=projections(db,memory,saved?.indexes);
+  const cache=projections(db,memory,saved?.indexes,options.rowDelta);
+  const delta={sparse_deliveries:0,changed_rows:0,reused_rows:0,checked_rows:0,fallbacks:{},last:null};
+  if (options.patch && (!prefix || prefix+1!==options.frameCount))
+    throw Error('A producer delta requires exactly one append to an existing checkpoint');
   if (!prefix) db.exec(`CREATE TABLE journal(lane INTEGER,kind TEXT,idx INTEGER,k TEXT,stamp TEXT NOT NULL,
     PRIMARY KEY(lane,kind,idx,k)) WITHOUT ROWID;
     CREATE INDEX active ON journal(lane,stamp,kind,idx);
@@ -336,7 +360,28 @@ function makeMonitor(db,memory,options) {
 
   async function compare(base,policy,frame,peers,state) {
     const prior=peers.at(-1);
-    const now=await cache.load(base,policy,frame,prior), before=prior?.sample??now;
+    // A later revision can displace an accepted version whose materialized
+    // rows were advanced. Restore the original by digest, retaining its window.
+    if (prior && prior.sample.some((f,i)=>!cache.live(i,f))) {
+      prior.sample=await cache.load(base,policy,prior.frame,null);
+      if (prior.sample.some((f,i)=>f.sha256!==prior.hashes[i])) throw Error('Reference CSV changed during replay');
+    }
+    let sparse;
+    if (options.rowDelta) {
+      const {sparseRows}=await import('./row-delta.mjs');
+      if (prior) cache.reverse(policy,prior.sample);
+      const stats={delivery:frame.date+'#'+frame.revision,mode:'full'};
+      sparse=await sparseRows(db,cache,memory,base,policy,prior,frame,state,options.patch,fingerprint,stats);
+      if (sparse) {
+        delta.sparse_deliveries++;
+        delta.changed_rows+=stats.changes.reduce((n,s)=>n+s.changed_rows,0);
+        delta.checked_rows+=stats.checked_rows;
+        delta.reused_rows+=stats.reused_rows;
+      } else if (stats.reason==='cached') stats.mode='cached';
+      else delta.fallbacks[stats.reason]=(delta.fallbacks[stats.reason]??0)+1;
+      delta.last=stats;
+    }
+    const now=sparse?.now??await cache.load(base,policy,frame,prior), before=sparse?.before??prior?.sample??now;
     const stamp=frame.date+'#'+frame.revision;
     const plan={tables:policy.tables.map(t=>({...t,before:(prior?.frame??frame).files[t.name],
       after:frame.files[t.name]})),relationships:policy.relationships};
@@ -391,6 +436,7 @@ function makeMonitor(db,memory,options) {
     } else {
       const result=await traceIndexed(db,memory,plan,base,hooks);
       graph=result.report.report;
+      if (sparse) sparse.complete(graph);
       if (same && result.report.ok)
         state.cleanSelf={tabs:now.map(f=>f.tab),report:graph};
     }
@@ -406,7 +452,9 @@ function makeMonitor(db,memory,options) {
       tables:graph.tables,relationships:graph.relationships,affected:graph.roots,counts};
     row.examples_truncated=graph.examples_truncated || Object.entries(samples.counts).some(
       ([k,n])=>n>(k==='volume_drops'?volume.drops:row[k]).length);
-    return {...details,ok,row,hashes:now.map(f=>f.sha256),sample:now};
+    const rowClean=ok && graph.tables.every(t=>!t.conflict_count) && graph.relationships.every(
+      r=>r.current_matched_links===graph.tables.find(t=>t.table===r.relationship.child).new_rows);
+    return {...details,ok,row,rowClean,hashes:now.map(f=>f.sha256),sample:sparse?sparse.finish(ok):now};
   }
 
   function write(row) {
@@ -417,7 +465,8 @@ function makeMonitor(db,memory,options) {
     if (!persistent) return emitTimeline(db,summary);
     return {...summary,incremental:{
       reused_deliveries:prefix,computed_deliveries:summary.deliveries-prefix,
-      verified_history_files:verifiedFiles,indexed_files:cache.indexedFiles()
+      verified_history_files:verifiedFiles,indexed_files:cache.indexedFiles(),
+      ...(options.rowDelta?{row_delta:delta}:{})
     }};
   }
   return {compare,prune:cache.prune,write,emit,restore,save};
@@ -441,6 +490,10 @@ async function emitTimeline(db,summary) {
 }
 
 export async function withDiskMonitor(options,run) {
+  if (options.changes) {
+    const {readChanges}=await import('./row-changes.mjs');
+    options.patch=await readChanges(options.changes,options.expectChanges);
+  }
   const execute=extra=>{
     const settings={...options,...extra};
     return withTraceDatabase(settings,(db,memory)=>run(makeMonitor(db,memory,settings)));

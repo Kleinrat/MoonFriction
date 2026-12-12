@@ -1,0 +1,4 @@
+product_id,tenant,description,sku
+P90,north,item,005
+P72,south,item,002
+P72,north,item,004

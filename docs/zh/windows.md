@@ -1,6 +1,6 @@
 # 在 Windows 上使用 MoonFriction
 
-从 [0.35.0 发布页](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.35.0) 下载 `MoonFriction-0.35.0-windows-x64.zip`。右键选择「全部解压」，进入含有 `moonfriction.cmd` 的 `MoonFriction` 文件夹，在资源管理器地址栏输入 `powershell` 并回车。便携包包含 Node.js 24 的 x64 运行时、编译后的 MoonBit 核心、订单、公交时刻表、转义测站记录和 IANA 时区样例，首次运行即可离线使用。
+从 [0.36.0 发布页](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.36.0) 下载 `MoonFriction-0.36.0-windows-x64.zip`。右键选择「全部解压」，进入含有 `moonfriction.cmd` 的 `MoonFriction` 文件夹，在资源管理器地址栏输入 `powershell` 并回车。便携包包含 Node.js 24 的 x64 运行时、编译后的 MoonBit 核心、订单、公交时刻表、转义测站记录和 IANA 时区样例，首次运行即可离线使用。
 
 在 `csv monitor` 的参数中加入 `--external --state-dir state`，下次使用同一目录和追加后的完整计划即可续算。请在本机磁盘单独存放状态与原始输入。参阅[检查点与恢复](../MONITOR-INCREMENTAL.md)和[异常归因](../MONITOR-CAUSES.md)。
 
@@ -29,7 +29,7 @@ $LASTEXITCODE
 $LASTEXITCODE
 ```
 
-第一条命令用磁盘索引回放九次交付。检查大表时请在临时盘留足空间，`counts` 是完整统计，`examples_truncated` 标明是否省略明细。示例最终已修好，退出 0。第二条命令单独验证有断链的五表示例，预期退出 1。工作目录需要有写入权限，回执目录需要支持硬链接。[连续监控说明](https://github.com/Kleinrat/MoonFriction/blob/v0.35.0/docs/CSV-MONITOR.md)
+第一条命令用磁盘索引回放九次交付。检查大表时请在临时盘留足空间，`counts` 是完整统计，`examples_truncated` 标明是否省略明细。示例最终已修好，退出 0。第二条命令单独验证有断链的五表示例，预期退出 1。工作目录需要有写入权限，回执目录需要支持硬链接。[连续监控说明](https://github.com/Kleinrat/MoonFriction/blob/v0.36.0/docs/CSV-MONITOR.md)
 
 ## 找出缺少的流水和受影响的订单
 
@@ -39,7 +39,7 @@ $s = '.\examples\store-counts'
 $LASTEXITCODE
 ```
 
-预期退出 1。北店缺少 B02、B03，订单 A 仍引用消失的 B02。其他三笔异常订单的情况见 `impact.findings`。[详细说明](https://github.com/Kleinrat/MoonFriction/blob/v0.35.0/docs/CSV-DIAGNOSIS.md)
+预期退出 1。北店缺少 B02、B03，订单 A 仍引用消失的 B02。其他三笔异常订单的情况见 `impact.findings`。[详细说明](https://github.com/Kleinrat/MoonFriction/blob/v0.36.0/docs/CSV-DIAGNOSIS.md)
 
 ## 比较两次交付的商品与订单
 
@@ -51,7 +51,7 @@ $sample = '.\examples\csv-versions'
 .\moonfriction.cmd csv impact "$sample\old-products.csv" "$sample\new-products.csv" "$sample\old-orders.csv" "$sample\new-orders.csv" --parent-key sku --child-key order_id --ref product
 ```
 
-商品编号 `001` 被删除，编号 `1` 的商品改了名称。订单 A 始终引用 `001`，报告原因为 `target_removed`。订单 B 改用了缺失的编号，原因是 `reference_changed`。第二条命令返回退出码 1。[字段和复验方法](https://github.com/Kleinrat/MoonFriction/blob/v0.35.0/docs/CSV-VERSIONS.md)
+商品编号 `001` 被删除，编号 `1` 的商品改了名称。订单 A 始终引用 `001`，报告原因为 `target_removed`。订单 B 改用了缺失的编号，原因是 `reference_changed`。第二条命令返回退出码 1。[字段和复验方法](https://github.com/Kleinrat/MoonFriction/blob/v0.36.0/docs/CSV-VERSIONS.md)
 
 ## 查一个班次是否比上期少了停靠记录
 
@@ -62,7 +62,7 @@ $after = '.\examples\transit-replay\missing-stop\stop_times.txt'
 $LASTEXITCODE
 ```
 
-这个受控样例从班次 T1 的 3 条记录中移去 1 条。默认阈值会提醒复核，退出码为 1。如果业务允许少一站，可以加上 `--min-drop 2`，本次退出码为 0。请结合调度安排判断是否需要补交记录。[规则和公开数据复验](https://github.com/Kleinrat/MoonFriction/blob/v0.35.0/docs/CSV-COUNTS.md)
+这个受控样例从班次 T1 的 3 条记录中移去 1 条。默认阈值会提醒复核，退出码为 1。如果业务允许少一站，可以加上 `--min-drop 2`，本次退出码为 0。请结合调度安排判断是否需要补交记录。[规则和公开数据复验](https://github.com/Kleinrat/MoonFriction/blob/v0.36.0/docs/CSV-COUNTS.md)
 
 ## 按商品和门店一起核对
 
@@ -80,7 +80,7 @@ $LASTEXITCODE
 .\moonfriction.cmd csv normalize .\examples\escaped-csv\readings.csv .\portable.csv --dialect .\examples\escaped-csv\dialect.json
 ```
 
-结果应显示 `records=4`、`rows=3`、`columns=3`。其中一条北站备注占两行，导出后仍是一个字段。[复验步骤](https://github.com/Kleinrat/MoonFriction/blob/v0.35.0/docs/CSV-NORMALIZE.md)
+结果应显示 `records=4`、`rows=3`、`columns=3`。其中一条北站备注占两行，导出后仍是一个字段。[复验步骤](https://github.com/Kleinrat/MoonFriction/blob/v0.36.0/docs/CSV-NORMALIZE.md)
 
 ## 核对同一行的两个字段
 
@@ -97,7 +97,7 @@ $d = '.\examples\iana-tzdb'
 .\moonfriction.cmd schema impact "$d\schema.json" "$d\single-country.schema.json" "$d\zones.csv" --max-examples 3
 ```
 
-312 条时区记录中有 34 条因新规则而失败。命令返回 1，并给出前三条新增失败的记录及其 CSV 行号。交换两个规则文件后，报告 34 条恢复通过。[完整说明与对照实验](https://github.com/Kleinrat/MoonFriction/blob/v0.35.0/docs/SCHEMA-IMPACT.md)
+312 条时区记录中有 34 条因新规则而失败。命令返回 1，并给出前三条新增失败的记录及其 CSV 行号。交换两个规则文件后，报告 34 条恢复通过。[完整说明与对照实验](https://github.com/Kleinrat/MoonFriction/blob/v0.36.0/docs/SCHEMA-IMPACT.md)
 
 ## 检查自己的数据
 
@@ -118,7 +118,7 @@ $package = '.\examples\shop\datapackage.json'
 .\moonfriction.cmd index validate $package '.\商品.sqlite'
 ```
 
-首次导出使用一个新目录。索引文件请放在支持硬链接的本地 NTFS 卷；首次创建使用新文件名。更新数据后用 `index update` 刷新索引。若要校验下载完整性，可在解压前执行 `Get-FileHash .\MoonFriction-0.35.0-windows-x64.zip -Algorithm SHA256`，与同一发布页的校验值核对。
+首次导出使用一个新目录。索引文件请放在支持硬链接的本地 NTFS 卷；首次创建使用新文件名。更新数据后用 `index update` 刷新索引。若要校验下载完整性，可在解压前执行 `Get-FileHash .\MoonFriction-0.36.0-windows-x64.zip -Algorithm SHA256`，与同一发布页的校验值核对。
 
 ## 从源码构建
 
@@ -143,7 +143,7 @@ CI 使用 Windows Server 2025 x64 原生构建，并在干净的临时目录内�
 .\moonfriction.cmd reconcile examples/iana-tzdb/countries.csv examples/iana-tzdb/memberships.csv --key country country
 ```
 
-报告中 `matched` 为 423，`unused_master_keys.count` 为 2。[字段和退出码](https://github.com/Kleinrat/MoonFriction/blob/v0.35.0/docs/RECONCILIATION.md)
+报告中 `matched` 为 423，`unused_master_keys.count` 为 2。[字段和退出码](https://github.com/Kleinrat/MoonFriction/blob/v0.36.0/docs/RECONCILIATION.md)
 
 加入 `--trim-keys` 可忽略编号两端空白。网页的「下载全部问题 CSV」可以直接在 Excel 中打开。使用 Windows 自带的 cmd.exe 时，可在命令末尾添加 `--format csv > issues.csv`，将完整问题清单按原始 UTF-8 字节写入文件。
 
@@ -165,3 +165,14 @@ CI 使用 Windows Server 2025 x64 原生构建，并在干净的临时目录内�
 .\moonfriction.cmd csv manifest verify examples/csv-manifest/manifest.json examples/csv-manifest/received.csv
 .\moonfriction.cmd csv manifest verify examples/csv-manifest/manifest.json examples/csv-manifest/producer.csv
 ```
+
+## 局部修订与换号复核
+
+在解压目录运行，第一条复用或建立本机检查点。第二条会报告两笔断链订单，预期退出 1。
+
+```powershell
+.\moonfriction.cmd csv monitor examples/csv-monitor/plan.json --external --state-dir .\local-state --row-delta
+.\moonfriction.cmd csv evidence examples/csv-evidence/plan.json
+```
+
+见[行级监控](../ROW-DELTA.md)和[核对审批](../CSV-EVIDENCE.md)。

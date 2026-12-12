@@ -1,0 +1,20 @@
+{
+  "tables": [
+    {"name": "products", "keys": ["tenant", "sku"]},
+    {"name": "orders", "keys": ["order"]}
+  ],
+  "relationships": [
+    {"parent": "products", "child": "orders", "references": ["tenant", "sku"]}
+  ],
+  "groups": ["tenant"],
+  "cycle": "all",
+  "identity": "stable",
+  "window": 4,
+  "min_history": 2,
+  "min_drop": 1,
+  "mad_multiplier": 3,
+  "snapshots": [
+    {"date": "2026-12-06", "revision": 0, "files": {"products": "before.csv", "orders": "orders-before.csv"}},
+    {"date": "2026-12-07", "revision": 0, "files": {"products": "after.csv", "orders": "orders-after.csv"}}
+  ]
+}

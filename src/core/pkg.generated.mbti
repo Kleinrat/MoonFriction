@@ -9,6 +9,8 @@ import {
 }
 
 // Values
+pub fn analyze_csv_evidence(LookupTable, LookupTable, Array[String], Array[String], Array[CsvEvidenceApproval], related? : CsvDependents) -> Result[CsvEvidenceReport, String]
+
 pub fn cast_cell(String, FieldType, Array[String]) -> Result[Cell, String]
 
 pub fn cast_json_cell(@json.Json, FieldType, Array[String]) -> Result[Cell, String]
@@ -75,9 +77,13 @@ pub fn reconcile_issue_sarif(LookupTable, Array[String], LookupTable, Array[Stri
 
 pub fn reconcile_tables(LookupTable, Array[String], LookupTable, Array[String], max_examples? : Int32, trim_keys? : Bool) -> Result[LookupReport, String]
 
+pub fn reusable_rows(Int32, Int32, Int32, Int32, Bool) -> Int32
+
 pub fn review_volume_window(Array[Int32], Int32, min_drop? : Int32, mad_multiplier? : Int32) -> Result[VolumeFinding, String]
 
 pub fn review_volumes(Array[VolumeSample], VolumeSample, min_history? : Int32, min_drop? : Int32, mad_multiplier? : Int32) -> Result[VolumeReview, String]
+
+pub fn row_change_limit(Int32) -> Int32
 
 pub fn safe_resource_path(String) -> Bool
 
@@ -141,6 +147,12 @@ pub(all) struct CsvAddedRecord {
   new_lines : (Int32, Int32)
 }
 
+#derive(@json.ToJson)
+pub(all) struct CsvApprovalCheck {
+  approval : CsvEvidenceApproval
+  result : String
+}
+
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CsvChangedRow {
   key : Array[String]
@@ -185,6 +197,76 @@ pub(all) struct CsvDialect {
   quote_char : Char
 }
 pub fn CsvDialect::supported(Self) -> Bool
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct CsvEvidenceApproval {
+  kind : String
+  before : Array[String]
+  after : Array[String]
+  identity : Array[String]
+  ticket : String
+}
+
+#derive(@json.ToJson)
+pub(all) struct CsvEvidenceCase {
+  before : CsvEvidenceRow?
+  after : CsvEvidenceRow?
+  kind : String
+  status : String
+  reason : String
+  priority : Int32
+  ticket : String?
+  affected_keys : Array[Array[String]]
+  order_checks : Array[CsvEvidenceLink]
+}
+
+#derive(@json.ToJson)
+pub(all) struct CsvEvidenceLink {
+  key : Array[String]
+  old_lines : (Int32, Int32)
+  new_lines : (Int32, Int32)?
+  new_reference : Array[String]?
+  result : String
+}
+
+#derive(@json.ToJson)
+pub(all) struct CsvEvidenceReport {
+  before_file : String
+  after_file : String
+  keys : Array[String]
+  identity : Array[String]
+  old_rows : Int32
+  new_rows : Int32
+  missing : Int32
+  added : Int32
+  summary : CsvEvidenceSummary
+  cases : Array[CsvEvidenceCase]
+  approval_checks : Array[CsvApprovalCheck]
+  key_conflicts : Array[CsvKeyConflict]
+  identity_conflicts : Array[CsvKeyConflict]
+  impact : ReferenceImpact?
+}
+pub fn CsvEvidenceReport::is_clean(Self) -> Bool
+
+#derive(@json.ToJson)
+pub(all) struct CsvEvidenceRow {
+  key : Array[String]
+  identity : Array[String]
+  lines : (Int32, Int32)
+}
+
+#derive(@json.ToJson)
+pub(all) struct CsvEvidenceSummary {
+  authorized_rekeys : Int32
+  authorized_retirements : Int32
+  authorized_additions : Int32
+  unexplained : Int32
+  ambiguous : Int32
+  conflicts : Int32
+  broken_orders : Int32
+  redirected_to_same_identity : Int32
+  other_order_reviews : Int32
+}
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CsvFieldChange {

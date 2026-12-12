@@ -9,6 +9,8 @@ examples/csv-manifest/*.csv text eol=lf
 examples/csv-trace/**/*.csv text eol=lf
 # Keep cross-platform evidence hashes and monitor receipts reproducible.
 examples/csv-monitor/*.csv text eol=lf
+examples/csv-evidence/*.csv text eol=lf
+examples/csv-evidence/*.json text eol=lf
 examples/csv-trace/plan.json text eol=lf
 examples/transit-replay/**/*.txt text eol=lf
 examples/store-counts/*.csv text eol=lf

@@ -16,6 +16,8 @@ on:
       - 'scripts/monitor.mjs'
       - 'scripts/monitor-external.mjs'
       - 'scripts/monitor-state.mjs'
+      - 'scripts/row-*.mjs'
+      - 'src/*/row_delta.mbt'
       - 'src/core/monitor_causes.mbt'
       - 'src/api/monitor_causes.mbt'
       - 'scripts/trace-external.mjs'

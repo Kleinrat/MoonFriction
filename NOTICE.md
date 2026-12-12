@@ -19,3 +19,7 @@ The MoonRainflow example in `examples/row-rules/cycles.csv` is redistributed und
 ## Historical correction replays
 
 The eight retrospective examples in [examples/corrections](examples/corrections/) use selected historical facts or extracts. Each case.json lists upstream versions, source links and terms. See [the source index](docs/CORRECTIONS.md). Project MIT terms apply to original code only. Sources include ONS and Met Office (Crown copyright, OGL v3.0), data.gouv.fr / DGCL (Licence Ouverte), Mart Jürisoo (CC0), F1DB (CC BY 4.0), Trainline EU (ODbL 1.0) and SEPTA (SEPTA License Agreement). The examples replay published changes and imply no endorsement.
+
+## Public monitoring exercise
+
+The airport snapshots in [examples/public-watch](examples/public-watch/) come from [OurAirports](https://ourairports.com/data/) (public domain). The bundled extracts cover two regions. Source revisions, digests and attribution are retained alongside the samples. Monitoring runs in this project. No upstream adoption or endorsement is implied.

@@ -8,7 +8,7 @@ pub(all) struct VolumeSample {
 }
 
 ///|
-#derive(ToJson, Eq, Debug)
+#derive(ToJson, Eq, Debug, @json.FromJson)
 pub(all) struct VolumeFinding {
   group : Array[String]
   observed : Int32

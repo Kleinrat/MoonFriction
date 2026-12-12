@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def package(destination):
     files = {
         name: ROOT / name for name in [
+            "docs/PUBLIC-WATCH.md", "docs/benchmarks/public-watch-0.38.0.json",
             "docs/CORRECTIONS.md", "docs/benchmarks/corrections-0.37.0.json",
             "docs/PUBLIC-BENCHMARK.md", "docs/benchmarks/public-0.33.0.json",
             "examples/austria-correction/before.csv.gz", "examples/austria-correction/after.csv.gz",
@@ -25,7 +26,7 @@ def package(destination):
             "docs/benchmarks/diagnosis-mbta-0.32.0.json", "docs/CSV-DIAGNOSIS.md", *DIAGNOSIS_DOCS, *STORE_EXAMPLES,
         ]
     }
-    for name in (*HOST, "replay_corrections.py", "test_row_delta.py", "test_row_blocks.mjs", "test_evidence.py", "benchmark_row_delta.py",
+    for name in (*HOST, "public_watch.py", "test_public_watch.py", "replay_corrections.py", "test_row_delta.py", "test_row_blocks.mjs", "test_evidence.py", "benchmark_row_delta.py",
                  "differential.py", "differential.mjs", "differential_cases.py", "requirements-reference.txt", "benchmark_monitor_incremental.py", "benchmark_monitor_peers.py",
                  "test_monitor_incremental.py", "test_monitor_causes.py", "test_monitor_peers.py",
                  "benchmark_monitor_scale.py", "benchmark_monitor_burst.py", "test_monitor_external.py",
@@ -33,7 +34,7 @@ def package(destination):
                  "test_monitor_transit.py", "test_monitor_series.py", "benchmark_delivery_scale.py",
                  "benchmark_public.py", "test_public_benchmark.py", "test_diagnosis_transit.py", "replay_delivery.py", "test_csv_manifest.py", "test_csv_trace.py", "test_diagnose_external.py", "benchmark_diagnose_external.py", "benchmark_external.py", "compare_transit_replay.py", "replay_transit.py", "fetch_transit_replay.py", "test_transit_replay.py", "test_csv_counts.py", "test_csv_diagnosis.py"):
         files["scripts/" + name] = ROOT / "scripts" / name
-    for directory in ("examples/corrections", "examples/csv-evidence", "examples/csv-monitor", "examples/public-benchmark", "examples/csv-trace", "examples/csv-manifest", "examples/transit-replay", "examples/store-counts", "third_party", "action/notices"):
+    for directory in ("examples/public-watch", "examples/corrections", "examples/csv-evidence", "examples/csv-monitor", "examples/public-benchmark", "examples/csv-trace", "examples/csv-manifest", "examples/transit-replay", "examples/store-counts", "third_party", "action/notices"):
         for path in sorted((ROOT / directory).rglob("*")):
             if path.is_file() and "__pycache__" not in path.parts:
                 files[path.relative_to(ROOT).as_posix()] = path
@@ -49,6 +50,7 @@ def package(destination):
                             "python3 scripts/benchmark_public.py 复验公开异常基准。\n"
                             "python3 scripts/test_csv_monitor.py 复验七天监控、补交和复发。\n"
                             "python3 scripts/test_monitor_external.py 对照内存与磁盘监控结果。\n"
+                            "运行 python3 scripts/test_public_watch.py 离线验证机场变更，见 docs/PUBLIC-WATCH.md。\n"
                             "运行 python3 scripts/replay_corrections.py 离线核对八组上游更正，详见 docs/CORRECTIONS.md。\n"
                             "逐行增量、身份复核与差分实验见 docs/ROW-DELTA.md、docs/CSV-EVIDENCE.md、docs/DIFFERENTIAL.md。\n"
                             "python3 scripts/test_monitor_incremental.py 检查断点续算，异常排查见 docs/MONITOR-CAUSES.md。\n"
@@ -65,6 +67,7 @@ def package(destination):
         extracted = working / "extracted"
         with ZipFile(archive) as bundle:
             bundle.extractall(extracted)
+        subprocess.run([sys.executable, "scripts/test_public_watch.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/replay_corrections.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_transit_replay.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_csv_counts.py"], cwd=extracted, check=True)

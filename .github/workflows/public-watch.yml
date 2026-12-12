@@ -1,0 +1,55 @@
+name: OurAirports public data watch
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 6 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build MoonFriction and verify the offline reference
+        run: |
+          curl -fsSL --retry 3 https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/install.sh"
+          bash "$RUNNER_TEMP/install.sh"
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon update
+          sh scripts/build.sh
+          python scripts/test_public_watch.py
+      - name: Compare three public revisions and cross-check each diff with SQLite
+        run: |
+          python scripts/public_watch.py --live --output work/public-watch
+      - name: Show the counts even on a monitoring alert
+        if: always() && hashFiles('work/public-watch/report.json') != ''
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          result = json.loads(Path("work/public-watch/report.json").read_bytes())
+          print("### OurAirports · SQLite 核验通过")
+          print(f"窗口内告警批次 {result['flagged_deliveries']}。变更本身不代表错误。\n")
+          print("| 快照日期（UTC） | 新增 | 移除 | 修改 | 未变 | 类型变更 | 数量未变但成员变动的组 |")
+          print("|---|---:|---:|---:|---:|---:|---:|")
+          for row in result["pairs"]:
+              print(f"| {row['before'][:10]} → {row['after'][:10]} | {row['added']} | {row['removed']} | {row['changed']} | {row['unchanged']} | {len(row['type_changes'])} | {len(row['same_size_changes'])} |")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('work/public-watch/run.json') != ''
+        with:
+          name: ourairports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: work/public-watch/*.json
+          if-no-files-found: error
+          retention-days: 90

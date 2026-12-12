@@ -368,3 +368,40 @@ test "fractional UTC offsets use the same logical instant for bounds and uniquen
     (3, "minimum"),
   ])
 }
+
+///|
+test "fractional digits leave space for a literal, calendar or offset suffix" {
+  assert_eq(
+    normalize_temporal_format("time", "12:34:56.10", "%H:%M:%S.%f0"),
+    Ok("12:34:56.1"),
+  )
+  assert_eq(
+    normalize_temporal_format(
+      "datetime", "12:34:56.120240229", "%H:%M:%S.%f%Y%m%d",
+    ),
+    Ok("2402-02-09T12:34:56.12Z"),
+  )
+  assert_eq(
+    normalize_temporal_format("time", "12:34:56.0001200", "%H:%M:%S.%f0"),
+    Ok("12:34:56.00012"),
+  )
+  assert_true(
+    normalize_temporal_format("time", "12:34:56.0", "%H:%M:%S.%f0") is Err(_),
+  )
+  assert_true(
+    normalize_temporal_format("time", "12:34:56.12345670", "%H:%M:%S.%f0")
+    is Err(_),
+  )
+  assert_eq(
+    normalize_temporal_format(
+      "datetime", "2024-02-29T00:00:00+000000.10", "%Y-%m-%dT%H:%M:%S%z0",
+    ),
+    Ok("2024-02-28T23:59:59.9Z"),
+  )
+  assert_eq(
+    normalize_temporal_format(
+      "datetime", "2024-02-29T00:00:00+00:00:00.12", "%Y-%m-%dT%H:%M:%S%z.12",
+    ),
+    Ok("2024-02-29T00:00:00Z"),
+  )
+}

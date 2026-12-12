@@ -1,0 +1,264 @@
+{
+  "seed": 380038,
+  "baseline": {
+    "schema": {
+      "cases": 200,
+      "mismatches": 0,
+      "examples": [],
+      "sha256": "c36ef8b290713d53e2c021090932da3a329572e991d8af075f9db486baf10bfc"
+    },
+    "datetime": {
+      "cases": 200,
+      "mismatches": 0,
+      "examples": [],
+      "sha256": "9f41c4f13a85ddd257c5df6a1fc6868a0230aa6a86fb8c893e34c294c0ce4d77"
+    },
+    "relations": {
+      "cases": 128,
+      "mismatches": 0,
+      "examples": [],
+      "sha256": "7d8ef1c292ca206e4ce3f5971747a712dd0c3ab527b8ece5f3951c044a92dae7"
+    }
+  },
+  "mutants": {
+    "required-first": {
+      "kind": "schema",
+      "site": "src/core/validate.mbt",
+      "cases": 200,
+      "mismatches": 12,
+      "index": 131,
+      "original": {
+        "rows": 4,
+        "fields": 4
+      },
+      "reduced": {
+        "rows": 1,
+        "fields": 1
+      },
+      "attempts": 6,
+      "signature": {
+        "verdict": [
+          false,
+          true
+        ],
+        "missing": [
+          [
+            "data",
+            1,
+            "note",
+            "required"
+          ]
+        ],
+        "extra": []
+      },
+      "replay": "required-first.reduced.json"
+    },
+    "unique-second": {
+      "kind": "schema",
+      "site": "src/core/validate.mbt",
+      "cases": 200,
+      "mismatches": 16,
+      "index": 130,
+      "original": {
+        "rows": 4,
+        "fields": 4
+      },
+      "reduced": {
+        "rows": 2,
+        "fields": 1
+      },
+      "attempts": 11,
+      "signature": {
+        "verdict": [
+          false,
+          true
+        ],
+        "missing": [
+          [
+            "data",
+            2,
+            "key",
+            "unique"
+          ]
+        ],
+        "extra": []
+      },
+      "replay": "unique-second.reduced.json"
+    },
+    "upper-exclusive": {
+      "kind": "schema",
+      "site": "src/core/validate.mbt",
+      "cases": 200,
+      "mismatches": 12,
+      "index": 129,
+      "original": {
+        "rows": 4,
+        "fields": 4
+      },
+      "reduced": {
+        "rows": 1,
+        "fields": 1
+      },
+      "attempts": 7,
+      "signature": {
+        "verdict": [
+          true,
+          false
+        ],
+        "missing": [],
+        "extra": [
+          [
+            "data",
+            1,
+            "qty",
+            "maximum"
+          ]
+        ]
+      },
+      "replay": "upper-exclusive.reduced.json"
+    },
+    "utf16-length": {
+      "kind": "schema",
+      "site": "src/core/structured.mbt",
+      "cases": 200,
+      "mismatches": 12,
+      "index": 128,
+      "original": {
+        "rows": 4,
+        "fields": 4
+      },
+      "reduced": {
+        "rows": 1,
+        "fields": 1
+      },
+      "attempts": 7,
+      "signature": {
+        "verdict": [
+          true,
+          false
+        ],
+        "missing": [],
+        "extra": [
+          [
+            "data",
+            2,
+            "label",
+            "maxLength"
+          ]
+        ]
+      },
+      "replay": "utf16-length.reduced.json"
+    },
+    "leap-century": {
+      "kind": "datetime",
+      "site": "src/core/temporal.mbt",
+      "cases": 200,
+      "mismatches": 13,
+      "index": 71,
+      "original": {
+        "rows": 5,
+        "fields": 1
+      },
+      "reduced": {
+        "rows": 1,
+        "fields": 1
+      },
+      "attempts": 2,
+      "signature": {
+        "verdict": [
+          false,
+          true
+        ],
+        "missing": [
+          [
+            "data",
+            5,
+            "stamp",
+            "type"
+          ]
+        ],
+        "extra": []
+      },
+      "replay": "leap-century.reduced.json"
+    },
+    "fk-first-only": {
+      "kind": "relations",
+      "site": "src/core/keys.mbt",
+      "cases": 128,
+      "mismatches": 17,
+      "index": 5,
+      "original": {
+        "rows": 13,
+        "fields": 6
+      },
+      "reduced": {
+        "rows": 3,
+        "fields": 5
+      },
+      "attempts": 14,
+      "signature": {
+        "verdict": [
+          false,
+          true
+        ],
+        "missing": [
+          [
+            "child",
+            1,
+            "k, zone",
+            "foreign-key"
+          ],
+          [
+            "child",
+            2,
+            "k, zone",
+            "foreign-key"
+          ]
+        ],
+        "extra": []
+      },
+      "replay": "fk-first-only.reduced.json"
+    },
+    "fk-reject-null": {
+      "kind": "relations",
+      "site": "src/core/keys.mbt",
+      "cases": 128,
+      "mismatches": 68,
+      "index": 12,
+      "original": {
+        "rows": 16,
+        "fields": 6
+      },
+      "reduced": {
+        "rows": 2,
+        "fields": 5
+      },
+      "attempts": 7,
+      "signature": {
+        "verdict": [
+          true,
+          false
+        ],
+        "missing": [],
+        "extra": [
+          [
+            "child",
+            6,
+            "k, zone",
+            "foreign-key"
+          ]
+        ]
+      },
+      "replay": "fk-reject-null.reduced.json"
+    }
+  },
+  "controls": {
+    "row-index-control": {
+      "cases": 200,
+      "mismatches": 0
+    }
+  },
+  "baseline_mismatches": 0,
+  "detected": 7,
+  "injected": 7
+}

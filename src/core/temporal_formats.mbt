@@ -306,6 +306,27 @@ fn parse_with_pattern(
           Ok(value) => value
           Err(message) => return Err(message)
         }
+        // A following literal or date directive may own the last digits.
+        if consumed > 1 && pattern_starts_numeric(format, format_index) {
+          for n = consumed; n > 0; n = n - 1 {
+            let candidate = {
+              ..parts,
+              fraction: trim_fraction(raw, raw_index, raw_index + n),
+            }
+            let suffix = parse_with_pattern(
+              raw,
+              format,
+              extended_offset~,
+              parts=candidate,
+              format_start=format_index,
+              raw_start=raw_index + n,
+            )
+            if suffix is Ok(_) {
+              return suffix
+            }
+          }
+          return Err("Fractional digits do not match format suffix")
+        }
         parts.fraction = fraction
         raw_index += consumed
       }
@@ -314,6 +335,41 @@ fn parse_with_pattern(
           parse_offset_token(raw, raw_index, extended=extended_offset) {
           Ok(value) => value
           Err(message) => return Err(message)
+        }
+        // An offset can end after seconds or after 1..6 fractional digits.
+        // Only a numeric suffix or literal dot can overlap that optional tail.
+        if extended_offset &&
+          consumed >= 9 &&
+          (
+            pattern_starts_numeric(format, format_index) ||
+            expect_char(format, format_index, '.')
+          ) {
+          let dot = raw_index +
+            (if expect_char(raw, raw_index + 3, ':') { 9 } else { 7 })
+          if raw_index + consumed > dot + 1 && expect_char(raw, dot, '.') {
+            let sign = if expect_char(raw, raw_index, '-') { -1 } else { 1 }
+            for n = raw_index + consumed - dot - 1; n >= 0; n = n - 1 {
+              let micro = if n == 0 {
+                0
+              } else {
+                fraction_microseconds(trim_fraction(raw, dot + 1, dot + 1 + n))
+              }
+              let end = if n == 0 { dot } else { dot + 1 + n }
+              let candidate = { ..parts, offset: (offset.0, sign * micro), }
+              let suffix = parse_with_pattern(
+                raw,
+                format,
+                extended_offset~,
+                parts=candidate,
+                format_start=format_index,
+                raw_start=end,
+              )
+              if suffix is Ok(_) {
+                return suffix
+              }
+            }
+            return Err("Offset fraction does not match format suffix")
+          }
         }
         parts.offset = offset
         raw_index += consumed

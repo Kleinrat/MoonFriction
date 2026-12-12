@@ -1,0 +1,70 @@
+{
+  "kind": "datetime",
+  "input": {
+    "descriptor": {
+      "resources": [
+        {
+          "name": "data",
+          "path": "data.csv",
+          "schema": {
+            "fields": [
+              {
+                "name": "stamp",
+                "type": "datetime",
+                "format": "%Y-%m-%dT%H:%M:%S%z0",
+                "constraints": {
+                  "unique": true
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "resources": [
+      {
+        "name": "data",
+        "csv": "stamp\r\n1900-03-01T12:34:52+000000.8680\r\n"
+      }
+    ]
+  },
+  "original_rows": {
+    "data": [
+      3
+    ]
+  },
+  "signature": {
+    "verdict": [
+      true,
+      false
+    ],
+    "missing": [],
+    "extra": [
+      [
+        "data",
+        3,
+        "stamp",
+        "type"
+      ]
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "errors": []
+  },
+  "actual": {
+    "ok": false,
+    "errors": [
+      [
+        "data",
+        1,
+        "stamp",
+        "type"
+      ]
+    ]
+  },
+  "attempts": 3,
+  "seed": 380038,
+  "index": 131,
+  "mutant": null
+}

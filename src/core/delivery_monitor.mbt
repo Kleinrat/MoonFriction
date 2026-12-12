@@ -27,7 +27,7 @@ pub(all) struct DeliveryBatch {
 }
 
 ///|
-#derive(Eq, ToJson)
+#derive(Eq, ToJson, @json.FromJson)
 pub(all) struct DeliveryPoint {
   period : Int32
   revision : Int32
@@ -36,7 +36,7 @@ pub(all) struct DeliveryPoint {
 ///|
 /// Identity is (kind, key) for row/link findings and (kind, group) for volume.
 /// An empty group on a volume drop denotes the table total.
-#derive(ToJson)
+#derive(ToJson, @json.FromJson)
 pub(all) struct DeliveryEvidence {
   kind : String
   transition : String
@@ -78,6 +78,7 @@ priv struct DeliveryPolicy {
 }
 
 ///|
+#derive(ToJson, @json.FromJson)
 priv struct DeliveryWidths {
   mut key : Int32
   mut child : Int32
@@ -188,6 +189,7 @@ fn delivery_width_ok(parts : Array[String], width : Int32) -> Bool {
 fn DeliveryMonitor::validate_batch(
   self : DeliveryMonitor,
   batch : DeliveryBatch,
+  stored_rows~ : Int32 = 0,
 ) -> Result[DeliveryWidths, String] {
   if batch.period < 0 ||
     batch.revision < 0 ||
@@ -205,7 +207,7 @@ fn DeliveryMonitor::validate_batch(
   let w : DeliveryWidths = { ..self.widths, }
   let touched : Map[Array[String], Bool] = Map([])
   let children : Map[Array[String], Bool] = Map([])
-  let mut total = self.rows.length()
+  let mut total = self.rows.length() + stored_rows
   for op in batch.changes {
     let (key, child) = match op {
       Put(row) => {
@@ -326,6 +328,7 @@ fn delivery_sample_copy(sample : VolumeSample) -> VolumeSample {
 fn DeliveryMonitor::commit_batch(
   self : DeliveryMonitor,
   batch : DeliveryBatch,
+  stored_rows~ : Int32 = 0,
 ) -> DeliveryReport {
   self.advance(batch.period)
   let point : DeliveryPoint = {
@@ -393,7 +396,10 @@ fn DeliveryMonitor::commit_batch(
     .map(pair => { group: pair.0.copy(), count: pair.1, })
     .collect()
   partitions.sort_by((a, b) => compare_csv_key(a.group, b.group))
-  let sample : VolumeSample = { total: self.rows.length(), partitions, }
+  let sample : VolumeSample = {
+    total: self.rows.length() + stored_rows,
+    partitions,
+  }
   let p = self.policy
   // Validation enforces complete, disjoint nonempty groups and bounded policy.
   let scores = review_volumes(

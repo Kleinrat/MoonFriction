@@ -1,0 +1,75 @@
+{
+  "kind": "schema",
+  "input": {
+    "descriptor": {
+      "resources": [
+        {
+          "name": "data",
+          "path": "data.csv",
+          "schema": {
+            "fields": [
+              {
+                "name": "qty",
+                "type": "number",
+                "constraints": {
+                  "required": false,
+                  "unique": false,
+                  "maximum": -12671
+                }
+              }
+            ],
+            "missingValues": [
+              "",
+              "NA"
+            ]
+          }
+        }
+      ]
+    },
+    "resources": [
+      {
+        "name": "data",
+        "csv": "qty\r\n-12671.000\r\n"
+      }
+    ]
+  },
+  "original_rows": {
+    "data": [
+      1
+    ]
+  },
+  "signature": {
+    "verdict": [
+      true,
+      false
+    ],
+    "missing": [],
+    "extra": [
+      [
+        "data",
+        1,
+        "qty",
+        "maximum"
+      ]
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "errors": []
+  },
+  "actual": {
+    "ok": false,
+    "errors": [
+      [
+        "data",
+        1,
+        "qty",
+        "maximum"
+      ]
+    ]
+  },
+  "attempts": 7,
+  "seed": 380038,
+  "index": 129,
+  "mutant": "upper-exclusive"
+}

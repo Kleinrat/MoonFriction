@@ -1,0 +1,123 @@
+{
+  "dataset": "OurAirports airports.csv",
+  "scope": "full",
+  "license": "Public Domain (https://ourairports.com/data/)",
+  "inputs": [
+    {
+      "utc": "2026-12-10T02:53:18Z",
+      "commit": "c1720553ddbf2cb743b1ddc01b5092f9a0e59a79",
+      "upstream": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/c1720553ddbf2cb743b1ddc01b5092f9a0e59a79/airports.csv",
+      "sha256": "16fa58e84f97f57cbaf4ca3197943df41226627229c01b9c4993d00b037cfb41",
+      "bytes": 12778869,
+      "rows": 86505,
+      "type_counts": {
+        "balloonport": 62,
+        "closed": 13743,
+        "heliport": 23328,
+        "large_airport": 1173,
+        "medium_airport": 4109,
+        "seaplane_base": 1280,
+        "small_airport": 42810
+      },
+      "status": "warming_up",
+      "baseline": []
+    },
+    {
+      "utc": "2026-12-11T02:53:17Z",
+      "commit": "b025de815aa02d2f0e4de740fb469f73d130e5ce",
+      "upstream": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/b025de815aa02d2f0e4de740fb469f73d130e5ce/airports.csv",
+      "sha256": "fc01f53f6bf92a1082836cc6d0c80d4cb35182c8003555f4e56ec60c90765921",
+      "bytes": 12779324,
+      "rows": 86508,
+      "type_counts": {
+        "balloonport": 62,
+        "closed": 13743,
+        "heliport": 23330,
+        "large_airport": 1173,
+        "medium_airport": 4109,
+        "seaplane_base": 1281,
+        "small_airport": 42810
+      },
+      "status": "warming_up",
+      "baseline": [
+        "2026-12-10#0"
+      ]
+    },
+    {
+      "utc": "2026-12-12T02:53:16Z",
+      "commit": "921b4612fbd9266d07851c8f959ccb7da37b51b3",
+      "upstream": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/921b4612fbd9266d07851c8f959ccb7da37b51b3/airports.csv",
+      "sha256": "2453e1ad6da3d7c9388bb43280b61b5a471768c26c79bb97f3716893a43c354a",
+      "bytes": 12780500,
+      "rows": 86517,
+      "type_counts": {
+        "balloonport": 62,
+        "closed": 13744,
+        "heliport": 23338,
+        "large_airport": 1173,
+        "medium_airport": 4109,
+        "seaplane_base": 1281,
+        "small_airport": 42810
+      },
+      "status": "normal",
+      "baseline": [
+        "2026-12-10#0",
+        "2026-12-11#0"
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "before": "2026-12-10T02:53:18Z",
+      "after": "2026-12-11T02:53:17Z",
+      "added": 3,
+      "removed": 0,
+      "changed": 6,
+      "unchanged": 86499,
+      "type_changes": [],
+      "same_size_changes": [],
+      "diff": "diff-1.json",
+      "diff_sha256": "393b21eee3fd57130a1289d57b19232033a0d2d0ecdf523448022d1d4b640689"
+    },
+    {
+      "before": "2026-12-11T02:53:17Z",
+      "after": "2026-12-12T02:53:16Z",
+      "added": 9,
+      "removed": 0,
+      "changed": 8,
+      "unchanged": 86500,
+      "type_changes": [
+        {
+          "id": "16383",
+          "before": "small_airport",
+          "after": "closed",
+          "old_lines": [
+            11149,
+            11149
+          ],
+          "new_lines": [
+            11149,
+            11149
+          ]
+        }
+      ],
+      "same_size_changes": [
+        {
+          "type": "small_airport",
+          "rows": 42810,
+          "entered": [
+            "613521"
+          ],
+          "left": [
+            "16383"
+          ]
+        }
+      ],
+      "diff": "diff-2.json",
+      "diff_sha256": "5fb83f4b173757ca52eb380f7dc49a00f90e51082164bdf87fb944e9c94e17e1"
+    }
+  ],
+  "history_sha256": "4504fd86d172d625c02192b7f3fa6f9ffa10bb946870eb093ceb7655ce9b3a6d",
+  "flagged_deliveries": 0,
+  "verified": "Python csv + SQLite (all adjacent diffs, cells and line ranges)"
+}

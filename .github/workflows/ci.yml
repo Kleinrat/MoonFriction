@@ -29,6 +29,10 @@ jobs:
           cmp native-js.json native-native.json
           python scripts/test_native_monitor.py > native-tests.json
           cmp native-tests.json docs/benchmarks/native-monitor-0.37.0.json
+          moon build --target native --release examples/indexed-monitor
+          python scripts/test_indexed_monitor.py > native-indexed.json
+          cmp native-indexed.json docs/benchmarks/indexed-tests-0.38.0.json
+          python scripts/benchmark_indexed_monitor.py --rows 10000 --periods 64 > native-restart.json
       - uses: actions/upload-artifact@v4
         with:
           name: native-monitor-report
@@ -118,6 +122,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.34.0
           python scripts/test_embedding.py --upgrade-from 0.35.0
           python scripts/test_embedding.py --upgrade-from 0.36.0
+          python scripts/test_embedding.py --upgrade-from 0.37.0
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl
           python scripts/test_monitor_series.py > monitor-series.json
@@ -127,7 +132,19 @@ jobs:
           python scripts/test_public_benchmark.py
           python scripts/benchmark_delivery_scale.py --sizes 10000 > delivery-smoke.jsonl
           python scripts/test_foreign_key_mutation.py
+          python scripts/test_public_watch.py
+          python scripts/test_same_task.py
           python scripts/benchmark_foreign_keys.py --sizes 1000 4000 8000 --repeat 3 > foreign-key-benchmark.json
+      - name: Minimize mismatches on independently compiled mutants
+        run: |
+          python scripts/test_mutation.py --out work/mutation
+          python scripts/test_mutation.py --replay examples/mutation/0.37.0/baseline-datetime-129.reduced.json
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('work/mutation/*.json') != ''
+        with:
+          name: reduced-witnesses
+          path: work/mutation/*.json
+          if-no-files-found: error
       - name: Build and test the shareable CSV trial
         run: |
           python scripts/build_trial.py
@@ -149,7 +166,8 @@ jobs:
           python -m pip install -r scripts/requirements-reference.txt
           python scripts/conformance.py --check
           python scripts/test_asset_consumer.py --reference
-          python -m pip install csv-diff==1.2 dictdiffer==0.9.0 duckdb==1.3.2
+          python -m pip install csv-diff==1.2 dictdiffer==0.9.0 -r scripts/requirements-same-task.txt
+          python scripts/benchmark_same_task.py --sizes 1024 --repeats 1 --check docs/benchmarks/same-task-0.38.0.json > same-task.json
           python scripts/benchmark_monitor_peers.py --repeats 1 --check docs/benchmarks/monitor-peers-0.35.0.json > monitor-peers.json
       - name: Read reconciliation reports with independent consumers
         run: |
@@ -233,6 +251,7 @@ jobs:
           path: |
             docs/CONFORMANCE.md
             corrections.json
+            same-task.json
             chinook-exchange.json
             chinook-normalize.json
             csv-signature.json

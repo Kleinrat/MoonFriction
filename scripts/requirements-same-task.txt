@@ -1,0 +1,4 @@
+# Optional, only for the same-task comparison.
+duckdb==1.3.2
+polars==1.32.3
+frictionless==5.21.0

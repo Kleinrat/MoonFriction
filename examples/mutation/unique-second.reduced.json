@@ -1,0 +1,75 @@
+{
+  "kind": "schema",
+  "input": {
+    "descriptor": {
+      "resources": [
+        {
+          "name": "data",
+          "path": "data.csv",
+          "schema": {
+            "fields": [
+              {
+                "name": "key",
+                "type": "integer",
+                "constraints": {
+                  "required": false,
+                  "unique": true
+                }
+              }
+            ],
+            "missingValues": [
+              "",
+              "NA"
+            ]
+          }
+        }
+      ]
+    },
+    "resources": [
+      {
+        "name": "data",
+        "csv": "key\r\n001\r\n+1\r\n"
+      }
+    ]
+  },
+  "original_rows": {
+    "data": [
+      1,
+      2
+    ]
+  },
+  "signature": {
+    "verdict": [
+      false,
+      true
+    ],
+    "missing": [
+      [
+        "data",
+        2,
+        "key",
+        "unique"
+      ]
+    ],
+    "extra": []
+  },
+  "expected": {
+    "ok": false,
+    "errors": [
+      [
+        "data",
+        2,
+        "key",
+        "unique"
+      ]
+    ]
+  },
+  "actual": {
+    "ok": true,
+    "errors": []
+  },
+  "attempts": 11,
+  "seed": 380038,
+  "index": 130,
+  "mutant": "unique-second"
+}

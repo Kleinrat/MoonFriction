@@ -1,0 +1,536 @@
+{
+  "moonfriction": "0.38.0",
+  "api_sha256": "5dd08ff53083715b8464bf96b8a400cbb61102852bf85cac145d9c89780cfafc",
+  "packages": {
+    "duckdb": "1.3.2",
+    "polars": "1.32.3",
+    "frictionless": "5.21.0"
+  },
+  "repeats": 4,
+  "platform": "macOS-27.0.1-arm64-arm-64bit",
+  "python": "3.9.6",
+  "machine": "arm64",
+  "node": "v24.22.3",
+  "cases": {
+    "1024-clean": {
+      "contract": {
+        "catalog_rows": 256,
+        "order_rows": 1024,
+        "seed": 38017,
+        "input_sha256": {
+          "catalog.csv": "08eba90ae9f5f34342cfa732ae7534a887bcfacbd7994273856cac20a97fe79a",
+          "datapackage.json": "69b8defa40eb1c9feab92e5e10e0fcbdf25b30f32dc858354201bd46cf8a35da",
+          "orders.csv": "e7abe80421c243dc8ddd4fd408663d7d038e60dcf1074b8f455f343b37ca16f3"
+        },
+        "csv_bytes": 26669,
+        "orphan_rows": 0,
+        "distinct_orphans": 0,
+        "expected_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "verified_sha256": {
+          "moonfriction": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "duckdb": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "polars": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "frictionless": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      },
+      "rounds": [
+        [
+          {
+            "tool": "moonfriction",
+            "wall_ms": 49.575,
+            "peak_rss_mib": 67.188
+          },
+          {
+            "tool": "duckdb",
+            "wall_ms": 90.334,
+            "peak_rss_mib": 39.297
+          },
+          {
+            "tool": "polars",
+            "wall_ms": 206.106,
+            "peak_rss_mib": 54.047
+          },
+          {
+            "tool": "frictionless",
+            "wall_ms": 222.034,
+            "peak_rss_mib": 42.891
+          }
+        ],
+        [
+          {
+            "tool": "duckdb",
+            "wall_ms": 44.233,
+            "peak_rss_mib": 39.203
+          },
+          {
+            "tool": "polars",
+            "wall_ms": 144.149,
+            "peak_rss_mib": 54.078
+          },
+          {
+            "tool": "frictionless",
+            "wall_ms": 167.242,
+            "peak_rss_mib": 42.859
+          },
+          {
+            "tool": "moonfriction",
+            "wall_ms": 51.323,
+            "peak_rss_mib": 67.25
+          }
+        ],
+        [
+          {
+            "tool": "polars",
+            "wall_ms": 145.276,
+            "peak_rss_mib": 54.016
+          },
+          {
+            "tool": "frictionless",
+            "wall_ms": 165.899,
+            "peak_rss_mib": 42.812
+          },
+          {
+            "tool": "moonfriction",
+            "wall_ms": 48.428,
+            "peak_rss_mib": 66.672
+          },
+          {
+            "tool": "duckdb",
+            "wall_ms": 43.803,
+            "peak_rss_mib": 39.328
+          }
+        ],
+        [
+          {
+            "tool": "frictionless",
+            "wall_ms": 165.688,
+            "peak_rss_mib": 42.844
+          },
+          {
+            "tool": "moonfriction",
+            "wall_ms": 48.169,
+            "peak_rss_mib": 66.297
+          },
+          {
+            "tool": "duckdb",
+            "wall_ms": 43.722,
+            "peak_rss_mib": 39.234
+          },
+          {
+            "tool": "polars",
+            "wall_ms": 144.346,
+            "peak_rss_mib": 54.0
+          }
+        ]
+      ],
+      "medians": {
+        "moonfriction": {
+          "wall_ms": 49.002,
+          "peak_rss_mib": 66.93
+        },
+        "duckdb": {
+          "wall_ms": 44.018,
+          "peak_rss_mib": 39.266
+        },
+        "polars": {
+          "wall_ms": 144.811,
+          "peak_rss_mib": 54.031
+        },
+        "frictionless": {
+          "wall_ms": 166.57,
+          "peak_rss_mib": 42.852
+        }
+      }
+    },
+    "1024-orphans": {
+      "contract": {
+        "catalog_rows": 256,
+        "order_rows": 1024,
+        "seed": 38017,
+        "input_sha256": {
+          "catalog.csv": "08eba90ae9f5f34342cfa732ae7534a887bcfacbd7994273856cac20a97fe79a",
+          "datapackage.json": "69b8defa40eb1c9feab92e5e10e0fcbdf25b30f32dc858354201bd46cf8a35da",
+          "orders.csv": "75b2f41cb15c3140546e1a078acaddb685ddfbecfe18907b89c70896e5d35b20"
+        },
+        "csv_bytes": 26639,
+        "orphan_rows": 10,
+        "distinct_orphans": 8,
+        "expected_sha256": "72b30625c4c54c5a46840e9819962a2d75e230553097d22d9b054c4aec8b8f2e",
+        "verified_sha256": {
+          "duckdb": "72b30625c4c54c5a46840e9819962a2d75e230553097d22d9b054c4aec8b8f2e",
+          "polars": "72b30625c4c54c5a46840e9819962a2d75e230553097d22d9b054c4aec8b8f2e",
+          "frictionless": "72b30625c4c54c5a46840e9819962a2d75e230553097d22d9b054c4aec8b8f2e",
+          "moonfriction": "72b30625c4c54c5a46840e9819962a2d75e230553097d22d9b054c4aec8b8f2e"
+        }
+      },
+      "rounds": [
+        [
+          {
+            "tool": "duckdb",
+            "wall_ms": 44.084,
+            "peak_rss_mib": 39.453
+          },
+          {
+            "tool": "polars",
+            "wall_ms": 148.491,
+            "peak_rss_mib": 54.031
+          },
+          {
+            "tool": "frictionless",
+            "wall_ms": 171.065,
+            "peak_rss_mib": 42.828
+          },
+          {
+            "tool": "moonfriction",
+            "wall_ms": 49.67,
+            "peak_rss_mib": 66.125
+          }
+        ],
+        [
+          {
+            "tool": "polars",
+            "wall_ms": 146.115,
+            "peak_rss_mib": 54.062
+          },
+          {
+            "tool": "frictionless",
+            "wall_ms": 170.616,
+            "peak_rss_mib": 42.844
+          },
+          {
+            "tool": "moonfriction",
+            "wall_ms": 49.342,
+            "peak_rss_mib": 67.766
+          },
+          {
+            "tool": "duckdb",
+            "wall_ms": 44.283,
+            "peak_rss_mib": 39.391
+          }
+        ],
+        [
+          {
+            "tool": "frictionless",
+            "wall_ms": 170.383,
+            "peak_rss_mib": 42.844
+          },
+          {
+            "tool": "moonfriction",
+            "wall_ms": 49.942,
+            "peak_rss_mib": 67.312
+          },
+          {
+            "tool": "duckdb",
+            "wall_ms": 44.123,
+            "peak_rss_mib": 39.328
+          },
+          {
+            "tool": "polars",
+            "wall_ms": 145.145,
+            "peak_rss_mib": 54.094
+          }
+        ],
+        [
+          {
+            "tool": "moonfriction",
+            "wall_ms": 49.375,
+            "peak_rss_mib": 66.422
+          },
+          {
+            "tool": "duckdb",
+            "wall_ms": 44.074,
+            "peak_rss_mib": 39.281
+          },
+          {
+            "tool": "polars",
+            "wall_ms": 145.011,
+            "peak_rss_mib": 54.062
+          },
+          {
+            "tool": "frictionless",
+            "wall_ms": 168.524,
+            "peak_rss_mib": 42.875
+          }
+        ]
+      ],
+      "medians": {
+        "moonfriction": {
+          "wall_ms": 49.523,
+          "peak_rss_mib": 66.867
+        },
+        "duckdb": {
+          "wall_ms": 44.103,
+          "peak_rss_mib": 39.359
+        },
+        "polars": {
+          "wall_ms": 145.63,
+          "peak_rss_mib": 54.062
+        },
+        "frictionless": {
+          "wall_ms": 170.5,
+          "peak_rss_mib": 42.844
+        }
+      }
+    },
+    "100000-clean": {
+      "contract": {
+        "catalog_rows": 25000,
+        "order_rows": 100000,
+        "seed": 38017,
+        "input_sha256": {
+          "catalog.csv": "7782de23e85cf96720de5689c4c0754103fedd8fb262de8ca04faafa4bff1b42",
+          "datapackage.json": "69b8defa40eb1c9feab92e5e10e0fcbdf25b30f32dc858354201bd46cf8a35da",
+          "orders.csv": "7a650559835acb9553013e1fb0892aa438ee9132aa8c3c3e6861df3bfe8b7eb1"
+        },
+        "csv_bytes": 2598791,
+        "orphan_rows": 0,
+        "distinct_orphans": 0,
+        "expected_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "verified_sha256": {
+          "polars": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "frictionless": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "moonfriction": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "duckdb": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      },
+      "rounds": [
+        [
+          {
+            "tool": "polars",
+            "wall_ms": 155.891,
+            "peak_rss_mib": 68.188
+          },
+          {
+            "tool": "frictionless",
+            "wall_ms": 895.386,
+            "peak_rss_mib": 54.875
+          },
+          {
+            "tool": "moonfriction",
+            "wall_ms": 132.443,
+            "peak_rss_mib": 158.75
+          },
+          {
+            "tool": "duckdb",
+            "wall_ms": 60.135,
+            "peak_rss_mib": 42.312
+          }
+        ],
+        [
+          {
+            "tool": "frictionless",
+            "wall_ms": 918.208,
+            "peak_rss_mib": 54.891
+          },
+          {
+            "tool": "moonfriction",
+            "wall_ms": 129.937,
+            "peak_rss_mib": 159.0
+          },
+          {
+            "tool": "duckdb",
+            "wall_ms": 59.941,
+            "peak_rss_mib": 42.375
+          },
+          {
+            "tool": "polars",
+            "wall_ms": 153.48,
+            "peak_rss_mib": 68.141
+          }
+        ],
+        [
+          {
+            "tool": "moonfriction",
+            "wall_ms": 129.671,
+            "peak_rss_mib": 158.828
+          },
+          {
+            "tool": "duckdb",
+            "wall_ms": 59.381,
+            "peak_rss_mib": 42.484
+          },
+          {
+            "tool": "polars",
+            "wall_ms": 152.506,
+            "peak_rss_mib": 68.234
+          },
+          {
+            "tool": "frictionless",
+            "wall_ms": 886.306,
+            "peak_rss_mib": 54.859
+          }
+        ],
+        [
+          {
+            "tool": "duckdb",
+            "wall_ms": 58.666,
+            "peak_rss_mib": 42.406
+          },
+          {
+            "tool": "polars",
+            "wall_ms": 153.069,
+            "peak_rss_mib": 68.188
+          },
+          {
+            "tool": "frictionless",
+            "wall_ms": 892.906,
+            "peak_rss_mib": 54.828
+          },
+          {
+            "tool": "moonfriction",
+            "wall_ms": 133.588,
+            "peak_rss_mib": 158.766
+          }
+        ]
+      ],
+      "medians": {
+        "moonfriction": {
+          "wall_ms": 131.19,
+          "peak_rss_mib": 158.797
+        },
+        "duckdb": {
+          "wall_ms": 59.661,
+          "peak_rss_mib": 42.391
+        },
+        "polars": {
+          "wall_ms": 153.274,
+          "peak_rss_mib": 68.188
+        },
+        "frictionless": {
+          "wall_ms": 894.146,
+          "peak_rss_mib": 54.867
+        }
+      }
+    },
+    "100000-orphans": {
+      "contract": {
+        "catalog_rows": 25000,
+        "order_rows": 100000,
+        "seed": 38017,
+        "input_sha256": {
+          "catalog.csv": "7782de23e85cf96720de5689c4c0754103fedd8fb262de8ca04faafa4bff1b42",
+          "datapackage.json": "69b8defa40eb1c9feab92e5e10e0fcbdf25b30f32dc858354201bd46cf8a35da",
+          "orders.csv": "4604bead3f2645a5b2666f087761d5a1461c1fba9cefb00e82e180b0f37e40fd"
+        },
+        "csv_bytes": 2596422,
+        "orphan_rows": 1000,
+        "distinct_orphans": 660,
+        "expected_sha256": "ffde73807b4c13e9ed66347bddc9482d820e34fe21e11d9d306e015c31e0e08c",
+        "verified_sha256": {
+          "frictionless": "ffde73807b4c13e9ed66347bddc9482d820e34fe21e11d9d306e015c31e0e08c",
+          "moonfriction": "ffde73807b4c13e9ed66347bddc9482d820e34fe21e11d9d306e015c31e0e08c",
+          "duckdb": "ffde73807b4c13e9ed66347bddc9482d820e34fe21e11d9d306e015c31e0e08c",
+          "polars": "ffde73807b4c13e9ed66347bddc9482d820e34fe21e11d9d306e015c31e0e08c"
+        }
+      },
+      "rounds": [
+        [
+          {
+            "tool": "frictionless",
+            "wall_ms": 984.986,
+            "peak_rss_mib": 55.922
+          },
+          {
+            "tool": "moonfriction",
+            "wall_ms": 136.738,
+            "peak_rss_mib": 168.344
+          },
+          {
+            "tool": "duckdb",
+            "wall_ms": 62.015,
+            "peak_rss_mib": 45.266
+          },
+          {
+            "tool": "polars",
+            "wall_ms": 154.936,
+            "peak_rss_mib": 68.422
+          }
+        ],
+        [
+          {
+            "tool": "moonfriction",
+            "wall_ms": 138.619,
+            "peak_rss_mib": 168.812
+          },
+          {
+            "tool": "duckdb",
+            "wall_ms": 62.034,
+            "peak_rss_mib": 45.281
+          },
+          {
+            "tool": "polars",
+            "wall_ms": 153.51,
+            "peak_rss_mib": 68.391
+          },
+          {
+            "tool": "frictionless",
+            "wall_ms": 979.493,
+            "peak_rss_mib": 55.859
+          }
+        ],
+        [
+          {
+            "tool": "duckdb",
+            "wall_ms": 61.164,
+            "peak_rss_mib": 45.406
+          },
+          {
+            "tool": "polars",
+            "wall_ms": 156.848,
+            "peak_rss_mib": 68.391
+          },
+          {
+            "tool": "frictionless",
+            "wall_ms": 982.582,
+            "peak_rss_mib": 55.922
+          },
+          {
+            "tool": "moonfriction",
+            "wall_ms": 192.67,
+            "peak_rss_mib": 168.219
+          }
+        ],
+        [
+          {
+            "tool": "polars",
+            "wall_ms": 214.852,
+            "peak_rss_mib": 68.594
+          },
+          {
+            "tool": "frictionless",
+            "wall_ms": 1114.371,
+            "peak_rss_mib": 55.938
+          },
+          {
+            "tool": "moonfriction",
+            "wall_ms": 140.606,
+            "peak_rss_mib": 168.547
+          },
+          {
+            "tool": "duckdb",
+            "wall_ms": 64.599,
+            "peak_rss_mib": 45.281
+          }
+        ]
+      ],
+      "medians": {
+        "moonfriction": {
+          "wall_ms": 139.613,
+          "peak_rss_mib": 168.445
+        },
+        "duckdb": {
+          "wall_ms": 62.025,
+          "peak_rss_mib": 45.281
+        },
+        "polars": {
+          "wall_ms": 155.892,
+          "peak_rss_mib": 68.406
+        },
+        "frictionless": {
+          "wall_ms": 983.784,
+          "peak_rss_mib": 55.922
+        }
+      }
+    }
+  }
+}

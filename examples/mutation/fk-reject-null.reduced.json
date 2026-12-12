@@ -1,0 +1,119 @@
+{
+  "kind": "relations",
+  "input": {
+    "resources": [
+      {
+        "name": "child",
+        "csv": "id,k,zone\r\n6,4328,\r\n"
+      },
+      {
+        "name": "parent",
+        "csv": "k,zone\r\n490,S\r\n"
+      }
+    ],
+    "descriptor": {
+      "resources": [
+        {
+          "name": "child",
+          "path": "child.csv",
+          "schema": {
+            "fields": [
+              {
+                "name": "id",
+                "type": "integer"
+              },
+              {
+                "name": "k",
+                "type": "string"
+              },
+              {
+                "name": "zone",
+                "type": "string"
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [
+              {
+                "fields": [
+                  "k",
+                  "zone"
+                ],
+                "reference": {
+                  "resource": "parent",
+                  "fields": [
+                    "k",
+                    "zone"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "parent",
+          "path": "parent.csv",
+          "schema": {
+            "fields": [
+              {
+                "name": "k",
+                "type": "string"
+              },
+              {
+                "name": "zone",
+                "type": "string"
+              }
+            ],
+            "primaryKey": [
+              "k",
+              "zone"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "original_rows": {
+    "child": [
+      6
+    ],
+    "parent": [
+      5
+    ]
+  },
+  "signature": {
+    "verdict": [
+      true,
+      false
+    ],
+    "missing": [],
+    "extra": [
+      [
+        "child",
+        6,
+        "k, zone",
+        "foreign-key"
+      ]
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "errors": []
+  },
+  "actual": {
+    "ok": false,
+    "errors": [
+      [
+        "child",
+        1,
+        "k, zone",
+        "foreign-key"
+      ]
+    ]
+  },
+  "attempts": 7,
+  "seed": 380038,
+  "index": 12,
+  "mutant": "fk-reject-null"
+}

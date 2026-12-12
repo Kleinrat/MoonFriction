@@ -1,0 +1,139 @@
+{
+  "seed": 380038,
+  "baseline": {
+    "schema": {
+      "cases": 200,
+      "mismatches": 0,
+      "examples": [],
+      "sha256": "c36ef8b290713d53e2c021090932da3a329572e991d8af075f9db486baf10bfc"
+    },
+    "datetime": {
+      "cases": 200,
+      "mismatches": 42,
+      "examples": [
+        {
+          "index": 129,
+          "original": {
+            "rows": 4,
+            "fields": 1
+          },
+          "reduced": {
+            "rows": 1,
+            "fields": 1
+          },
+          "attempts": 3,
+          "signature": {
+            "verdict": [
+              true,
+              false
+            ],
+            "missing": [],
+            "extra": [
+              [
+                "data",
+                3,
+                "stamp",
+                "type"
+              ]
+            ]
+          },
+          "replay": "baseline-datetime-129.reduced.json"
+        },
+        {
+          "index": 130,
+          "original": {
+            "rows": 4,
+            "fields": 1
+          },
+          "reduced": {
+            "rows": 1,
+            "fields": 1
+          },
+          "attempts": 3,
+          "signature": {
+            "verdict": [
+              true,
+              false
+            ],
+            "missing": [],
+            "extra": [
+              [
+                "data",
+                3,
+                "stamp",
+                "type"
+              ]
+            ]
+          },
+          "replay": "baseline-datetime-130.reduced.json"
+        },
+        {
+          "index": 131,
+          "original": {
+            "rows": 4,
+            "fields": 1
+          },
+          "reduced": {
+            "rows": 1,
+            "fields": 1
+          },
+          "attempts": 3,
+          "signature": {
+            "verdict": [
+              true,
+              false
+            ],
+            "missing": [],
+            "extra": [
+              [
+                "data",
+                3,
+                "stamp",
+                "type"
+              ]
+            ]
+          },
+          "replay": "baseline-datetime-131.reduced.json"
+        },
+        {
+          "index": 132,
+          "original": {
+            "rows": 4,
+            "fields": 1
+          },
+          "reduced": {
+            "rows": 1,
+            "fields": 1
+          },
+          "attempts": 3,
+          "signature": {
+            "verdict": [
+              true,
+              false
+            ],
+            "missing": [],
+            "extra": [
+              [
+                "data",
+                3,
+                "stamp",
+                "type"
+              ]
+            ]
+          },
+          "replay": "baseline-datetime-132.reduced.json"
+        }
+      ],
+      "sha256": "9f41c4f13a85ddd257c5df6a1fc6868a0230aa6a86fb8c893e34c294c0ce4d77"
+    },
+    "relations": {
+      "cases": 128,
+      "mismatches": 0,
+      "examples": [],
+      "sha256": "7d8ef1c292ca206e4ce3f5971747a712dd0c3ab527b8ece5f3951c044a92dae7"
+    }
+  },
+  "mutants": {},
+  "controls": {},
+  "baseline_mismatches": 42
+}

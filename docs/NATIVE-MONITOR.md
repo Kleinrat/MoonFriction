@@ -2,6 +2,8 @@
 
 手上已有业务变更时，可直接把主表行和子表引用传给 `Kleinrat/frictionless/src/core` 的 `DeliveryMonitor`。监控逻辑、反向索引、窗口计算和日志回放都在 MoonBit 中执行。Native 可独立运行，无须启动 Node、SQLite 或外部命令。已有整份 CSV 和多层关系图的用户可继续使用 [CSV 交付监控](CSV-MONITOR.md)。
 
+如需在服务重启后直接读取受影响的主键与关联，使用[按键投影与 SQLite 持久化](INDEXED-MONITOR.md)。下文说明保留完整增量日志的接口。
+
 ## 跑通六次交付
 
 在项目根目录安装 MoonBit 依赖后，运行[完整示例](../examples/native-monitor/main.mbt)。它用两个商品、一个订单演示补交、恢复与复发。每条命令输出同一条 JSON 时间线。

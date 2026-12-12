@@ -395,7 +395,7 @@ pub(all) enum DeliveryChange {
   Unlink(Array[String])
 }
 
-#derive(@json.ToJson)
+#derive(@json.FromJson, @json.ToJson)
 pub(all) struct DeliveryEvidence {
   kind : String
   transition : String
@@ -418,12 +418,33 @@ pub fn DeliveryMonitor::new(window? : Int32, min_history? : Int32, min_drop? : I
 pub fn DeliveryMonitor::open(DeliveryStore, window? : Int32, min_history? : Int32, min_drop? : Int32, mad_multiplier? : Int32, stable_keys? : Bool) -> Result[Self, String]
 pub fn DeliveryMonitor::restore(String) -> Result[Self, String]
 pub fn DeliveryMonitor::row(Self, Array[String]) -> DeliveryRow?
+pub fn DeliveryMonitor::stage_index(DeliveryProjection, DeliveryBatch, window? : Int32, min_history? : Int32, min_drop? : Int32, mad_multiplier? : Int32, stable_keys? : Bool) -> Result[DeliveryPatch, String]
 pub fn DeliveryMonitor::target(Self, Array[String]) -> Array[String]?
 
-#derive(Eq, @json.ToJson)
+#derive(@json.ToJson)
+pub(all) struct DeliveryPatch {
+  sequence : Int32
+  head : String
+  reset_originals : Bool
+  originals : Array[(Array[String], Array[String])]
+  seen : Array[(String, Array[String], DeliveryPoint)]
+  report : DeliveryReport
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct DeliveryPoint {
   period : Int32
   revision : Int32
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct DeliveryProjection {
+  sequence : Int32
+  head : String
+  rows : Array[DeliveryRow]
+  links : Array[(Array[String], Array[String])]
+  originals : Array[(Array[String], Array[String])]
+  seen : Array[(String, Array[String], DeliveryPoint)]
 }
 
 #derive(@json.ToJson)
@@ -1150,7 +1171,7 @@ pub fn ValidationPlan::explain(Self) -> @json.Json
 pub fn ValidationPlan::new(Descriptor) -> Result[Self, Array[Diagnostic]]
 pub fn ValidationPlan::validate(Self, Array[Table]) -> RelationshipReport
 
-#derive(Eq, @debug.Debug, @json.ToJson)
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct VolumeFinding {
   group : Array[String]
   observed : Int32

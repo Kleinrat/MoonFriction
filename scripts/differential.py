@@ -27,8 +27,8 @@ def write(file, data):
 
 
 @contextmanager
-def worker(out):
-    with subprocess.Popen(["node", Path(__file__).with_suffix(".mjs"), out],
+def worker(out, script=Path(__file__).with_suffix(".mjs")):
+    with subprocess.Popen(["node", script, out],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf8") as proc:
         def run(kind, inputs):
             proc.stdin.write(encode([dict(kind=kind, input=x) for x in inputs]) + "\n")

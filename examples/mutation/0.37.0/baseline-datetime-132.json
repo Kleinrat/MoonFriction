@@ -1,0 +1,72 @@
+{
+  "kind": "datetime",
+  "input": {
+    "descriptor": {
+      "resources": [
+        {
+          "name": "data",
+          "path": "data.csv",
+          "schema": {
+            "fields": [
+              {
+                "name": "stamp",
+                "type": "datetime",
+                "format": "%H:%M:%S%z%Y%m%d",
+                "constraints": {
+                  "unique": true
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "resources": [
+      {
+        "name": "data",
+        "csv": "stamp\r\n12:34:50-02:03:04.29606318000301\r\n12:34:51-02:03:04.80355618000301\r\n12:34:52+000000.6918000301\r\n12:34:53+000000.67698718000301\r\n"
+      }
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "errors": []
+  },
+  "actual": {
+    "ok": false,
+    "errors": [
+      [
+        "data",
+        3,
+        "stamp",
+        "type"
+      ]
+    ]
+  },
+  "signature": {
+    "verdict": [
+      true,
+      false
+    ],
+    "missing": [],
+    "extra": [
+      [
+        "data",
+        3,
+        "stamp",
+        "type"
+      ]
+    ]
+  },
+  "original_rows": {
+    "data": [
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "seed": 380038,
+  "index": 132,
+  "mutant": null
+}

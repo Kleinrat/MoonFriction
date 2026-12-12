@@ -1,0 +1,62 @@
+[
+  {
+    "period": 1,
+    "revision": 0,
+    "puts": [
+      {
+        "key": [
+          "001"
+        ],
+        "group": [
+          "north"
+        ],
+        "values": [
+          "tea"
+        ]
+      },
+      {
+        "key": [
+          "1"
+        ],
+        "group": [
+          "south"
+        ],
+        "values": [
+          "coffee"
+        ]
+      }
+    ],
+    "deletes": [],
+    "links": [
+      [
+        [
+          "order-7"
+        ],
+        [
+          "001"
+        ]
+      ]
+    ],
+    "unlinks": []
+  },
+  {
+    "period": 2,
+    "revision": 0,
+    "puts": [],
+    "deletes": [],
+    "links": [],
+    "unlinks": []
+  },
+  {
+    "period": 3,
+    "revision": 0,
+    "puts": [],
+    "deletes": [
+      [
+        "001"
+      ]
+    ],
+    "links": [],
+    "unlinks": []
+  }
+]

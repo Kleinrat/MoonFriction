@@ -60,8 +60,13 @@ CASES_036 = {**CASES_035, "examples/csv-evidence": [
 ]}
 
 
-CURRENT_CASES = {**CASES_036, "examples/native-monitor": None,
+CASES_037 = {**CASES_036, "examples/native-monitor": None,
                  "examples/monitor-store": ["Supply the JSON request as the last argument"]}
+
+
+CURRENT_CASES = {**CASES_037, "examples/indexed-monitor": [
+    "Pass a JSON transaction or use --stdin on Native"
+]}
 
 
 def version_of(package):
@@ -107,7 +112,7 @@ def exercise(work, version, cases, *, local=False, historical_sources=None):
     for case, consumer in consumers.items():
         source = (historical_sources or {}).get(case, package / case / "main.mbt")
         shutil.copyfile(source, consumer / "main.mbt")
-        if case in ("examples/native-monitor", "examples/monitor-store"):
+        if case in ("examples/native-monitor", "examples/monitor-store", "examples/indexed-monitor"):
             shutil.copyfile(source.with_name("moon.pkg"), consumer / "moon.pkg")
         output = moon(consumer, "run", ".", "--target", "js").splitlines()
         if case == "examples/native-monitor":
@@ -147,6 +152,7 @@ def main():
                 "0.34.0": CASES_034,
                 "0.35.0": CASES_035,
                 "0.36.0": CASES_036,
+                "0.37.0": CASES_037,
             }.get(args.upgrade_from, CASES_028)
             baseline = exercise(work / "baseline", args.upgrade_from, cases)
             historical_sources = {case: baseline / case / "main.mbt" for case in cases}

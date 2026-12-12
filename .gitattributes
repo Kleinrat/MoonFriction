@@ -18,3 +18,6 @@ examples/transit-replay/**/*.txt text eol=lf
 examples/store-counts/*.csv text eol=lf
 examples/iana-tzdb/*.csv text eol=lf
 examples/corrections/population/*.source.csv whitespace=cr-at-eol
+
+examples/public-watch/*.csv.gz binary
+docs/benchmarks/indexed-tests-0.38.0.json text eol=lf

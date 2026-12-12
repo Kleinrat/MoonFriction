@@ -1,0 +1,8 @@
+import {
+  "Kleinrat/frictionless/src/core",
+  "moonbitlang/core/json",
+  "moonbitlang/core/env",
+  "moonbitlang/core/encoding/utf8",
+}
+
+pkgtype(kind: "executable")

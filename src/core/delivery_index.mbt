@@ -104,6 +104,27 @@ fn delivery_head_load(
     m.counts[p.group] = p.count
   }
   for issue in head.active {
+    // Open evidence is sorted by kind and fixed-width identity. Never let
+    // incompatible restored keys reach the comparator.
+    if !(match issue.kind {
+        "missing_key" =>
+          head.policy.stable_keys &&
+          w.key > 0 &&
+          w.group > 0 &&
+          delivery_width_ok(issue.key, w.key) &&
+          delivery_width_ok(issue.group, w.group)
+        "broken_reference" =>
+          w.child > 0 &&
+          w.key > 0 &&
+          delivery_width_ok(issue.key, w.child) &&
+          delivery_width_ok(issue.target, w.key)
+        "volume_drop" =>
+          issue.group.is_empty() ||
+          (w.group > 0 && delivery_width_ok(issue.group, w.group))
+        _ => false
+      }) {
+      return Err("Invalid active delivery evidence")
+    }
     let id = (
       issue.kind,
       if issue.kind == "volume_drop" {

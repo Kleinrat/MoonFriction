@@ -118,6 +118,18 @@ test "indexed: empty current sample cannot hide a different group width in histo
   let page = { ..empty_projection(), sequence: 2, head: deleted.head, }
   let insert = delivery_batch(3, [delivery_put("2")])
   assert_true(DeliveryMonitor::stage_index(page, insert) is Ok(_))
+  let issue = state.active[0]
+  assert_eq(issue.kind, "missing_key")
+  let bad = { ..state, active: [{ ..issue, key: ["1", "extra"], }, issue], }
+  let text = @json.to_json(bad).stringify()
+  let broken = @json.to_json((text, delivery_checksum(text))).stringify()
+  assert_true(
+    DeliveryMonitor::stage_index(
+      { ..page, head: broken, },
+      delivery_batch(3, []),
+    )
+    is Err("Invalid active delivery evidence"),
+  )
   state.history[0].1.partitions[0].group.push("unexpected")
   let body = @json.to_json(state).stringify()
   let head = @json.to_json((body, delivery_checksum(body))).stringify()

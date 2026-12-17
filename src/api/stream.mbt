@@ -33,6 +33,7 @@ pub struct CsvSession {
   priv mut first_line : Int32
   priv mut line : Int32
   priv mut escaped : Bool
+  priv mut after_escape_pair : Bool
   priv mut content_break : Char?
   priv samples : Map[Int32, (Int32, Int32)]
   priv mut after_cr : Bool
@@ -128,6 +129,7 @@ fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
     line: 1,
     first_line: 1,
     escaped: false,
+    after_escape_pair: false,
     content_break: None,
     samples: Map([]),
     after_cr: false,
@@ -167,6 +169,7 @@ fn CsvSession::error(
 
 ///|
 fn CsvSession::end_field(self : CsvSession) -> Unit {
+  self.after_escape_pair = false
   // Keep one extra cell to signal a width error, then only scan syntax.
   // A run of delimiters in a broken row must not allocate an array per cell.
   if self.projected is Some(cols) &&
@@ -338,6 +341,9 @@ fn CsvSession::push_csv_chars(session : CsvSession, text : StringView) -> Bool {
     }
     if session.escaped {
       session.escaped = false
+      session.after_escape_pair = session.position == Quoted &&
+        !session.settings.double_quote &&
+        session.settings.escape == Some(c)
       session.write_content(c)
       continue
     }
@@ -362,15 +368,22 @@ fn CsvSession::push_csv_chars(session : CsvSession, text : StringView) -> Bool {
       if c == session.settings.dialect.quote_char {
         session.position = AfterQuote
       } else {
+        session.after_escape_pair = false
         session.write_content(c)
       }
     } else if c == session.settings.dialect.quote_char &&
       session.position == AfterQuote &&
-      session.settings.double_quote {
+      (session.settings.double_quote || session.after_escape_pair) {
       if session.keep_field() {
         session.field.write_char(c)
       }
-      session.position = Quoted
+      // A legacy ESC ESC QUOTE QUOTE suffix must close the field here,
+      // even when the pair and both quotes arrive in different chunks.
+      if session.after_escape_pair {
+        session.after_escape_pair = false
+      } else {
+        session.position = Quoted
+      }
     } else if c == session.settings.dialect.delimiter {
       session.end_field()
     } else if c == '\n' || c == '\r' {

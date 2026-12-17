@@ -247,7 +247,31 @@ test "any accepts only documented unambiguous forms" {
     normalize_temporal_format("date", "2024.12.31", "any"),
     Ok("2024-12-31"),
   )
-  assert_true(normalize_temporal_format("date", "31/12/2024", "any") is Err(_))
+  for
+    text in [
+      "31/12/2024", "12/31/2024", "20241231", "31 Dec 2024", "December 31, 2024",
+      "𝟚𝟘𝟚𝟜/12/31",
+    ] {
+    assert_eq(normalize_temporal_format("date", text, "any"), Ok("2024-12-31"))
+  }
+  assert_eq(
+    normalize_temporal_format("date", "2024-2-9", "any"),
+    Ok("2024-02-09"),
+  )
+  for
+    text in [
+      "20230229", "20240230", "2024029", "29 February 2023", "1/2/2024", "03-04-2024",
+      "2024/13/02",
+    ] {
+    assert_true(normalize_temporal_format("date", text, "any") is Err(_))
+  }
+  for text in [" 1/2/2024", "1/ 2/2024", "1- 2-2024", " 1.2.2024"] {
+    assert_true(normalize_temporal_format("date", text, "any") is Err(_))
+  }
+  assert_eq(
+    normalize_temporal_format("date", "29\tFebruary\t2024", "any"),
+    Ok("2024-02-29"),
+  )
   assert_eq(
     normalize_temporal_format("time", "12:34:56", "any"),
     Ok("12:34:56"),
@@ -286,6 +310,14 @@ test "calendar names, ordinal dates, week dates and locale time formats normaliz
       ("date", "2020-W53-7", "%G-W%V-%u", "2021-01-03"),
       ("date", "2024 00 1", "%Y %U %w", "2024-01-01"),
       ("date", "2024 01 1", "%Y %W %w", "2024-01-01"),
+      ("date", "2024 00 1", "%Y %W %w", "2024-01-01"),
+      ("date", "2023 00 1", "%Y %W %w", "2022-12-26"),
+      ("date", "2024 53 3", "%Y %W %w", "2025-01-01"),
+      ("date", "2024 00 0", "%Y %U %w", "2023-12-31"),
+      ("date", "2023 53 1", "%Y %U %w", "2024-01-01"),
+      (
+        "datetime", "2024 53 3 12:00+0000", "%Y %W %w %H:%M%z", "2025-01-01T12:00:00Z",
+      ),
       ("date", "2024-2-9", "%F", "2024-02-09"),
       ("date", "02/29/24", "%x", "2024-02-29"),
       ("time", "7:05 PM", "%I:%M %p", "19:05:00"),
@@ -302,6 +334,9 @@ test "calendar names, ordinal dates, week dates and locale time formats normaliz
       ("date", "2024-367", "%Y-%j"),
       ("date", "2021-W53-1", "%G-W%V-%u"),
       ("date", "2020-W01-0", "%G-W%V-%u"),
+      ("date", "2024 54 1", "%Y %W %w"),
+      ("date", "0001 00 0", "%Y %U %w"),
+      ("date", "9999 53 1", "%Y %W %w"),
       ("date", "2020-W01-1", "%Y-W%V-%u"),
       ("time", "13:05 PM", "%I:%M %p"),
       ("time", "12:05 ME", "%I:%M %p"),
@@ -429,7 +464,7 @@ test "explicit patterns use missing components, Unicode decimal positions and AS
       ("date", "2/29", "%m/%d"),
       ("date", "2024/０２/29", "%Y/%m/%d"),
       ("date", "2024/02/0９", "%Y/%m/%d"),
-      ("date", "𝟚𝟘𝟚𝟜/2/29", "any"),
+      ("date", "𝟚𝟘𝟚𝟜/2/29", "default"),
       ("date", "²024", "%Y"),
       ("date", "0000", "%Y"),
       ("time", "13", "%I"),

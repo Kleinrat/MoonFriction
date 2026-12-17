@@ -40,3 +40,21 @@ for (const item of cases) {
 }
 console.log('Python csv oracle:', cases.length, 'cases, package validation and streams at',
   chunks.join('/'), 'bytes; cell constraints, error counts and physical lines match.');
+
+// Our framing remains stricter than Python after a closing quote. A pair
+// cannot authorize a later quote in another field, record or ordinary text.
+await writeFile(file('dialect.json'), JSON.stringify({escapeChar:'~', doubleQuote:false}));
+await writeFile(file('schema.json'), JSON.stringify({fields:[{name:'a'}, {name:'b'}]}));
+for (const tail of ['"a~~""x,b', '"a~~""",b', '"a~~y"",b', '"a""b",b', '"a~~","b""',
+                    'a,"b~~"\r\na,"x""', '"a~~"","x""', '"a~~~,b', '"a~~""~,b']) {
+  await writeFile(file('data.csv'), 'a,b\r\n' + tail);
+  const batch = (await loadBundle(file('datapackage.json'))).report;
+  assert.equal(batch.errors[0]?.code, 'csv', tail);
+  for (const chunk of chunks) {
+    const stream = await validateStream(file('schema.json'), file('data.csv'),
+      ['--dialect', file('dialect.json')], chunk);
+    assert.equal(stream.complete, false, tail);
+    assert.deepEqual(diagnostics(stream), diagnostics(batch), tail);
+  }
+}
+console.log('Strict closing boundaries preserved in batch and streamed CSV.');

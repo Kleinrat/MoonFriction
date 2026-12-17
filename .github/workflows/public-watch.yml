@@ -30,8 +30,14 @@ jobs:
           sh scripts/build.sh
           python scripts/test_public_watch.py
       - name: Compare three public revisions and cross-check each diff with SQLite
+        env:
+          MF_WATCH_GITHUB_TOKEN: ${{ github.token }}
         run: |
-          python scripts/public_watch.py --live --output work/public-watch
+          args=(--live --output work/public-watch)
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
+            args+=(--warn-on-alert)
+          fi
+          python scripts/public_watch.py "${args[@]}"
       - name: Show the counts even on a monitoring alert
         if: always() && hashFiles('work/public-watch/report.json') != ''
         run: |
@@ -39,8 +45,15 @@ jobs:
           import json
           from pathlib import Path
           result = json.loads(Path("work/public-watch/report.json").read_bytes())
-          print("### OurAirports · SQLite 核验通过")
+          status = "有数据告警" if result["flagged_deliveries"] else "无数据告警"
+          print(f"### OurAirports · SQLite 核验通过 · {status}")
           print(f"窗口内告警批次 {result['flagged_deliveries']}。变更本身不代表错误。\n")
+          monitor = json.loads(Path("work/public-watch/monitor.json").read_bytes())
+          for entry in monitor["timeline"]:
+              if not entry["ok"]:
+                  facts = entry["causes"]["facts"]
+                  print(f"- {entry['delivery']} 缺失 {facts['missing']} 个编号，跨组 {facts['moved_keys']} 个编号，数量下降告警 {facts['volume_drops']} 组。")
+          print()
           print("| 快照日期（UTC） | 新增 | 移除 | 修改 | 未变 | 类型变更 | 数量未变但成员变动的组 |")
           print("|---|---:|---:|---:|---:|---:|---:|")
           for row in result["pairs"]:

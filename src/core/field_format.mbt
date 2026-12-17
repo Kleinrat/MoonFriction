@@ -55,11 +55,26 @@ fn boolean_tokens(
 }
 
 ///|
-fn valid_numeric_separator(raw : String) -> Bool {
+// Only fold these sign variants for unit-bearing fields. Normalizing the
+// entire string would turn e.g. a superscript in a unit into another digit.
+fn numeric_sign(c : Char) -> Char {
+  match c {
+    '−' | '－' | '﹣' => '-'
+    '＋' | '﹢' => '+'
+    _ => c
+  }
+}
+
+///|
+fn valid_numeric_separator(raw : String, strip_units : Bool) -> Bool {
   raw.iter().count() == 1 &&
   raw
   .iter()
-  .all(c => unicode_decimal(c) is None && !['+', '-', 'e', 'E'].contains(c))
+  .all(c => {
+    unicode_decimal(c) is None &&
+    !['+', '-', 'e', 'E'].contains(c) &&
+    (!strip_units || numeric_sign(c) == c)
+  })
 }
 
 ///|
@@ -83,13 +98,13 @@ fn numeric_format(
     (decimal is Null || (kind == Number && decimal is String(_))) &&
     (group is Null || (kind == Number && group is String(_))) &&
     numeric_kind(kind) &&
-    valid_numeric_separator(decimal_string) &&
+    valid_numeric_separator(decimal_string, bare is False) &&
     (
       group is Null ||
       (kind == Number && group is String("")) ||
       (
         group_string is Some(s) &&
-        valid_numeric_separator(s) &&
+        valid_numeric_separator(s, bare is False) &&
         s != decimal_string
       )
     )
@@ -116,33 +131,97 @@ fn normalize_physical_number(
     c >= '0' && c <= '9'
   }
   if !format.bare {
+    while end > 0 && chars[end - 1].is_whitespace() {
+      end -= 1
+    }
+    let suffix_end = end
+    // Exact Table Schema number tokens contain no digits. Unit stripping
+    // must not erase the whole token. The integer cast still rejects them.
+    if end == 3 || end == 4 {
+      match raw.to_upper() {
+        "INF" | "-INF" | "+INF" | "NAN" => return Ok(raw)
+        _ => ()
+      }
+    }
     // A decimal digit at either edge belongs to the number, even when the
     // other digits are ASCII. Normalize before trimming, never via Double.
     for i in 0..<end {
-      if chars[i].to_int() > 127 && unicode_decimal(chars[i]) is Some(d) {
-        chars[i] = (48 + d).to_char().unwrap()
+      let c = chars[i]
+      if c.to_int() > 127 && c != decimal && group != Some(c) {
+        chars[i] = match unicode_decimal(c) {
+          Some(d) => (48 + d).to_char().unwrap()
+          None if c == '．' && decimal == '.' => '.'
+          // Do not turn a trailing minus into an ASCII unit hyphen.
+          None if numeric_sign(c) == '-' &&
+            i > 0 &&
+            digit(chars[i - 1]) &&
+            i + 1 < end &&
+            chars[i + 1].is_ascii_alphabetic() =>
+            return Err("Ambiguous trailing minus sign")
+          None => numeric_sign(c)
+        }
       }
     }
-    // A period in a unit such as "Rs. 95" is not the start of ".95".
-    // Leave adjacent decimal marks for the strict syntax check.
+    // Keep punctuation touching a digit for the strict parser. A period in
+    // "Rs. 95" and spaces around a unit are not part of the number.
+    fn mark(c : Char) -> Bool {
+      c == decimal ||
+      c == '.' ||
+      c == '．' ||
+      (group == Some(c) && !c.is_whitespace())
+    }
     while start < end && !digit(chars[start]) {
       let c = chars[start]
+      // Treat a period ending an alphabetic prefix as unit punctuation
+      // ("Rs.95"). Currency symbols can precede a fraction ("$.95").
+      let prefix_dot = start > 0 &&
+        (c == '.' || c == '．') &&
+        chars[start - 1].is_ascii_alphabetic() &&
+        start + 1 < end &&
+        digit(chars[start + 1])
       if c == '+' ||
         c == '-' ||
         (
-          c == decimal &&
+          mark(c) &&
+          !prefix_dot &&
           start + 1 < end &&
-          (digit(chars[start + 1]) || chars[start + 1] == decimal)
+          (digit(chars[start + 1]) || mark(chars[start + 1]))
         ) {
         break
       }
       start += 1
     }
     while end > start && !digit(chars[end - 1]) {
-      if chars[end - 1] == decimal &&
-        end > start + 1 &&
-        (digit(chars[end - 2]) || chars[end - 2] == decimal) {
-        break
+      let c = chars[end - 1]
+      if end > start + 1 {
+        let before = chars[end - 2]
+        if (c == '+' || c == '-') && before.is_whitespace() && end == suffix_end {
+          return Err("Dangling sign after number")
+        }
+        // A hyphen can join a quantity to its unit (95-kg). Never
+        // swallow a dangling sign or an incomplete exponent (1e-kg).
+        let unit_join = c == '-' &&
+          digit(before) &&
+          end < suffix_end &&
+          chars[end].is_ascii_alphabetic()
+        if (mark(c) && (digit(before) || mark(before))) ||
+          (
+            (c == '+' || c == '-') &&
+            !unit_join &&
+            (
+              digit(before) ||
+              before == 'E' ||
+              before == 'e' ||
+              before == decimal
+            )
+          ) ||
+          (
+            (c == 'E' || c == 'e') &&
+            digit(before) &&
+            (end == suffix_end || chars[end].is_whitespace())
+          ) {
+          break
+        }
       }
       end -= 1
     }
@@ -155,8 +234,8 @@ fn normalize_physical_number(
       if !integer_part ||
         index == start ||
         index + 1 == end ||
-        !digit(chars[index - 1]) ||
-        !digit(chars[index + 1]) {
+        unicode_decimal(chars[index - 1]) is None ||
+        unicode_decimal(chars[index + 1]) is None {
         return Err("Invalid numeric grouping")
       }
       continue

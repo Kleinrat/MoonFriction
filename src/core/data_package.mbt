@@ -335,8 +335,7 @@ pub fn parse_data_package(
         ),
       )
     }
-    if fields.get("bytes") is Some(value) &&
-      !(value is Number(n, ..) && n.is_finite() && n >= 0.0 && n == n.trunc()) {
+    if fields.get("bytes") is Some(value) && !nonnegative_integer_literal(value) {
       errors.push(
         issue("descriptor", name, 0, "bytes", "Expected a nonnegative integer"),
       )

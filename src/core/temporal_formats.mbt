@@ -567,9 +567,12 @@ fn parsed_calendar_date(
     let start = if parts.week_kind == 85 { 7 } else { 1 }
     let first_start = 1 + (start - first + 7) % 7
     let day_offset = (parts.weekday - start + 7) % 7
-    let ordinal = first_start + (parts.week - 1) * 7 + day_offset
-    if ordinal < 1 || ordinal > year_length(year) {
-      return Err("Week does not contain this weekday in the declared year")
+    // Week zero contains January 1. When January 1 starts a week,
+    // %U/%W week zero and week one both begin on that day in strptime.
+    let ordinal = if parts.week == 0 {
+      1 - (first - start + 7) % 7 + day_offset
+    } else {
+      first_start + (parts.week - 1) * 7 + day_offset
     }
     date_from_ordinal(year, ordinal)
   } else if parts.ordinal != 0 {
@@ -765,25 +768,60 @@ pub fn supports_temporal_format(type_name : String, format : String) -> Bool {
 }
 
 ///|
+// "any" can try several representations, but a locale guess must not
+// silently change an identifier. Accept year-last only when both orders
+// agree or one order is not a real date.
+fn normalize_any_date(raw : String) -> Result[String, String] {
+  if normalize_temporal("date", raw) is Ok(value) {
+    return Ok(value)
+  }
+  let text = fold_decimal_digits(raw)
+  if text.length() == 8 && text.iter().all(c => c >= '0' && c <= '9') {
+    return normalize_pattern("date", text, "%Y%m%d")
+  }
+  for sep in ["-", "/", "."] {
+    if text.contains(sep) {
+      if parse_digits(text, 0, 4) is Ok(_) &&
+        expect_char(text, 4, sep.to_array()[0]) {
+        return normalize_pattern("date", text, "%Y" + sep + "%m" + sep + "%d")
+      }
+      // %d accepts a space-padded day but %m does not. A space must
+      // never decide which component is the month in a year-last date.
+      if text.iter().any(c => c.is_whitespace()) {
+        return Err("Use an explicit date format for space-padded components")
+      }
+      let dmy = normalize_pattern("date", text, "%d" + sep + "%m" + sep + "%Y")
+      let mdy = normalize_pattern("date", text, "%m" + sep + "%d" + sep + "%Y")
+      return match (dmy, mdy) {
+        (Ok(a), Ok(b)) if a != b =>
+          Err("Ambiguous date: declare an explicit day/month order")
+        (Ok(value), _) | (_, Ok(value)) => Ok(value)
+        _ => Err("Invalid calendar date")
+      }
+    }
+  }
+  if text.iter().any(c => c.is_whitespace()) {
+    for
+      pattern in [
+        "%d %B %Y", "%d %b %Y", "%B %d, %Y", "%b %d, %Y", "%B %d %Y", "%b %d %Y",
+      ] {
+      if normalize_pattern("date", text, pattern) is Ok(value) {
+        return Ok(value)
+      }
+    }
+  }
+  Err("No unambiguous supported date form matched")
+}
+
+///|
 fn normalize_any(type_name : String, raw : String) -> Result[String, String] {
-  // The documented "any" wire forms use ASCII digits.
+  if type_name == "date" {
+    return normalize_any_date(raw)
+  }
   if raw.iter().any(ch => ch.to_int() > 127 && unicode_decimal(ch) is Some(_)) {
     return Err("Expected ASCII digits for this temporal format")
   }
   match type_name {
-    "date" =>
-      match normalize_temporal("date", raw) {
-        Ok(value) => Ok(value)
-        Err(_) => {
-          for pattern in ["%Y/%m/%d", "%Y.%m.%d"] {
-            match normalize_pattern("date", raw, pattern) {
-              Ok(value) => return Ok(value)
-              Err(_) => ()
-            }
-          }
-          Err("No unambiguous supported date form matched")
-        }
-      }
     "time" => normalize_temporal("time", raw)
     "datetime" =>
       match normalize_temporal("datetime", raw) {

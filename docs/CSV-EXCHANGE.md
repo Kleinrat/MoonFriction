@@ -49,5 +49,6 @@ node scripts/test_csv_framing.mjs --full
 
 - `escapeChar` 消耗后续一个字符。引号、分隔符、转义符本身和换行都能作为字段内容。若文件在转义符处结束，校验报告 CSV 语法错误及所在行。
 - `doubleQuote` 默认开启。关闭后，相邻的两个引号不再代表一个字面引号。显式提供 `escapeChar` 时沿用默认双引号，显式同时设置 `quoteChar` 和 `escapeChar` 会返回方言错误。Python 自身允许更宽的选项组合。[CSV Dialect 1.2](https://specs.frictionlessdata.io/csv-dialect/) · [Python CSV 方言](https://docs.python.org/3/library/csv.html#dialects-and-formatting-parameters)
+- 关闭 `doubleQuote` 并以反斜杠转义时，字段末尾的一个反斜杠和一个字面引号建议分别转义，最后五个字节为 `5C 5C 5C 22 22`。兼容旧写入器的 `5C 5C 22 22` 结尾，两者都读回同一对字符。这项兼容只在引号包围的字段中生效，要求成对的转义符后恰好有两个引号，再接分隔符、记录结束或文件结束。普通连续引号、闭引号后多余文字仍会报错。安装 `scripts/requirements-reference.txt` 的依赖后，运行 `python3 scripts/test_csv_escape.py --reference` 可用 Frictionless 核对两种编码的主外键关系。
 - 引号和转义状态会一直保留到下一块，原文件的物理行范围用于诊断。增量索引还要确认上次文件结束在完整记录边界。若末尾换行属于字段内容，追加时会重新解析受影响的分片。[增量索引](INDEX-SNAPSHOTS.md)
 - 此用法适用于 MoonBit 库、支持方言描述符的包校验和命令行。独立库调用可先用 `parse_tabular_csv_settings` 读取设置，再用 `settings.decode(name, text)` 读取物理表头和行。网页试验台仍使用默认 CSV。多字符分隔符和自定义记录终止符保留在兼容性清单中。[完整边界](COMPATIBILITY.md)

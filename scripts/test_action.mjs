@@ -62,6 +62,20 @@ try {
     assert.match(run(2, 'link.csv'), /symlink resolves outside/);
   }
 
+  await writeFile(file('amount.json'), JSON.stringify({fields: [
+    {name:'amount',type:'number',bareNumber:false,constraints:{minimum:0}},
+  ]}));
+  await writeFile(file('amount.csv'), 'amount\n95元\n−９５元\n');
+  assert.match(run(1, 'amount.csv', 'amount.json'), /minimum,file=amount\.csv,line=3,endLine=3/);
+  await writeFile(file('weeks.json'), JSON.stringify({fields: [
+    {name:'week',type:'date',format:'%Y %W %w',constraints:{unique:true}},
+    {name:'amount',type:'number',groupChar:',',constraints:{minimum:1234.5}},
+  ]}));
+  await writeFile(file('weeks.csv'), 'week,amount\n2024 53 3,"１,２３４.５０"\n2025 00 3,١٢٣٤\n');
+  const weeks = run(1, 'weeks.csv', 'weeks.json');
+  assert.match(weeks, /unique,file=weeks\.csv,line=3,endLine=3/);
+  assert.match(weeks, /minimum,file=weeks\.csv,line=3,endLine=3/);
+  assert.equal(weeks.split('\n').filter(line => line.startsWith('::error')).length, 2);
   const field = 'bad\n::warning::injected%';
   await writeFile(file('escaped.json'), JSON.stringify({fields: [{name: field, type:'integer'}]}));
   await writeFile(file('comma,percent%.csv'), '"' + field + '"\nnope');

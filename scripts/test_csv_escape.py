@@ -1,5 +1,6 @@
 """Compare Python's CSV writer/reader with both MoonFriction validation paths."""
 
+import argparse
 import csv
 import io
 import json
@@ -66,6 +67,57 @@ def generated_cases():
             cases.append({"name": f"{title}-{index}", "data": data, "dialect": options,
                           "schema": schema(parsed[1][0]), "rows": 1, "errors": []})
     return cases
+
+
+def tail_cases():
+    # Pin both encodings. Relying on the writer would silently drop coverage
+    # when Python changes its handling of a literal escape before a quote.
+    cases = []
+    for esc, sep in [(chr(92), ","), ("~", "|")]:
+        dialect = dict(delimiter=sep, escapechar=esc, doublequote=False)
+        options = dict(delimiter=sep, escapeChar=esc, doubleQuote=False)
+        for count in (2, 3, 4, 5):
+            for end in ("", "\r", "\n", "\r\n"):
+                label = "北" + sep + "站\r\n🙂"
+                wire = '"' + label + esc * count + '""'
+                raw = sep.join(HEADER) + "\r\n" + sep.join(["A", wire, wire]) + end
+                decoded = label + esc * (count // 2) + '"'
+                parsed = reference(raw, dialect)
+                assert parsed == [(HEADER, 1, 1), (["A", decoded, decoded], 2, 4)], parsed
+                cases.append(dict(name=f"tail-{esc}-{count}-{end!r}", data=raw,
+                                  dialect=options, schema=schema(parsed[1][0]), rows=1, errors=[]))
+    return cases
+
+
+def package_exchange(folder):
+    from frictionless import Package
+
+    # Old and canonical spellings denote the same key. A successful foreign
+    # key match alone would miss symmetric corruption, so also constrain its value.
+    value = 'a,b' + chr(92) + '"'
+    resources = []
+    for name, count in [("parent", 3), ("child", 2)]:
+        raw = b'id\r\n"a,b' + bytes([92]) * count + b'""\r\n'
+        assert reference(raw.decode(), dict(escapechar=chr(92), doublequote=False))[1][0] == [value]
+        (folder / (name + ".csv")).write_bytes(raw)
+        rules = dict(fields=[dict(name="id", type="string", constraints=dict(enum=[value]))])
+        if name == "parent":
+            rules["primaryKey"] = "id"
+        else:
+            rules["foreignKeys"] = [dict(fields="id", reference=dict(resource="parent", fields="id"))]
+        resources.append(dict(name=name, path=name + ".csv", schema=rules,
+                              dialect=dict(escapeChar=chr(92), doubleQuote=False)))
+    descriptor = folder / "datapackage.json"
+    descriptor.write_text(json.dumps(dict(resources=resources)), encoding="utf-8")
+    package = Package(str(descriptor))
+    assert package.validate().valid
+    for resource in package.resources:
+        assert [row["id"] for row in resource.read_rows()] == [value]
+    for mode in ("validate", "validate-external"):
+        proc = subprocess.run(["node", ROOT / "scripts/cli.mjs", mode, descriptor],
+                              capture_output=True, text=True, encoding="utf-8")
+        assert proc.returncode == 0 and json.loads(proc.stdout)["ok"], (mode, proc.stdout, proc.stderr)
+    print("Python, Frictionless and both CLIs agree on the exact key and cross-table match.")
 
 
 def location_cases():
@@ -137,8 +189,13 @@ def example_cases():
 
 
 def main():
-    cases = generated_cases() + location_cases() + example_cases()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--reference", action="store_true")
+    args = parser.parse_args()
+    cases = generated_cases() + tail_cases() + location_cases() + example_cases()
     with tempfile.TemporaryDirectory(prefix="moonfriction-escape-") as folder:
+        if args.reference:
+            package_exchange(Path(folder))
         path = Path(folder) / "cases.json"
         path.write_text(json.dumps(cases, ensure_ascii=False), encoding="utf-8")
         subprocess.run(["node", ROOT / "scripts/test_csv_escape.mjs", path], check=True)

@@ -94,8 +94,30 @@ pub fn cast_cell(
       }
       cast_structured(value, kind)
     }
-    Integer => cast_integer(raw)
-    Number => cast_decimal(raw)
+    Integer =>
+      match cast_integer(raw) {
+        Err(_) as err => {
+          let folded = fold_decimal_digits(raw)
+          if folded == raw {
+            err
+          } else {
+            cast_integer(folded)
+          }
+        }
+        value => value
+      }
+    Number =>
+      match cast_decimal(raw) {
+        Err(_) as err => {
+          let folded = fold_decimal_digits(raw)
+          if folded == raw {
+            err
+          } else {
+            cast_decimal(folded)
+          }
+        }
+        value => value
+      }
     Boolean =>
       match raw {
         "true" | "True" | "TRUE" | "1" => Ok(BooleanValue(true))

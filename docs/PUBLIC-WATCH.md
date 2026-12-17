@@ -4,6 +4,16 @@
 
 [查看工作流运行记录](https://github.com/Kleinrat/MoonFriction/actions/workflows/public-watch.yml) · [查看固定复跑结果](benchmarks/public-watch-0.38.0.json) · [查看取数脚本](../scripts/public_watch.py)
 
+## 怎样解读工作流状态
+
+定时巡检使用 `--warn-on-alert`。只有三份快照读取完整、MoonFriction 成功计算且 SQLite 逐项核对通过后，数据变化才会产生 GitHub 警告并返回 0。摘要列出告警日期、缺失编号数、跨组数与数量下降组数。手动触发或本地默认运行时，已核对的数据告警仍返回 1。两种情况下，取数、哈希或比对失败都返回 2，保留 `failure.json`，不会用旧缓存冒充当天数据。
+
+工作流仅在取数步骤向固定的 GitHub 提交列表接口发送只读 [GITHUB_TOKEN](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)。下载 CSV、重定向和 CLI 子进程不使用这个令牌。若 403 或 429 指明短暂的重试等待时间，单次最多等 60 秒，合计最多请求三次。无法及时恢复时，检查日志中的 HTTP 状态和失败阶段。
+
+2026-12-17 在本地下载历史运行产物，按提交及 SHA-256 取回原始 CSV。[第 3 次](https://github.com/Kleinrat/MoonFriction/actions/runs/49445691475)的小型机场数量从 42,810 降到 42,775，41 个编号跨组。[第 5 次](https://github.com/Kleinrat/MoonFriction/actions/runs/49859108249)中编号 `608081` 从 12 月 16 日快照消失。两次回放均与原 `report.json` 逐字节相同，告警仍在报告中。仅凭目录变动不能推断机场实际关闭或上游有误。[第 4 次](https://github.com/Kleinrat/MoonFriction/actions/runs/49701975201)在取提交列表时遇到 HTTP 403 限流，未产生可靠的数据结论。
+
+复跑 12 月 15 至 17 日的本地观测时，16 日缺少的 `608081` 在 17 日仍未出现。16 日到 17 日新增 30 条、移除 0 条，但与上一次正常的 15 日相比仍缺这一个编号，17 日状态为 `ongoing`。该窗口与上述两次历史窗口均已核对 `report.json`、`monitor.json` 和两份差异文件。离线测试另用受控样本检查连续缺失、补回、错误编号和中位数被篡改四种情况。
+
 ## 实际观察
 
 2026 年 12 月 12 日 13:38 UTC 在本地执行 `--live`，取到下面三个发布日的完整 `airports.csv`。随后使用相同的输入摘要离线复跑，报告一致。表中日期为上游提交的 UTC 日期。这里只记录这一次观测，不据此推断定时任务已经连续运行，也没有上游采用本工具的证据。
@@ -48,13 +58,16 @@ python3 scripts/public_watch.py --replay work/today/report.json --offline --outp
 
 ## 每天怎样核查
 
-[工作流](../.github/workflows/public-watch.yml)安排在每日 06:23 UTC（北京时间 14:23），也能在 Actions 手动运行。它只申请仓库内容读取权限，不保留检出凭据。公开数据请求不传令牌。每次用运行编号和重试次数创建独立的 JSON 产物，申请保留 90 天，不写回仓库，不向数据提供方发送报告。
+[公开仓库的工作流](https://github.com/Kleinrat/MoonFriction/blob/main/.github/workflows/public-watch.yml)安排在每日 06:23 UTC（北京时间 14:23），也能在 Actions 手动运行。它只申请仓库内容读取权限，不保留检出凭据。令牌只用于查询提交列表，CSV 下载保持匿名。每次用运行编号和重试次数创建独立的 JSON 产物，申请保留 90 天，不写回仓库，不向数据提供方发送报告。
 
 1. 在线模式从[上游最近十次文件提交](https://api.github.com/repos/davidmegginson/ourairports-data/commits?sha=main&path=airports.csv&per_page=10)中选最近三个不同的 UTC 发布日，每日取最后一次更新。以完整提交号下载各期文件，记录 SHA-256。取不到三天、最新提交超过 72 小时、文件超过 16 MiB 或取数失败均中止。缺失日期不补造。同一天的重复观测可能相同。每次从头计算三期，不能保证捕获所有中间修订或补齐停跑期间的历史。
 2. [数据字典](https://ourairports.com/help/data-dictionary.html)说明 `id` 可以跨代码变更保持不变，故按它识别机场，按 `type` 分组。稳定编号从第二期开始比较。数量检测需要两期合格基线，按[监测规则](CSV-MONITOR.md)检查总量及各组。下降至少 10 条且超过 3 倍中位绝对偏差才触发数量告警。阈值由本项目选定，三天窗口适合快速核查，无法刻画季节规律。
-3. `csv diff` 始终比较相邻两期，即使某一期未进入监测基线。独立读取器用 Python `csv` 解析原表，SQLite 按文本主键连接并完整比较所有列，核对新增、移除、修改的键、物理行范围、字段值以及未变总数。变化明细须逐条一致，旧表和新表的行数也必须分别算平。此对照验证差异，未独立验证所有告警规则或机场数据的真实性。
+3. `csv diff` 始终比较相邻两期，即使某一期未进入监测基线。独立读取器用 Python `csv` 解析原表，SQLite 按文本主键连接并完整比较所有列，核对新增、移除、修改的键、物理行范围、字段值以及未变总数。变化明细须逐条一致，旧表和新表的行数也必须分别算平。
+4. 另按本巡检的固定规则独立选择最近一次正常快照。若第二天缺失编号，第三天用 SQLite 直接比较第一天和第三天，核对缺失编号、类型、原始行范围、新增数量和跨组数量。Python 从原始分类计数重算总量和各组的中位数、偏差与下降告警。即使相邻两天的差异完全正确，基线、监测计数或判定不一致仍按执行失败处理。此检查仅覆盖本巡检的三期单表策略，不能证明机场数据本身的真实性。
 
 先看 `report.json`，再按 `diff-1.json`、`diff-2.json` 查字段和行号，按 `monitor.json` 查基线与告警。`run.json` 记录运行模式和时间，`sources.json`、`plan.json` 记录输入与策略。产物不含原始 CSV，长期保留需另存缓存和报告。SHA-256 用于复核相同字节，不能代替上游签名。
+
+默认退出码如下。`--warn-on-alert` 仅将表中的退出码 1 转成警告和退出码 0。
 
 | 退出码 | 含义 | 处理 |
 |---|---|---|

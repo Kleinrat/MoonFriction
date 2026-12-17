@@ -198,3 +198,188 @@ test "do not truncate decimals or strip digits hidden behind punctuation" {
     is Err(_),
   )
 }
+
+///|
+test "unit signs and decimal marks have the same meaning in bounds and keys" {
+  let schema = parse_table_schema(
+    (
+      #|{"fields":[{"name":"v","type":"number","bareNumber":false,"constraints":{"maximum":"－．５元","enum":["−.5","﹣９５元"],"unique":true}}]}
+    ),
+  ).unwrap()
+  let rows = [
+    ["￥−．５元"],
+    ["-5e﹣1"],
+    ["﹣９５元"],
+    ["＋９５元"],
+    ["5E−"],
+  ]
+  let expected = [("unique", 2), ("enum", 4), ("maximum", 4), ("type", 5)]
+  let result = schema.validate("a", ["v"], rows)
+  assert_eq(result.errors.map(e => (e.code, e.row)), expected)
+  assert_eq(result.table.rows[0][0], NumberValue(-0.5))
+  let input = input_from_json(
+    "a", "[[\"￥−．５元\"],[\"-5e﹣1\"],[\"﹣９５元\"],[\"＋９５元\"],[\"5E−\"]]",
+  ).unwrap()
+  assert_eq(schema.validate_json("a", input).errors, result.errors)
+  let stream = RowValidator::new("a", schema, ["v"]).unwrap()
+  for row in rows {
+    stream.feed(row)
+  }
+  assert_eq(stream.finish().errors, result.errors)
+  let integer = parse_table_schema(
+    (
+      #|{"fields":[{"name":"v","type":"integer","bareNumber":false,"constraints":{"minimum":"−9223372036854775809元"}}]}
+    ),
+  ).unwrap()
+  assert_eq(
+    integer.validate("a", ["v"], [
+      ["－9223372036854775810元"],
+      ["−9223372036854775809元"],
+    ]).errors.map(e => (e.code, e.row)),
+    [("minimum", 1)],
+  )
+}
+
+///|
+test "preserve explicit separators and distinguish units from numeric syntax" {
+  let localized : NumericFormat = {
+    bare: false,
+    decimal: ",",
+    group: Some("."),
+  }
+  assert_eq(
+    normalize_physical_number("€−１.２３４,５元", localized),
+    Ok("-1234.5"),
+  )
+  let spacing = { ..localized, group: Some(" "), }
+  assert_eq(
+    normalize_physical_number("EUR １２ ３４５,６ kr.", spacing),
+    Ok("12345.6"),
+  )
+  let dot = { ..localized, decimal: "．", group: Some(","), }
+  assert_eq(normalize_physical_number("﹢９．５元", dot), Ok("+9.5"))
+  let strict : NumericFormat = { bare: true, decimal: ".", group: None, }
+  assert_eq(
+    normalize_physical_number("−９．５", strict),
+    Ok("−９．５"),
+  )
+  for sign in ["−", "－", "﹣", "＋", "﹢"] {
+    for option in ["decimalChar", "groupChar"] {
+      assert_true(
+        parse_table_schema(
+          "{\"fields\":[{\"name\":\"v\",\"type\":\"number\",\"bareNumber\":false,\"\{option}\":\"\{sign}\"}]}",
+        )
+        is Err(_),
+      )
+    }
+  }
+}
+
+///|
+test "nonnegative integer metadata is checked before floating point rounding" {
+  for
+    raw in [
+      "1.00000000000000000001", "-1e-5000", "1e-5000", "2147483647.00000000001",
+      "0.99999999999999999", "-1",
+    ] {
+    assert_true(
+      parse_data_package(
+        "{\"resources\":[{\"name\":\"a\",\"path\":\"a.csv\",\"bytes\":\{raw}}]}",
+      )
+      is Err(_),
+    )
+    for key in ["minLength", "maxLength"] {
+      assert_true(
+        parse_table_schema(
+          "{\"fields\":[{\"name\":\"v\",\"type\":\"string\",\"constraints\":{\"\{key}\":\{raw}}}]}",
+        )
+        is Err(_),
+      )
+    }
+  }
+  for raw in ["0", "-0.0", "100e-2", "0.002e3", "2147483647"] {
+    assert_true(
+      parse_table_schema(
+        "{\"fields\":[{\"name\":\"v\",\"type\":\"string\",\"constraints\":{\"minLength\":\{raw}}}]}",
+      )
+      is Ok(_),
+    )
+    assert_true(
+      parse_data_package(
+        "{\"resources\":[{\"name\":\"a\",\"path\":\"a.csv\",\"bytes\":\{raw}}]}",
+      )
+      is Ok(_),
+    )
+  }
+}
+
+///|
+test "number tokens remain recognizable with bareNumber disabled" {
+  let schema = parse_table_schema(
+    (
+      #|{"fields":[{"name":"v","type":"number","bareNumber":false}]}
+    ),
+  ).unwrap()
+  let report = schema.validate("a", ["v"], [
+    ["NaN"],
+    ["Inf"],
+    ["-INF"],
+    ["Infiniti"],
+  ])
+  assert_eq(report.errors.map(e => (e.code, e.row)), [("type", 4)])
+  assert_eq(report.table.rows[0][0], SpecialNumber("NaN"))
+  assert_eq(report.table.rows[1][0], SpecialNumber("INF"))
+  assert_eq(report.table.rows[2][0], SpecialNumber("-INF"))
+}
+
+///|
+test "unit punctuation and numeric signs never silently change the scale" {
+  let schema = parse_table_schema(
+    (
+      #|{"fields":[{"name":"v","type":"number","bareNumber":false}]}
+    ),
+  ).unwrap()
+  let result = schema.validate("a", ["v"], [
+    ["Rs．95"],
+    ["$．95"],
+    ["95-kg"],
+    ["95e "],
+    ["95e-kg"],
+    ["95−kg"],
+  ])
+  assert_eq(result.table.rows[0][0], NumberValue(95.0))
+  assert_eq(result.table.rows[1][0], NumberValue(0.95))
+  assert_eq(result.table.rows[2][0], NumberValue(95.0))
+  assert_eq(result.errors.map(e => (e.code, e.row)), [
+    ("type", 4),
+    ("type", 5),
+    ("type", 6),
+  ])
+}
+
+///|
+test "plain decimal digits round trip without folding other identifier characters" {
+  assert_eq(cast_cell("-𝟡５", Integer, []), cast_cell("-95", Integer, []))
+  assert_eq(cast_cell("١.٢e٣", Number, []), cast_cell("1200", Number, []))
+  assert_eq(cast_cell("００1", Text, []), Ok(TextValue("００1")))
+  assert_eq(cast_cell("９５", Integer, ["９５"]), Ok(Missing))
+  for bad in ["９²", "⑤", "１円", "９．５", "９５%"] {
+    assert_true(cast_cell(bad, Number, []) is Err(_))
+  }
+  let schema = parse_table_schema(
+    (
+      #|{"fields":[{"name":"v","type":"number","groupChar":",","constraints":{"minimum":"１,２３４.５","unique":true}}]}
+    ),
+  ).unwrap()
+  let result = schema.validate("a", ["v"], [
+    ["١,٢٣٤.٥٠"],
+    ["1234.50"],
+    ["१,२३४"],
+    ["１,,２３４"],
+  ])
+  assert_eq(result.errors.map(e => (e.code, e.row)), [
+    ("unique", 2),
+    ("minimum", 3),
+    ("type", 4),
+  ])
+}

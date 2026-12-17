@@ -118,3 +118,23 @@ test "removing comments between CR and a blank LF preserves records and spans" {
     ])
   }
 }
+
+///|
+test "paired escape before a final literal quote keeps strict closing boundaries" {
+  let settings = parse_tabular_csv_settings(
+    ({ "escapeChar": "~", "doubleQuote": false } : Json),
+  ).unwrap()
+  let input = "id,title\r\n1,\"a,b~~\"\"\r\n2,\"a,b~~~\"\"\r\n3,\"a,b~~\""
+  assert_eq(settings.decode("s", input).unwrap().rows, [
+    ["1", "a,b~\""],
+    ["2", "a,b~\""],
+    ["3", "a,b~"],
+  ])
+  for
+    bad in [
+      "\"a~~\"\"x", "\"a~~\"\"\"", "\"a~~x\"\"", "\"a\"\"b\"", "\"a~~\",\"x\"\"",
+    ] {
+    let data = "id,title\n1," + bad
+    assert_true(settings.decode("s", data) is Err(_))
+  }
+}

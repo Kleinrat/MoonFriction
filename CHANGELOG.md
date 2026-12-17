@@ -1,5 +1,15 @@
 # 更新记录
 
+## 0.44.0 — 2026-12-17
+
+- 兼容旧版 CSV 写入器在带引号的字段末尾对转义符和字面引号的写法。批量与分块解析保持一致，继续拒绝闭引号后的杂字符。新增 [Python 和 Frictionless 跨表对照](docs/CSV-EXCHANGE.md#输入契约)。
+- 修复普通数值列拒收 Unicode 十进制数字、周日期跨年时误报类型错误的问题。保留文本编号的原始拼写。
+- 增加源码包 `python3 scripts/check_distribution.py --unpacked` 复验入口。CLI 未构建时提示构建步骤。
+- 修复带单位数值的符号、小数点及分组符处理。核对整数元数据的原始精度。使用 `bareNumber: false` 的数值目标表需[重建索引](docs/INDEX-SNAPSHOTS.md)。
+- 扩展 `date` 的 `any` 格式，覆盖紧凑日期、英文月份和年份在末尾且日月顺序明确的日期，避免空格改变日月判断。[兼容边界与复验](docs/COMPATIBILITY.md)
+- SQLite 快照逐条校验分片元数据，保留 MFS1 摘要格式。[十万分片测量](docs/INDEX-SNAPSHOTS.md#大量分片的完整性校验)
+- [OurAirports 定时巡检](docs/PUBLIC-WATCH.md)区分已核实的数据告警与运行故障。使用只读令牌查询提交，保留手动运行的严格退出码。SQLite 独立核对上一次正常快照中的缺失编号，Python 另算各组的数量告警。
+
 ## 0.43.0 — 2026-12-13
 
 - 修复数字带币种、全角和其他 Unicode 十进制数字时的截断，核对类型、约束及跨表比较。修正引号未闭合时末尾换行造成的 CSV 行号偏差。

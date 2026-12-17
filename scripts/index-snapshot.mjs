@@ -17,6 +17,10 @@ function contractJSON(value) {
 // A snapshot certifies every target row as well as storing its projected keys.
 // These schemas could admit different target rows in 0.26.0.
 function validationVersion(schema) {
+  // Prior versions could discard Unicode signs and index the opposite key.
+  // Even a non-key column can invalidate the target's row certification.
+  if (schema.fields.some(f => (f.type === 'integer' || f.type === 'number') &&
+                               f.bareNumber === false)) return 3;
   const rowRules = schema['x-moonfriction-rowRules'];
   const hasDecimalBounds = schema.fields.some(field => field.type === 'number' &&
     (field.constraints?.minimum !== undefined || field.constraints?.maximum !== undefined));
@@ -227,7 +231,8 @@ export async function indexCommand(action, args, prepare, contained) {
       if (!building && state.contract !== plan.contract) throw Error('Stale snapshot schema, dialect or validation version; build a new index');
       state.contract = plan.contract;
       const ctx = {...bundle,plan,contained};
-      const previous = new Map(store.shards().map(s => [s.path,s]));
+      const previous = new Map();
+      for (const shard of store.shards()) previous.set(shard.path, shard);
       const parts = await inspectTarget(ctx,previous,action === 'update');
       if (action === 'validate') {
         if (JSON.stringify(parts.map(p => p.path)) !== JSON.stringify(state.paths) ||

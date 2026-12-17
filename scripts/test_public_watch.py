@@ -1,5 +1,10 @@
 """Offline tests for the published regional slice and explicitly controlled failures."""
+from contextlib import redirect_stdout, redirect_stderr
 import copy
+import io
+import os
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler
 from datetime import timedelta
 import json
 from pathlib import Path
@@ -29,7 +34,46 @@ def rejects(action, reason):
         raise AssertionError(f"unexpected success: {reason}")
 
 
+def test_http(tmp):
+    def ok():
+        data = io.BytesIO(b"[]")
+        data.headers = {"Content-Length": "2"}
+        return data
+
+    # No credential is sent to raw CSV storage or on an HTTP redirect.
+    raw = "https://raw.githubusercontent.com/example/airports.csv"
+    with patch.object(watch, "urlopen", side_effect=[ok(), ok()]) as send:
+        for url in [watch.COMMITS, raw]:
+            assert watch.fetch(url, 2, api_token="dummy") == b"[]"
+        req, csv_req = [call.args[0] for call in send.call_args_list]
+        assert req.get_header("Authorization") == "Bearer dummy"
+        other = HTTPRedirectHandler().redirect_request(req, None, 302, "", {}, raw)
+        assert not other.has_header("Authorization") and not csv_req.has_header("Authorization")
+
+    # A short reset is retried. An exhausted quota must fail visibly even
+    # with --warn-on-alert, without fetching stale data or leaking credentials.
+    short = HTTPError(watch.COMMITS, 429, "rate limit", {"Retry-After":"4"}, io.BytesIO())
+    with patch.object(watch, "urlopen", side_effect=[short, ok()]), patch.object(watch.time, "sleep") as sleep:
+        assert watch.fetch(watch.COMMITS, 2) == b"[]"
+        sleep.assert_called_once_with(4)
+    out = tmp / "quota"
+    long = HTTPError(watch.COMMITS, 403, "rate limit exceeded",
+                     {"X-RateLimit-Remaining":"0", "X-RateLimit-Reset":"9999999999"}, io.BytesIO())
+    log = io.StringIO()
+    with patch.object(watch, "urlopen", side_effect=long) as send, redirect_stderr(log), \
+            patch.dict(os.environ, {"MF_WATCH_GITHUB_TOKEN":"dummy"}):
+        assert watch.main(["--live", "--warn-on-alert", "--output", str(out)]) == 2
+        assert "MF_WATCH_GITHUB_TOKEN" not in os.environ
+        assert send.call_count == 1
+    failure = (out / "failure.json").read_text(encoding="utf8")
+    assert "dummy" not in log.getvalue() + failure
+    result = json.loads(failure)
+    assert result["http_status"] == 403 and result["rate_limited"] and result["stage"] == "commit list"
+    assert not (out / "report.json").exists()
+
+
 def main(tmp):
+    test_http(tmp)
     commits = [dict(sha=s["commit"], commit={"committer":{"date":s["utc"]}}) for s in watch.PINNED]
     now = watch.timestamp(watch.PINNED[-1]["utc"])
     revisions = watch.latest(commits[::-1] + commits[:1], now)
@@ -71,12 +115,69 @@ def main(tmp):
     controlled.mkdir()
     inputs = watch.prepare(watch.PINNED, controlled, cache, "sample", True)
     last = controlled / (inputs[-1]["commit"] + ".csv")
-    lines = last.read_bytes().splitlines(keepends=True)
+    original_last = last.read_bytes()
+    lines = original_last.splitlines(keepends=True)
     data = b"".join(lines[:1] + lines[2:])
     last.write_bytes(data)
     inputs[-1].update(sha256=watch.sha(data), bytes=len(data))
     alert = watch.analyze(controlled, controlled, inputs, "sample")
     assert alert["flagged_deliveries"] == 1 and alert["pairs"][-1]["removed"] == 1
+
+    # A second day without the same ID has no adjacent removal. It must
+    # still be compared with the last healthy snapshot, not yesterday.
+    middle = controlled / (inputs[1]["commit"] + ".csv")
+    lines = middle.read_bytes().splitlines(keepends=True)
+    data = b"".join(lines[:1] + lines[2:])
+    middle.write_bytes(data)
+    inputs[1].update(sha256=watch.sha(data), bytes=len(data))
+    ongoing = watch.analyze(controlled, controlled, inputs, "sample")
+    assert ongoing["flagged_deliveries"] == 2 and ongoing["pairs"][-1]["removed"] == 0
+    history = json.loads((controlled / "monitor.json").read_bytes())["timeline"]
+    assert history[-1]["baseline"] == [history[0]["delivery"]]
+    assert history[-1]["missing"] == history[1]["missing"] and len(history[-1]["missing"]) == 1
+
+    saved = json.loads((controlled / "monitor.json").read_bytes())
+    saved["timeline"][-1]["missing"][0]["key"] = ["99999999"]
+    with patch.object(watch, "cli", side_effect=[saved,
+              json.loads((controlled / "diff-1.json").read_bytes())]):
+        rejects(lambda: watch.analyze(controlled, controlled, inputs, "sample"), "monitor missing IDs")
+
+    # Restoring the ID closes the incident, without hiding yesterday's
+    # alert from a --fail-on-history run.
+    last.write_bytes(original_last)
+    inputs[-1].update(sha256=watch.sha(original_last), bytes=len(original_last))
+    restored = watch.analyze(controlled, controlled, inputs, "sample")
+    timeline = json.loads((controlled / "monitor.json").read_bytes())["timeline"]
+    assert restored["flagged_deliveries"] == 1
+    assert timeline[-1]["status"] == "recovered" and timeline[-1]["ok"]
+    assert not timeline[-1]["missing"] and timeline[-1]["baseline"] == [timeline[0]["delivery"]]
+
+    # Tamper after the CLI ran. A correct adjacent diff must never mask
+    # a wrong monitor verdict, even for a scheduled warning-only run.
+    real_cli = watch.cli
+
+    def wrong_monitor(folder, name, operation, *args):
+        payload = real_cli(folder, name, operation, *args)
+        if operation == "monitor":
+            payload["timeline"][-1]["volume"]["total"]["median"] += 1
+        return payload
+
+    bad = tmp / "wrong-monitor"
+    with patch.object(watch, "cli", side_effect=wrong_monitor), redirect_stderr(io.StringIO()):
+        assert watch.main(["--sample", "--warn-on-alert", "--output", str(bad)]) == 2
+    assert "monitor volume mismatch" in (bad / "failure.json").read_text(encoding="utf8")
+    assert not (bad / "report.json").exists()
+
+    # Only an explicitly opted-in, completed report may turn an alert into
+    # a warning. The alert and all supporting data must survive unchanged.
+    for name, options, code in [("strict", [], 1), ("notify", ["--warn-on-alert"], 0)]:
+        log = io.StringIO()
+        with patch.object(watch, "analyze", return_value=alert), redirect_stdout(log):
+            assert watch.main(["--sample", "--output", str(tmp / name), *options]) == code
+        assert ("::warning " in log.getvalue()) == bool(options)
+        assert json.loads((tmp / name / "report.json").read_bytes()) == alert
+    failed = invoke(tmp / "bad-hash", 2, "--pinned", "--offline", "--cache", cache, "--warn-on-alert")
+    assert not failed["complete"] and "SHA-256" in failed["reason"]
 
     # Live network failure must stop the run without silently using bundled files.
     with patch.object(watch, "fetch", side_effect=ValueError("unavailable")):

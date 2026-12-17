@@ -7,14 +7,16 @@ import gzip
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
+from statistics import median
 import subprocess
 import sys
 import tempfile
 import time
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,19 +43,43 @@ def save(path, value):
     path.write_bytes((json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode())
 
 
-def fetch(url, limit):
+def fetch(url, limit, *, api_token=None):
+    request = Request(url, headers={"User-Agent": "MoonFriction-Public-Watch"})
+    if url == COMMITS and api_token:
+        # Only authenticate the fixed GitHub API URL, never a redirect or CSV host.
+        request.add_unredirected_header("Authorization", f"Bearer {api_token}")
     for attempt in range(3):
+        delay = 2 ** attempt
         try:
-            with urlopen(Request(url, headers={"User-Agent": "MoonFriction-Public-Watch"}), timeout=90) as response:
+            with urlopen(request, timeout=90) as response:
                 data = response.read(limit + 1)
                 check(0 < len(data) <= limit, f"empty or oversized response for {url}")
                 size = response.headers.get("Content-Length")
                 check(size is None or len(data) == int(size), f"incomplete response for {url}")
                 return data
+        except HTTPError as error:
+            # Respect a short retry window. Never turn a quota failure into a
+            # successful observation or silently use old snapshots.
+            with error:
+                if attempt == 2:
+                    raise
+                if error.code in (403, 429):
+                    retry = error.headers.get("Retry-After", "")
+                    reset = error.headers.get("X-RateLimit-Reset", "")
+                    if retry.isdigit():
+                        delay = max(1, int(retry))
+                    elif error.headers.get("X-RateLimit-Remaining") == "0" and reset.isdigit():
+                        delay = max(1, int(reset) - int(time.time()) + 1)
+                    else:
+                        raise
+                    if delay > 60:
+                        raise
+                elif error.code not in (408, 500, 502, 503, 504):
+                    raise
         except (URLError, TimeoutError, ConnectionError):
             if attempt == 2:
                 raise
-            time.sleep(2 ** attempt)
+        time.sleep(delay)
 
 
 def timestamp(value):
@@ -172,6 +198,52 @@ def verify(report, expected, old_rows, new_rows):
           "incomplete diff coverage")
 
 
+def verify_delivery(db, inputs, i, step, healthy, adjacent):
+    """Check this watch's fixed policy independently of CLI baseline selection."""
+    def delivery(j):
+        return inputs[j]["utc"][:10] + "#0"
+
+    check(step["delivery"] == delivery(i) and step["baseline"] == [delivery(j) for j in healthy],
+          "monitor baseline mismatch")
+    # After a failed day the SQL comparison must skip it too. On the first
+    # day there is no previous directory, hence no new or missing IDs.
+    expected = dict(added=[], removed=[], changed=[])
+    if healthy:
+        expected = adjacent if healthy[-1] == i - 1 else oracle(db, healthy[-1], i)
+    missing = sorted((r["key"], r["values"]["type"], r["lines"]) for r in expected["removed"])
+    reported = sorted((r["key"], r["group"][0], r["old_lines"]) for r in step["missing"])
+    check(reported == missing, "monitor missing IDs mismatch")
+    moved = sum(f["field"] == "type" for r in expected["changed"] for f in r["fields"])
+    facts = step["causes"]["facts"]
+    check(facts["moved_keys"] == moved and facts["missing"] == len(missing)
+          and facts["added"] == len(expected["added"]), "monitor counts mismatch")
+
+    # Use the recorded policy (two verified days, a minimum of 10,
+    # strictly above three median absolute deviations) on raw CSV counts.
+    volume = dict(history_size=len(healthy), ready=len(healthy) == 2, drops=[])
+    if volume["ready"]:
+        def score(group):
+            def count(j):
+                return inputs[j]["type_counts"].get(group, 0) if group is not None else inputs[j]["rows"]
+
+            previous = [count(j) for j in healthy]
+            middle = median(previous)
+            mad = median(abs(x - middle) for x in previous)
+            drop = middle - count(i)
+            return dict(group=[] if group is None else [group], observed=count(i), median=middle,
+                        mad=mad, drop=drop, alert=drop >= 10 and drop > 3 * mad)
+
+        volume["total"] = score(None)
+        groups = sorted({g for j in healthy + [i] for g in inputs[j]["type_counts"]})
+        volume["drops"] = [finding for finding in map(score, groups) if finding["alert"]]
+    check(step["volume"] == volume and facts["volume_drops"] == len(volume["drops"]),
+          "monitor volume mismatch")
+    clean = not (missing or volume["drops"] or volume.get("total", {}).get("alert"))
+    check(step["ok"] is clean, "monitor verdict mismatch")
+    if clean:
+        healthy.append(i)
+
+
 def same_size_changes(before, after, report, moves):
     """A change of membership can disappear in unchanged category totals."""
     entered, left = defaultdict(list), defaultdict(list)
@@ -215,24 +287,24 @@ def analyze(work, out, inputs, mode):
     check(monitor["flagged_deliveries"] == sum(not t["ok"] for t in monitor["timeline"])
           and monitor["ok"] == (monitor["flagged_deliveries"] == 0), "monitor status mismatch")
     pairs = []
+    healthy = []
     with sqlite3.connect(":memory:") as db:
         for i, (s, path, step) in enumerate(zip(inputs, paths, monitor["timeline"])):
             rows, counts = load(db, i, path, PINNED[i] if mode == "pinned" else None)
             check(step["rows"] == rows and step["input_sha256"] == [s["sha256"]], "monitor input mismatch")
             s.update(rows=rows, type_counts=counts, status=step["status"], baseline=step["baseline"])
+            expected = oracle(db, i-1, i) if i else None
+            verify_delivery(db, inputs, i, step, healthy, expected)
             if i == 0:
                 continue
             name = f"diff-{i}.json"
             diff = cli(out, name, "diff", paths[i-1], path, "--key", "id")
             check(diff["ok"], "ambiguous airport identities")
             report = diff["report"]
-            expected = oracle(db, i-1, i)
             verify(report, expected, inputs[i-1]["rows"], rows)
             moves = [dict(id=r["key"][0], before=f["before"], after=f["after"],
                           old_lines=r["old_lines"], new_lines=r["new_lines"])
                      for r in report["changed"] for f in r["fields"] if f["field"] == "type"]
-            if step["baseline"] and step["baseline"][-1] == monitor["timeline"][i-1]["delivery"]:
-                check(step["causes"]["facts"]["moved_keys"] == len(moves), "monitor type changes mismatch")
             balanced = same_size_changes(inputs[i-1]["type_counts"], counts, report, moves)
             pairs.append(dict(before=inputs[i-1]["utc"], after=s["utc"], added=len(report["added"]),
                               removed=len(report["removed"]), changed=len(report["changed"]),
@@ -249,8 +321,9 @@ def run(args, out):
     now = datetime.now(timezone.utc)
     save(out / "run.json", dict(mode=mode, started_utc=now.isoformat()))
     sources = PINNED
+    token = os.environ.pop("MF_WATCH_GITHUB_TOKEN", None)
     if args.live:
-        sources = latest(json.loads(fetch(COMMITS, 1024*1024)), now)
+        sources = latest(json.loads(fetch(COMMITS, 1024*1024, api_token=token)), now)
     if args.replay:
         prior = json.loads(args.replay.read_bytes())
         check(prior["scope"] == "full", "use --sample to replay the regional sample")
@@ -269,10 +342,15 @@ def run(args, out):
     save(out / "report.json", result)
     for pair in result["pairs"]:
         print(pair["after"], *(f"{k}={pair[k]}" for k in ("added","removed","changed","unchanged")))
+    if result["flagged_deliveries"] and args.warn_on_alert:
+        count = result["flagged_deliveries"]
+        print(f"::warning title=OurAirports data alert::{count} delivery alert(s). "
+              "SQLite checks passed. Inspect monitor.json and report.json.")
+        return 0
     return 1 if result["flagged_deliveries"] else 0
 
 
-if __name__ == "__main__":
+def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     group = p.add_mutually_exclusive_group(required=True)
     group.add_argument("--sample", action="store_true")
@@ -281,8 +359,10 @@ if __name__ == "__main__":
     group.add_argument("--replay", type=Path, metavar="REPORT")
     p.add_argument("--cache", type=Path, default=ROOT / "work/public-watch-cache")
     p.add_argument("--offline", action="store_true")
+    p.add_argument("--warn-on-alert", action="store_true",
+                   help="Report verified data alerts as warnings. Incomplete verification still fails.")
     p.add_argument("--output", type=Path, required=True, help="new directory for this run only")
-    args = p.parse_args()
+    args = p.parse_args(argv)
     if args.live and args.offline:
         p.error("--live requires network access")
     try:
@@ -293,6 +373,18 @@ if __name__ == "__main__":
         code = run(args, args.output)
     except Exception as exc:
         print(f"public watch failed ({type(exc).__name__}), see failure.json", file=sys.stderr)
-        save(args.output / "failure.json", dict(complete=False, error=type(exc).__name__, reason=str(exc)))
-        sys.exit(2)
-    sys.exit(code)
+        failure = dict(complete=False, error=type(exc).__name__, reason=str(exc))
+        if isinstance(exc, HTTPError):
+            stage = "commit list" if exc.url == COMMITS else "CSV download"
+            limited = (exc.code == 429 or exc.headers.get("X-RateLimit-Remaining") == "0"
+                       or "rate limit" in str(exc.reason).lower())
+            failure.update(http_status=exc.code, stage=stage, rate_limited=limited)
+            detail = " (rate limited)" if limited else ""
+            print(f"{stage}: HTTP {exc.code}{detail}", file=sys.stderr)
+        save(args.output / "failure.json", failure)
+        return 2
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

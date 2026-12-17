@@ -57,8 +57,11 @@ fn check_field_definitions(
     if f.numeric_format is Some(n) &&
       (
         !numeric_kind(f.kind) ||
-        !valid_numeric_separator(n.decimal) ||
-        (n.group is Some(g) && (!valid_numeric_separator(g) || g == n.decimal))
+        !valid_numeric_separator(n.decimal, !n.bare) ||
+        (
+          n.group is Some(g) &&
+          (!valid_numeric_separator(g, !n.bare) || g == n.decimal)
+        )
       ) {
       errors.push(
         issue("schema", name, 0, f.name, "Invalid numeric format definitions"),

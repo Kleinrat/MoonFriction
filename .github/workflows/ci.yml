@@ -92,6 +92,7 @@ jobs:
           python scripts/test_transit_replay.py
           python scripts/test_index_rounds.py
           python scripts/test_index_recovery.py
+          node scripts/benchmark_snapshot_verify.mjs
           node scripts/test_external.mjs
           python scripts/check_spill_evidence.py
           python scripts/benchmark_spill_memory.py --rows 20000 --budgets 1 4 --rounds 1 > spill-memory.json
@@ -196,6 +197,7 @@ jobs:
           sudo apt-get install -y libxml2-utils sqlite3
           python -m pip install -r scripts/requirements-reference.txt
           python scripts/conformance.py --check
+          python scripts/test_csv_escape.py --reference
           python scripts/test_numeric_exchange.py
           python scripts/test_temporal_exchange.py
           python scripts/test_geo_exchange.py
@@ -238,6 +240,18 @@ jobs:
           python scripts/test_csv_signature.py --baseline-cli work/baseline-025/scripts/cli.mjs > csv-signature.json
           python examples/escaped-csv/readback.py
           cat csv-signature.json
+      - name: Check out the signed number regression baseline
+        uses: actions/checkout@v4
+        with:
+          repository: Kleinrat/MoonFriction
+          ref: ad9da27ba85152a3e683e0d42246eab2e7fa8a24
+          path: work/baseline-043
+          persist-credentials: false
+      - name: Check numeric boundaries and safe reuse of 0.43.0 indexes
+        run: |
+          (cd work/baseline-043 && moon update && sh scripts/build.sh)
+          python scripts/test_numeric_boundaries.py --reference --baseline-cli work/baseline-043/scripts/cli.mjs
+          python scripts/test_date_any.py --baseline-cli work/baseline-043/scripts/cli.mjs
       - name: Check out the last pre-1.0 release
         uses: actions/checkout@v4
         with:
@@ -483,6 +497,8 @@ jobs:
           node scripts/test_group_counts_stream.mjs
           node scripts/test_group_counts_retention.mjs
           python scripts/test_reconcile_sarif.py
+          python scripts/test_numeric_boundaries.py
+          node scripts/benchmark_snapshot_verify.mjs
           python scripts/test_csv_escape.py
           node scripts/test_normalize_csv.mjs
           python scripts/test_relationship_plan.py

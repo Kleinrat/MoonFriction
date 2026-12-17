@@ -1,5 +1,6 @@
 """Build and test a package locally. No publish, tag or registry writes."""
 import argparse
+import json
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 import shutil
@@ -14,6 +15,7 @@ REQUIRED = {
     "src/core/temporal.mbt", "src/core/mixed_package.mbt", "src/api/stream.mbt",
     "action/validator.mjs", "scripts/cli.mjs", "scripts/check_clock_exchange.py",
     "examples/indexed-monitor/stdio_chunks.c", "examples/indexed-monitor/main.mbt",
+    "scripts/test_numeric_boundaries.py", "scripts/test_date_any.py", "scripts/benchmark_snapshot_verify.mjs",
     "scripts/test_head_stream.py", "src/core/unicode_decimal.mbt",
     "examples/iris-correction/iris.zip", "examples/iris-correction/COPYING",
     "scripts/test_projection_chunks.py", "scripts/benchmark_index_cascade.py",
@@ -75,29 +77,49 @@ def build(scratch):
     return unpacked, archive
 
 
+def verify_unpacked(unpacked):
+    if not (unpacked / "_build/js/release/build/src/api/api.js").exists():
+        first = subprocess.run(["node", "scripts/cli.mjs", "validate", "examples/shop/datapackage.json"],
+                               cwd=unpacked, capture_output=True, text=True)
+        if first.returncode != 2 or "sh scripts/build.sh" not in json.loads(first.stderr)["error"]:
+            raise RuntimeError(f"Missing CLI build guidance: {first.stderr[:500]}")
+    for command in [
+        ["moon", "build", "--release", "--target", "native", "examples/indexed-monitor"],
+        [sys.executable, "scripts/test_projection_chunks.py"],
+        [sys.executable, "scripts/test_head_stream.py"],
+        [sys.executable, "scripts/check_clock_exchange.py"],
+        [sys.executable, "examples/iana-gate/run.py", "--local", "."],
+        ["moon", "build", "--release", "--target", "js", "src/api"],
+        [sys.executable, "examples/iris-correction/run.py", "--check"],
+        ["node", "scripts/cli.mjs", "validate", "examples/iana-tzdb/datapackage.json"],
+        [sys.executable, "scripts/test_numeric_boundaries.py"],
+        ["node", "scripts/benchmark_snapshot_verify.mjs"],
+        [sys.executable, "scripts/test_public_watch.py"],
+    ]:
+        subprocess.run(command, cwd=unpacked, check=True)
+    print("Unpacked Native, clock API, MoonFrame, CLI and public watch passed.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--save", type=Path, help="retain the checked local archive in a new file")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--save", type=Path, help="retain the checked local archive in a new file")
+    mode.add_argument("--unpacked", action="store_true", help="build and test an extracted source package without repacking")
     args = parser.parse_args()
+    if args.unpacked:
+        verify_unpacked(ROOT)
+        return
+    if not all((ROOT / name).is_file() for name in (".gitignore", ".moonignore")):
+        parser.error("Repacking requires the Git checkout with .gitignore and .moonignore. "
+                     "To test the extracted source, run python3 scripts/check_distribution.py --unpacked")
     if args.save and args.save.exists():
         parser.error("Choose an unused output file")
     with tempfile.TemporaryDirectory(prefix="frictionless-dist-") as folder:
         unpacked, archive = build(Path(folder))
-        for command in [
-            ["moon", "build", "--release", "--target", "native", "examples/indexed-monitor"],
-            [sys.executable, "scripts/test_projection_chunks.py"],
-            [sys.executable, "scripts/test_head_stream.py"],
-            [sys.executable, "scripts/check_clock_exchange.py"],
-            [sys.executable, "examples/iana-gate/run.py", "--local", "."],
-            ["moon", "build", "--release", "--target", "js", "src/api"],
-            [sys.executable, "examples/iris-correction/run.py", "--check"],
-            ["node", "scripts/cli.mjs", "validate", "examples/iana-tzdb/datapackage.json"],
-        ]:
-            subprocess.run(command, cwd=unpacked, check=True)
+        verify_unpacked(unpacked)
         if args.save:
             with archive.open("rb") as src, args.save.open("xb") as dst:
                 shutil.copyfileobj(src, dst)
-    print("Unpacked Native, clock API, MoonFrame and CLI passed.")
 
 
 if __name__ == "__main__":

@@ -32,11 +32,21 @@ export class SnapshotStore {
     } catch (error) { this.db.close(); throw error; }
   }
 
-  shards() { return this.db.prepare('SELECT * FROM shards ORDER BY path').all(); }
+  shards() { return this.db.prepare('SELECT * FROM shards ORDER BY path').iterate(); }
 
   seal(body) {
-    return sha(JSON.stringify([body, this.shards().map(s =>
-      [s.path,s.hash,s.size,s.rows,s.lf,s.keyDigest])]));
+    // Preserve the MFS1 bytes of JSON.stringify([body, orderedTuples]).
+    // Keep the column order explicit and never materialize all shard objects.
+    const hash = createHash('sha256').update('[').update(JSON.stringify(body)).update(',[');
+    const rows = this.db.prepare('SELECT path,hash,size,rows,lf,keyDigest FROM shards ORDER BY path');
+    rows.setReturnArrays?.(true);
+    let separator = '';
+    for (const s of rows.iterate()) {
+      const tuple = Array.isArray(s) ? s : [s.path,s.hash,s.size,s.rows,s.lf,s.keyDigest];
+      hash.update(separator + JSON.stringify(tuple));
+      separator = ',';
+    }
+    return hash.update(']]').digest('hex');
   }
 
   state() {
@@ -90,7 +100,7 @@ export class SnapshotStore {
     if (this.db.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok' ||
         this.db.prepare('PRAGMA foreign_key_check').get()) throw Error('Snapshot SQLite integrity check failed');
     const keys = this.db.prepare('SELECT k,n FROM keys WHERE path=?');
-    for (const shard of this.shards()) {
+    for (const shard of this.db.prepare('SELECT path,keyDigest FROM shards ORDER BY path').iterate()) {
       const digest = emptyDigest();
       for (const {k,n} of keys.iterate(shard.path)) mix(digest,k,n);
       if (digest.toString('hex') !== shard.keyDigest) throw Error('Snapshot key checksum mismatch: ' + shard.path);

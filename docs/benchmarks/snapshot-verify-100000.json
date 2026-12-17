@@ -1,0 +1,73 @@
+{
+  "node": "v24.24.0",
+  "platform": "darwin",
+  "arch": "arm64",
+  "shards": 100000,
+  "rounds": 6,
+  "scope": "synthetic MFS1 metadata and zero or one key per shard, full SnapshotStore.verify()",
+  "samples": {
+    "baseline": [
+      {
+        "ms": 458.828291,
+        "peakMiB": 471.34375
+      },
+      {
+        "ms": 458.067,
+        "peakMiB": 473.046875
+      },
+      {
+        "ms": 420.973791,
+        "peakMiB": 439.3125
+      },
+      {
+        "ms": 422.77129099999996,
+        "peakMiB": 438.640625
+      },
+      {
+        "ms": 427.433959,
+        "peakMiB": 438.640625
+      },
+      {
+        "ms": 421.477125,
+        "peakMiB": 438.203125
+      }
+    ],
+    "current": [
+      {
+        "ms": 358.28749999999997,
+        "peakMiB": 114.703125
+      },
+      {
+        "ms": 355.867875,
+        "peakMiB": 114.171875
+      },
+      {
+        "ms": 355.503541,
+        "peakMiB": 114.0625
+      },
+      {
+        "ms": 353.448667,
+        "peakMiB": 114.59375
+      },
+      {
+        "ms": 356.58808400000004,
+        "peakMiB": 113.84375
+      },
+      {
+        "ms": 414.345583,
+        "peakMiB": 114.671875
+      }
+    ]
+  },
+  "medians": {
+    "baseline": {
+      "ms": 425.102625,
+      "peakMiB": 438.9765625
+    },
+    "current": {
+      "ms": 356.22797950000006,
+      "peakMiB": 114.3828125
+    }
+  },
+  "digest": "2f29c27ff3942f72ed3a40496b9d6e718ba9a34180a6c255ab7073695acd1cdc"
+}

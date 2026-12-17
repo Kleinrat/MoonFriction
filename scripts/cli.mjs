@@ -5,7 +5,14 @@ import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {safe_resource_path as safeRelative,open_group_count_csv,compare_group_count_streams,compare_versions_json,reference_impact_json,diagnose_versions_json,open_lookup_csv,open_reconcile_master,open_reconcile_detail,open_reconcile_export,relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,open_csv_normalizer,push_csv_chunk,finish_csv_stream} from '../_build/js/release/build/src/api/api.js';
+const isCli = process.argv[1] && (await realpath(process.argv[1]).catch(() => null)) === fileURLToPath(import.meta.url);
+const apiUrl = new URL('../_build/js/release/build/src/api/api.js', import.meta.url);
+const {safe_resource_path:safeRelative,open_group_count_csv,compare_group_count_streams,compare_versions_json,reference_impact_json,diagnose_versions_json,open_lookup_csv,open_reconcile_master,open_reconcile_detail,open_reconcile_export,relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,open_csv_normalizer,push_csv_chunk,finish_csv_stream} = await import(apiUrl).catch(error => {
+  if (!isCli || error.code !== 'ERR_MODULE_NOT_FOUND' || error.url !== apiUrl.href) throw error;
+  console.error(JSON.stringify({ok:false, error:
+    'MoonFriction CLI is not built. Run sh scripts/build.sh at the project root or extract the prebuilt transit-replay ZIP.'}));
+  process.exit(2);
+});
 const packageFileLimit = 16 * 1024 * 1024;
 const decode = (bytes, encoding = 'utf-8') => new TextDecoder(encoding, {fatal: true}).decode(bytes);
 // Batch table parsers consume one leading signature themselves.
@@ -737,7 +744,7 @@ function packageOptions(options, planning = false) {
   return {allowRemote, profileSchemas, analyze, countsFile};
 }
 
-if(process.argv[1]&&(await realpath(process.argv[1]).catch(()=>null))===fileURLToPath(import.meta.url)){
+if (isCli) {
   const [command,file,...args]=process.argv.slice(2);
   const [destination] = args;
   if (command === 'csv' && ['trace', 'manifest', 'monitor', 'evidence', 'delta', 'code-drift'].includes(file)) {

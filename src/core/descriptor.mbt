@@ -196,6 +196,19 @@ fn bound(
 }
 
 ///|
+// A Double may round a fractional literal to an integer or underflow to
+// negative zero. Check the decimal coefficient and scale before conversion.
+fn nonnegative_integer_literal(value : Json) -> Bool {
+  guard value is Number(n, repr~) && n.is_finite() && n >= 0.0 && n == n.trunc() else {
+    return false
+  }
+  guard repr is Some(raw) else { return true }
+  guard decimal_syntax(raw) else { return false }
+  let exact = decimal_value(raw)
+  !exact.negative && exact.exponent.compare_int(0) >= 0
+}
+
+///|
 fn length_bound(
   value : Json,
   key : String,
@@ -206,7 +219,7 @@ fn length_bound(
   match bound(value, key, resource, name, errors) {
     None => None
     Some(n) =>
-      if n < 0.0 || n > 2147483647.0 || n != n.trunc() {
+      if n > 2147483647.0 || !nonnegative_integer_literal(prop(value, key)) {
         errors.push(
           issue(
             "descriptor",

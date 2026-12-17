@@ -42,6 +42,7 @@ fn csv_input(
   let comment = comment.map(c => c.to_int())
   let escape = escape.map(c => c.to_int())
   let mut state = Start
+  let mut escaped_escape_end = -1
   let mut record_start = true
   let mut after_delimiter = false
   let mut i = 0
@@ -108,6 +109,9 @@ fn csv_input(
       i += 1
       kept_from = i
       let literal = text.code_unit_at(i).to_int()
+      if literal == c && state == Quoted && !double_quote {
+        escaped_escape_end = i + 1
+      }
       if literal == quote {
         kept.write_char(dialect.quote_char)
       }
@@ -159,6 +163,16 @@ fn csv_input(
           text.code_unit_at(i + 1).to_int() == quote {
           i += 1
         } else {
+          // Some legacy writers end a quoted field with ESC ESC QUOTE QUOTE.
+          // Expand only this suffix for NyaCSV. Closed still rejects any junk.
+          if i == escaped_escape_end &&
+            i + 1 < text.length() &&
+            text.code_unit_at(i + 1).to_int() == quote {
+            kept.write_view(text[kept_from:i])
+            kept.write_char(dialect.quote_char)
+            kept_from = i
+            i += 1
+          }
           state = Closed
         }
       }

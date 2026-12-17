@@ -1,5 +1,7 @@
 # 保存商品目录索引，反复校验新订单
 
+**从 0.43.0 升级。** 如果目标表任一 `integer` 或 `number` 列设置了 `bareNumber: false`，请用新文件名重建索引。旧版可能丢掉 `−９５元` 的负号，或者错误地认证非键列。`index verify` 仍能核对旧文件的完整性，`validate` 和 `update` 会拒绝复用受影响的索引。其他目标表继续按原有契约检查。[升级回归脚本](../scripts/test_numeric_boundaries.py)
+
 从 0.26.0 升级时，如果被索引目标表声明了非空 `x-moonfriction-rowRules`，或其 `number` 字段声明了 `minimum` 或 `maximum`，请在新文件名上运行 `index build`。新规则和小数比较修复改变了哪些目标行可通过。普通目标表的旧索引可以继续复用。
 
 当商品目录更新较少、订单按批到达时，可以先把商品编号写入一个 SQLite 文件。下一批订单可以在另一进程中使用这份索引。需要 MoonBit 编译器、Node.js 22.13 或更高版本，以及支持 SQLite 文件锁和硬链接的本地文件系统。
@@ -62,4 +64,22 @@ python3 scripts/test_index_recovery.py
 python3 scripts/benchmark_snapshot.py --rows 100000
 node scripts/cli.mjs index build examples/iana-tzdb/relations.json "$work/iana.sqlite" countries country
 node scripts/cli.mjs index validate examples/iana-tzdb/relations.json "$work/iana.sqlite" --source memberships
+```
+
+## 大量分片的完整性校验
+
+`SnapshotStore.verify()` 按路径顺序逐条将元数据写入 SHA-256，保留 MFS1 的 JSON 字节和列顺序。键校验只读取分片路径及键摘要。状态体仍包含路径数组，更新时仍需维护分片映射，内存占用会随分片数增加。
+
+2026-12-15 在 macOS arm64、Node.js 24.24.0 上测量。每个分片含零个或一个合成键，两个版本在新进程中交替读取同一份数据库，各运行六次。下表是完整校验耗时及子进程峰值 RSS 的中位数，建库和对照摘要计算在计时外。实验只测快照校验，不衡量 CSV 读入速度。
+
+| 分片数及原始数据 | 0.43.0 峰值 | 本次峰值 | 0.43.0 耗时 | 本次耗时 |
+|---|---:|---:|---:|---:|
+| [10,000](benchmarks/snapshot-verify-10000.json) | 107.67 MiB | 62.38 MiB | 44.54 ms | 38.03 ms |
+| [100,000](benchmarks/snapshot-verify-100000.json) | 438.98 MiB | 114.38 MiB | 425.10 ms | 356.23 ms |
+
+复验时将 `BASE` 设为 [v0.43.0](https://github.com/Kleinrat/MoonFriction/tree/v0.43.0) 源码目录，无需构建。脚本另核对空库、单分片、原始摘要，以及状态、末尾分片和键计数被改动时的拒绝行为。
+
+```sh
+node scripts/benchmark_snapshot_verify.mjs --baseline "$BASE" --shards 10000 --rounds 6
+node scripts/benchmark_snapshot_verify.mjs --baseline "$BASE" --shards 100000 --rounds 6
 ```

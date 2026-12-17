@@ -68,7 +68,7 @@ JSON 的原始整数可精确解析。若调用方提供经过浮点解析且没
 
 批量读取和导出使用本地目录包含检查，资源单文件读取限制为 16 MiB。大型本地 CSV 也可用 `validate-external` 校验字段、主键、唯一性和跨表关系，其资源文件按块读取。[外存入口支持范围及实测](EXTERNAL-VALIDATION.md)通用资源可以使用任意数据格式。一个通用资源是否具备相应字段格式、编码或 schema 的内容校验，取决于它的消费方。
 
-批量 CSV 与 `validate-stream` 支持各占一个 UTF-16 码元的分隔符和引号，包括竖线与全角标点。二者必须不同，排除换行、回车及 BOM。批量包和流式 CLI 共享 `commentChar`、分隔符后的 ASCII 空格处理、`nullSequence` 和表头选项（批量逐分片应用）。物理表头默认忽略大小写，流式 CLI 按相同方言比较；旧嵌入入口 open_csv_stream 保留严格表头行为。批量按宿主 TextDecoder 支持的编码解码，流式入口为 UTF-8。行号从 1 开始按逻辑数据记录计数，规则与表头诊断使用 0。
+批量 CSV 与 `validate-stream` 支持[多字符分隔符与自定义记录终止符](DIALECT-TOKENS.md)，两种序列各最多 256 个 UTF-16 码元，不得互为前缀。引号仍占一个 UTF-16 码元。未指定终止符或显式指定 LF、CRLF 时，保留同时接受 CR、LF、CRLF 的兼容读法。批量包和流式 CLI 共享 `commentChar`、分隔符后的 ASCII 空格处理、`nullSequence` 和表头选项（批量逐分片应用）。物理表头默认忽略大小写，流式 CLI 按相同方言比较；旧嵌入入口 open_csv_stream 保留严格表头行为。批量按宿主 TextDecoder 支持的编码解码，流式入口为 UTF-8。行号从 1 开始按逻辑数据记录计数，规则与表头诊断使用 0。
 
 远程读取默认关闭。启用后，CSV、JSON、schema 和方言可通过 HTTP(S) 读取。URL 不带凭据并直接返回内容。响应拒绝重定向，每个文件最大 16 MiB，读取超时为 15 秒。导出时相对路径文件会复制到目标目录，绝对 URL 继续保存在描述符中。
 
@@ -98,6 +98,6 @@ Table Schema 顶层可声明 `x-moonfriction-rowRules`，逐行比较两个 inte
 | Data Resource v1 路径与内嵌数据 | 交叉验证分片、本地文件、内嵌数据、远程引用的原样读回。宿主测试检查字节数、摘要和包目录边界。 |
 | Data Package v1 profiles | 用 Frictionless 验证内置表格 profile 的合法数据、缺失资源 profile、缺失 schema 和非法行。自定义 profile 对照 Python jsonschema，覆盖包级和资源级约束及导出。 |
 
-对于同一周期的非零偏移与 Z 的范围比较，本库使用 W3C 定义的周期起点。实测 xmllint 的部分年月 facet 与该算法有差异。XML 正则首尾锚点还有已知差异。逐例结果见[本版实测报告](CONFORMANCE.md)。CSV Dialect 仍需补齐多字符分隔符和自定义记录终止符。历史闰秒表随 IERS 公告更新。表中的测试证据按当前实现范围维护。
+对于同一周期的非零偏移与 Z 的范围比较，本库使用 W3C 定义的周期起点。实测 xmllint 的部分年月 facet 与该算法有差异。XML 正则首尾锚点还有已知差异。逐例结果见[本版实测报告](CONFORMANCE.md)。CSV Dialect 的[参考工具差异与限制](DIALECT-TOKENS.md)包括多字符分隔、终止符和换行兼容策略。历史闰秒表随 IERS 公告更新。表中的测试证据按当前实现范围维护。
 
 规范依据为 [Table Schema v1](https://specs.frictionlessdata.io/table-schema/)、[Data Package v1](https://specs.frictionlessdata.io/data-package/)、[Data Resource v1](https://specs.frictionlessdata.io/data-resource/)、[Tabular Data Resource v1](https://specs.frictionlessdata.io/tabular-data-resource/)、[Profiles](https://specs.frictionlessdata.io/profiles/)、[RFC 7946 §5](https://www.rfc-editor.org/rfc/rfc7946#section-5) 及 [TopoJSON §3](https://github.com/topojson/topojson-specification#3-bounding-boxes)。

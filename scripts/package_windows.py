@@ -10,8 +10,11 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 API = "_build/js/release/build/src/api/api.js"
-HOST = ("cli.mjs", "code-drift.mjs", "row-blocks.mjs", "row-delta.mjs", "row-changes.mjs", "evidence.mjs", "monitor.mjs", "monitor-external.mjs", "monitor-state.mjs", "trace-external.mjs", "manifest-external.mjs", "disk-csv.mjs", "manifest.mjs", "trace.mjs", "diagnose-external.mjs", "external.mjs", "spill.mjs", "index-snapshot.mjs", "snapshot-store.mjs")
+HOST = ("cli.mjs", "strict-plan.mjs", "shard-integrity.mjs", "code-drift.mjs", "row-blocks.mjs", "row-delta.mjs", "row-changes.mjs", "evidence.mjs", "monitor.mjs", "monitor-external.mjs", "monitor-state.mjs", "trace-external.mjs", "manifest-external.mjs", "disk-csv.mjs", "manifest.mjs", "trace.mjs", "diagnose-external.mjs", "external.mjs", "spill.mjs", "index-snapshot.mjs", "snapshot-store.mjs")
 DIAGNOSIS_DOCS = (
+    "docs/CSV-LINEAGE.md", "docs/DIALECT-TOKENS.md", "docs/SHARD-INTEGRITY.md",
+    "docs/benchmarks/shard-integrity-100000.json",
+    "examples/lineage-consumer/main.mbt", "examples/lineage-consumer/moon.pkg",
     "examples/openflights/README.md", "examples/openflights/DATA-LICENSE",
     "examples/openflights/before.csv", "examples/openflights/after.csv", "examples/openflights/ends.csv",
     "examples/openflights/ends.schema.json", "examples/openflights/replay.py", "docs/CODE-DRIFT.md",
@@ -55,7 +58,7 @@ def build(out):
     core = Path(os.environ["MOON_HOME"]) / "lib/core"
     files = {name: ROOT / name for name in ("LICENSE", "NOTICE.md", "package.json", API, "docs/CSV-DIAGNOSIS.md", *DIAGNOSIS_DOCS, *STORE_EXAMPLES)}
     files.update({f"scripts/{name}": ROOT / "scripts" / name for name in HOST})
-    for directory in ("examples/corrections/timetable", "examples/csv-evidence", "examples/csv-monitor", "examples/csv-trace", "examples/csv-manifest", "examples/shop", "examples/broken-foreign-key", "examples/escaped-csv", "examples/row-rules",
+    for directory in ("examples/csv-lineage", "examples/corrections/timetable", "examples/csv-evidence", "examples/csv-monitor", "examples/csv-trace", "examples/csv-manifest", "examples/shop", "examples/broken-foreign-key", "examples/escaped-csv", "examples/row-rules",
                       "examples/csv-versions", "examples/store-counts", "examples/transit-replay/week-1",
                       "examples/transit-replay/missing-stop", "third_party"):
         for path in sorted((ROOT / directory).rglob("*")):
@@ -72,13 +75,14 @@ def build(out):
         "third_party/moonschema-LICENSE": ROOT / ".mooncakes/moonbitstack/moonschema/LICENSE",
     })
     launcher = ('@echo off\r\nsetlocal DisableDelayedExpansion\r\n'
-                '"%~dp0runtime\\node.exe" "%~dp0scripts\\cli.mjs" %*\r\nexit /b %ERRORLEVEL%\r\n')
+                '"%~dp0runtime\\node.exe" "%~dp0scripts\\{script}" %*\r\nexit /b %ERRORLEVEL%\r\n')
     out.mkdir(parents=True, exist_ok=True)
     archive = out / f"MoonFriction-{version}-windows-x64.zip"
     with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
         for name, path in files.items():
             bundle.write(path, "MoonFriction/" + name)
-        bundle.writestr("MoonFriction/moonfriction.cmd", launcher)
+        bundle.writestr("MoonFriction/moonfriction.cmd", launcher.format(script="cli.mjs"))
+        bundle.writestr("MoonFriction/shard-integrity.cmd", launcher.format(script="shard-integrity.mjs"))
         bundle.writestr("MoonFriction/runtime/LICENSE", notices)
         bundle.writestr("MoonFriction/runtime/VERSION", node_version + "\n")
     print(archive)

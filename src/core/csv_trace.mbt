@@ -101,6 +101,7 @@ priv struct TraceIndex {
 priv struct TraceEdge {
   child : TraceNode
   relationship_index : Int32
+  stable_reference : Bool
 }
 
 ///|
@@ -136,6 +137,35 @@ fn trace_add_link(
 }
 
 ///|
+/// Field lineage reuses the row-level report. Charge repeated evidence at
+/// the point it is retained, before building a potentially huge JSON tree.
+/// A fixed component also covers records and arrays of empty strings.
+priv struct TraceEvidenceBudget {
+  mut remaining : Int32
+}
+
+///|
+fn TraceEvidenceBudget::take(self : TraceEvidenceBudget, units : Int32) -> Unit {
+  if self.remaining >= 0 {
+    self.remaining -= units
+  }
+}
+
+///|
+fn TraceEvidenceBudget::strings(
+  self : TraceEvidenceBudget,
+  values : Array[String],
+) -> Unit {
+  for value in values {
+    self.take(8)
+    self.take(value.length())
+    if self.remaining < 0 {
+      break
+    }
+  }
+}
+
+///|
 fn trace_link_relationship(
   relationship : TraceRelationship,
   relationship_index : Int32,
@@ -143,6 +173,7 @@ fn trace_link_relationship(
   child_number : Int32,
   indexes : Array[TraceIndex],
   links : Map[TraceNode, Array[TraceEdge]],
+  evidence : TraceEvidenceBudget?,
 ) -> Result[TraceRelationshipReport, String] {
   let parent = indexes[parent_number]
   let child = indexes[child_number]
@@ -172,6 +203,9 @@ fn trace_link_relationship(
   }
   ignore(
     visit_csv_keys(child.before, child.after, (key, i, j) => {
+      if evidence is Some(limit) && limit.remaining < 0 {
+        return
+      }
       let old_ref = i.map(row => {
         old_fk.map(col => child.input.before.table.rows[row][col])
       })
@@ -180,13 +214,27 @@ fn trace_link_relationship(
       })
       let before = parent.before.resolve_reference(old_ref)
       let after = parent.after.resolve_reference(new_ref)
+      let same_reference = old_ref == new_ref
       let reason = reference_change_reason(
         before,
         after,
-        old_ref == new_ref,
+        same_reference,
         parent.before.resolve_reference(new_ref),
       )
       if reason is Some(label) {
+        if evidence is Some(limit) {
+          limit.take(192)
+          limit.strings(key)
+          if old_ref is Some(parts) {
+            limit.strings(parts)
+          }
+          if new_ref is Some(parts) {
+            limit.strings(parts)
+          }
+          if limit.remaining < 0 {
+            return
+          }
+        }
         findings.push({
           key,
           reason: label,
@@ -212,11 +260,17 @@ fn trace_link_relationship(
           trace_add_link(links, { table: parent_number, key: target, }, {
             child: { table: child_number, key, },
             relationship_index,
+            stable_reference: same_reference &&
+            before is OneTarget(_) &&
+            after is OneTarget(_),
           })
         }
       }
     }),
   )
+  if evidence is Some(limit) && limit.remaining < 0 {
+    return Err("CSV lineage exceeds the 64 Mi relationship evidence limit")
+  }
   Ok({
     relationship,
     findings,
@@ -324,12 +378,23 @@ fn trace_from_root(
 }
 
 ///|
-/// Trace verified deletion-induced breakages and potential reachable dependents
-/// through the declared relationships. One shortest witness path per root/row.
-pub fn trace_csv_dependencies(
+priv struct TraceGraph {
+  indexes : Array[TraceIndex]
+  links : Map[TraceNode, Array[TraceEdge]]
+  reports : Array[TraceTableReport]
+  roots : Array[TraceNode]
+  relation_indices : Array[(Int32, Int32)]
+  relationship_reports : Array[TraceRelationshipReport]
+}
+
+///|
+/// Share key pairing, conflicts, reference attribution and graph budgets
+/// between row deletion tracing and field lineage.
+fn trace_graph(
   tables : Array[TraceTableInput],
   relationships : Array[TraceRelationship],
-) -> Result[CsvTraceReport, String] {
+  evidence? : TraceEvidenceBudget,
+) -> Result[TraceGraph, String] {
   if tables.is_empty() {
     return Err("Declare at least one table")
   }
@@ -374,6 +439,18 @@ pub fn trace_csv_dependencies(
         _ => ()
       }
     })
+    if evidence is Some(limit) {
+      for conflict in conflicts {
+        limit.take(128)
+        limit.strings(conflict.key)
+        limit.take(
+          8 * (conflict.old_lines.length() + conflict.new_lines.length()),
+        )
+        if limit.remaining < 0 {
+          return Err("CSV lineage exceeds the 64 Mi conflict evidence limit")
+        }
+      }
+    }
     indexes.push({
       input: table,
       before,
@@ -398,6 +475,7 @@ pub fn trace_csv_dependencies(
   let links : Map[TraceNode, Array[TraceEdge]] = Map([])
   let relationship_reports = []
   let relation_indices = []
+  let mut join_slots = 8 * 1024 * 1024
   // Check the full cumulative work budget before allocating graph edges.
   for i, relationship in relationships {
     for j in 0..<i {
@@ -423,16 +501,45 @@ pub fn trace_csv_dependencies(
       return Err("CSV trace exceeds the 1000000 cumulative row-scan limit")
     }
     scan_budget -= scan
+    if evidence is Some(_) && scan > 0 {
+      for
+        width in [
+          reports[child].keys.length(),
+          relationship.references.length(),
+        ] {
+        if width > join_slots / scan {
+          return Err("CSV lineage exceeds the 8388608 join component limit")
+        }
+        join_slots -= width * scan
+      }
+    }
     relation_indices.push((parent, child))
   }
   for i, relationship in relationships {
     let (parent, child) = relation_indices[i]
     match
-      trace_link_relationship(relationship, i, parent, child, indexes, links) {
+      trace_link_relationship(
+        relationship, i, parent, child, indexes, links, evidence,
+      ) {
       Ok(report) => relationship_reports.push(report)
       Err(e) => return Err(e)
     }
   }
+  Ok({ indexes, links, reports, roots, relation_indices, relationship_reports, })
+}
+
+///|
+/// Trace verified deletion-induced breakages and potential reachable dependents
+/// through the declared relationships. One shortest witness path per root/row.
+pub fn trace_csv_dependencies(
+  tables : Array[TraceTableInput],
+  relationships : Array[TraceRelationship],
+) -> Result[CsvTraceReport, String] {
+  let graph = match trace_graph(tables, relationships) {
+    Ok(graph) => graph
+    Err(e) => return Err(e)
+  }
+  let { indexes, links, reports, roots, relationship_reports, .. } = graph
   let direct : @hashset.HashSet[TraceNode] = @hashset.HashSet([])
   let potential : @hashset.HashSet[TraceNode] = @hashset.HashSet([])
   let budget = { path_records: 100_000, edge_visits: 2_000_000, }

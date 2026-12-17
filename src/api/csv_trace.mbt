@@ -68,3 +68,27 @@ fn CsvTraceInput::trace_inputs(
   }
   Ok(input)
 }
+
+///|
+#derive(@json.FromJson)
+priv struct LineageOptions {
+  tables : Array[TraceTableOptions]
+  relationships : Array[@core.TraceRelationship]
+  mappings : Array[@core.LineageMapping]
+}
+
+///|
+#export_name("lineage_csv_json")
+pub fn lineage_csv_json(session : CsvTraceInput, options : String) -> String {
+  let config : LineageOptions = @json.from_json(@json.parse(options)) catch {
+    _ => return lookup_error("Invalid CSV lineage options")
+  }
+  let input = match session.trace_inputs(config.tables) {
+    Ok(tables) => tables
+    Err(e) => return lookup_error(e)
+  }
+  match @core.trace_csv_lineage(input, config.relationships, config.mappings) {
+    Ok(report) => comparison_report(report.is_clean(), @json.to_json(report))
+    Err(e) => lookup_error(e)
+  }
+}

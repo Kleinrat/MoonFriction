@@ -85,6 +85,11 @@ jobs:
           python scripts/test_path_policy.py
           node scripts/test_csv_framing.mjs --full
           node scripts/test_csv_parity.mjs
+          node scripts/test_shard_integrity.mjs
+          python scripts/test_csv_lineage.py
+          python scripts/test_holdout.py
+          python scripts/holdout.py > holdout.json
+          cat holdout.json
           python scripts/test_csv_escape.py
           node scripts/test_normalize_csv.mjs
           python scripts/test_normalize_oracle.py --full
@@ -148,6 +153,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.39.0
           python scripts/test_embedding.py --upgrade-from 0.40.0
           python scripts/test_embedding.py --upgrade-from 0.41.0
+          python scripts/test_embedding.py --upgrade-from 0.44.0
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl
           python scripts/test_monitor_series.py > monitor-series.json
@@ -194,7 +200,7 @@ jobs:
       - name: Reference interoperability
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxml2-utils sqlite3
+          sudo apt-get install -y libxml2-utils sqlite3 ruby
           python -m pip install -r scripts/requirements-reference.txt
           python scripts/conformance.py --check
           python scripts/test_csv_escape.py --reference
@@ -252,6 +258,17 @@ jobs:
           (cd work/baseline-043 && moon update && sh scripts/build.sh)
           python scripts/test_numeric_boundaries.py --reference --baseline-cli work/baseline-043/scripts/cli.mjs
           python scripts/test_date_any.py --baseline-cli work/baseline-043/scripts/cli.mjs
+      - name: Check out the single-character CSV baseline
+        uses: actions/checkout@v4
+        with:
+          repository: Kleinrat/MoonFriction
+          ref: fe4552bf721be678958f3f738a26fe6dc8ea9e2c
+          path: work/baseline-044
+          persist-credentials: false
+      - name: Compare Ruby CSV and reuse 0.44.0 indexes
+        run: |
+          (cd work/baseline-044 && moon update && sh scripts/build.sh)
+          python scripts/test_dialect_tokens.py --reference --baseline-cli work/baseline-044/scripts/cli.mjs
       - name: Check out the last pre-1.0 release
         uses: actions/checkout@v4
         with:
@@ -306,6 +323,7 @@ jobs:
           name: conformance-report
           path: |
             docs/CONFORMANCE.md
+            holdout.json
             corrections.json
             same-task.json
             lookup-memory.json

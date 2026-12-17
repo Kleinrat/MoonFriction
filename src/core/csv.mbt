@@ -336,7 +336,7 @@ test "CSV syntax characters cannot be ambiguous or unsupported" {
   for
     json in [
       "{\"quoteChar\":\",\"}", "{\"commentChar\":\"\"}", "{\"commentChar\":\"##\"}",
-      "{\"commentChar\":\"\\r\"}", "{\"skipInitialSpace\":1}", "{\"delimiter\":\"🙂\"}",
+      "{\"commentChar\":\"\\r\"}", "{\"skipInitialSpace\":1}", "{\"delimiter\":\"\"}",
     ] {
     assert_true(parse_tabular_csv_settings(@json.parse(json)) is Err(_))
   }

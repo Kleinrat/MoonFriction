@@ -25,6 +25,7 @@ pub struct CsvSession {
   priv header : Array[String]
   priv name : String
   priv settings : @core.TabularCsvSettings
+  priv token_reader : @core.CsvRecordReader?
   priv mut in_comment : Bool
   priv mut position : CsvPosition
   priv mut field : StringBuilder
@@ -121,6 +122,11 @@ fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
     header: [],
     name,
     settings,
+    token_reader: if settings.dialect.supported() {
+      None
+    } else {
+      Some(@core.CsvRecordReader::new(settings))
+    },
     in_comment: false,
     position: Start,
     field: StringBuilder(),
@@ -185,6 +191,11 @@ fn CsvSession::end_field(self : CsvSession) -> Unit {
 ///|
 fn CsvSession::end_record(self : CsvSession) -> Unit {
   self.end_field()
+  self.commit_record()
+}
+
+///|
+fn CsvSession::commit_record(self : CsvSession) -> Unit {
   if self.scan_header is Some(header) {
     if self.line <= 0 || self.first_line <= 0 || self.line < self.first_line {
       self.error("CSV exceeds the 32-bit physical line limit")
@@ -289,6 +300,9 @@ pub fn push_csv_chunk(session : CsvSession, text : String) -> Bool {
   if !session.fatal.is_empty() {
     return false
   }
+  if session.token_reader is Some(reader) {
+    return session.read_tokens(reader, text, false)
+  }
   if session.group_counts is Some({ finished: true, .. }) && !text.is_empty() {
     session.error("Cannot append to a finished grouped count input")
     return false
@@ -303,6 +317,36 @@ pub fn push_csv_chunk(session : CsvSession, text : String) -> Bool {
     return session.push_projected_chunk(text)
   }
   session.push_csv_chars(text[:])
+}
+
+///|
+fn CsvSession::read_tokens(
+  self : CsvSession,
+  reader : @core.CsvRecordReader,
+  text : String,
+  eof : Bool,
+) -> Bool {
+  let result = reader.read(
+    text,
+    (cells, first, last) => {
+      self.first_line = first
+      self.line = last
+      self.record = cells
+      self.commit_record()
+      self.fatal.is_empty()
+    },
+    eof~,
+    max_record=self.record_limit,
+  )
+  match result {
+    Ok(keep_going) => keep_going
+    Err(message) => {
+      self.first_line = reader.first_line
+      self.line = reader.line
+      self.error(message)
+      false
+    }
+  }
 }
 
 ///|
@@ -424,10 +468,18 @@ fn CsvSession::push_csv_chars(session : CsvSession, text : StringView) -> Bool {
 ///|
 #export_name("finish_csv_stream")
 pub fn finish_csv_stream(session : CsvSession) -> String {
-  let at_boundary = session.position == Start && session.record.is_empty()
+  let at_boundary = match session.token_reader {
+    Some(reader) => {
+      if session.fatal.is_empty() {
+        ignore(session.read_tokens(reader, "", true))
+      }
+      reader.at_boundary
+    }
+    None => session.position == Start && session.record.is_empty()
+  }
   // With no record at all the cursor may be past the last comment.
   // Use the same file-start anchor as csv_table_from_parts for this case.
-  let missing_header = at_boundary &&
+  let missing_header = (at_boundary || session.token_reader is Some(_)) &&
     !session.saw_header &&
     session.normalizer is None &&
     session.lookup is None &&
@@ -439,7 +491,7 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
       session.error("Unterminated quoted field")
     } else if missing_header {
       session.error("No CSV header found", code="header")
-    } else if !at_boundary ||
+    } else if (session.token_reader is None && !at_boundary) ||
       (!session.saw_header && session.scan_header is Some(_)) {
       session.end_record()
     }

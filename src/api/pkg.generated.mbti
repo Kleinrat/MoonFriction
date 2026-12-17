@@ -44,6 +44,8 @@ pub fn inspect_data_package_json(String) -> String
 
 pub fn inspect_json(String) -> String
 
+pub fn lineage_csv_json(CsvTraceInput, String) -> String
+
 pub fn lookup_columns_json(LookupCsv) -> String
 
 pub fn lookup_preview_json(LookupCsv, String) -> String
@@ -130,6 +132,12 @@ pub fn scan_disk_line(@core.ExternalKeyCursor, String, (Int32, String, String) -
 
 pub fn schema_diff_json(String, String) -> String
 
+pub fn shard_leaf(String, String, (String) -> String) -> String
+
+pub fn shard_parent(Int32, Int32, FixedArray[String], (String) -> String) -> String
+
+pub fn shard_receipt(Int32, Int32, String, (String) -> String) -> String
+
 pub fn snapshot_plan_info(SnapshotHandle) -> String
 
 pub fn sort_disk_block(String, Int32, (Int32) -> Int32, (String) -> Unit) -> String
@@ -155,6 +163,8 @@ pub fn validate_mixed_json(String, String) -> String
 pub fn validate_profiled_tables_json(String, String, String, String) -> String
 
 pub fn verify_csv_manifest_json(String, String) -> String
+
+pub fn verify_shard_proof(String, String, String, String, (String) -> String) -> Bool
 
 pub fn write_reconcile_csv_sarif(LookupCsv, LookupCsv, String, String, Bool, String, String, (String) -> Unit) -> String
 

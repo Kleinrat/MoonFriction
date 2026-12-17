@@ -49,7 +49,11 @@ try {
     $schema: 'https://datapackage.org/profiles/2.0/tableschema.json',
     uniqueKeys: [['i_start', 'i_end']]}));
   assert.match(run(2, 'cycles.csv', 'v2.json'), /unsupported,file=v2\.json.*version 2\.0/);
-  await writeFile(file('bad-dialect.json'), '{"delimiter":"::"}');
+  await writeFile(file('tokens.json'), '{"delimiter":"::","lineTerminator":"<E>"}');
+  await writeFile(file('tokens.csv'), 'i_start::i_end::note<E>2::3::"a\n<E>b"<E>4::4::bad<E>');
+  assert.match(run(1, 'tokens.csv', 'rules.json', 'tokens.json'),
+    /row-rule,file=tokens\.csv,line=2,endLine=2::.*data row 2/);
+  await writeFile(file('bad-dialect.json'), '{"delimiter":""}');
   assert.match(run(2, 'cycles.csv', 'rules.json', 'bad-dialect.json'), /file=bad-dialect\.json/);
   await writeFile(file('bad-utf8.csv'), Buffer.from([0xc3]));
   assert.match(run(2, 'bad-utf8.csv'), /file=bad-utf8\.csv::.*UTF-8/);

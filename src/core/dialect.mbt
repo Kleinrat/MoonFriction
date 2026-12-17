@@ -55,7 +55,10 @@ fn parse_csv_dialect(value : Json) -> Result[CsvDialect, String] {
 fn local_csv_settings(value : Json) -> Result[TabularCsvSettings, String] {
   if value is Object(options) {
     for key, _ in options {
-      if !["delimiter", "quoteChar", "escapeChar", "doubleQuote"].contains(key) {
+      if ![
+          "delimiter", "quoteChar", "escapeChar", "doubleQuote", "lineTerminator",
+          "csvddfVersion",
+        ].contains(key) {
         return Err("Unsupported CSV dialect option: " + key)
       }
     }

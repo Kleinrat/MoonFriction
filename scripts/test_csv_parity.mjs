@@ -44,6 +44,19 @@ try {
   await both({...dialect,header:false},'# only',[]);
   await both(dialect,await readFile(path.join(example,'observations.csv'),'utf8'),[]);
 
+  const tokens = {...dialect, delimiter:'||', lineTerminator:'<E>', escapeChar:'!'};
+  const wire = '\uFEFF# ignore "bad\r\ncomment<E>ID|| NOTE<E>1|| "茶🙂||a<E>\r\n#b""c"<E>';
+  await both(tokens,wire + '2|| a!||b!<E>c<E>',[]);
+  await both(tokens,wire + '01|| duplicate<E>',[['primary-key-duplicate',2,'id']]);
+  await both(tokens,wire + '2|| "closed"<E',[['csv',2,'']]);
+  await both(tokens,wire + '2|| open!',[['csv',2,'']]);
+  await both(tokens,wire + '2|| "open\r\nnext\n',[['csv',2,'']]);
+  await both(tokens,'# comment only\n',[['header',0,'']]);
+  await both({...tokens,header:false,nullSequence:'NA'},'1|| NA<E>',[['required',1,'note']]);
+  await both({...tokens,delimiter:'🍃🍃',lineTerminator:'終🙂'},'id🍃🍃note終🙂1🍃🍃x🍃',[]);
+  await both({delimiter:'::'},'id::note\r\n1::"a\nb"\r2::y\n',[]);
+  assert.equal((await validateStream(rules,csv,['--delimiter','::'],1)).rows,2);
+
   await writeFile(format,JSON.stringify(dialect));
   await writeFile(csv,data);
   await writeFile(file('second.csv'),'# log\rid|note\r# ignored\r01| "multi\rline"');
@@ -94,6 +107,22 @@ try {
   // After a terminating LF, the same dialect can use an incremental update.
   await appendFile(file('catalog.csv'),'another\n');
   assert.equal(index('update',0).stats.appendedShards,1);
+  // A physical LF alone is data until the entire declared token matches.
+  const tokenPackage = await readJson(descriptor);
+  tokenPackage.resources[0].dialect = {lineTerminator:'<E>\n'};
+  await writeFile(descriptor,JSON.stringify(tokenPackage));
+  await writeFile(file('catalog.csv'),'id<E>\nfirst\n');
+  await writeFile(file('orders.csv'),'id\n"first\n"\n');
+  await rm(file('keys.sqlite'));
+  index('build',0,'catalog','id');
+  index('validate',0);
+  await appendFile(file('catalog.csv'),'continued<E>\n');
+  assert.equal(index('update',0).stats.rebuiltShards,1);
+  assert.deepEqual(index('validate',1).errors.map(e => e.code),['foreign-key']);
+  await appendFile(file('catalog.csv'),'another<E>\n');
+  assert.equal(index('update',0).stats.appendedShards,1);
+  await writeFile(file('orders.csv'),'id\n"first\ncontinued"\nanother\n');
+  index('validate',0);
   console.log('CSV batch/stream parity and physical source locations passed');
 } finally {
   await rm(dir,{recursive:true,force:true});

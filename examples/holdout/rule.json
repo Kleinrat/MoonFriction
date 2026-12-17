@@ -1,0 +1,8 @@
+{
+  "id": "airport-loss-v1",
+  "entity": "id",
+  "fields": ["ident", "type", "name", "iso_country", "iso_region", "gps_code", "iata_code", "icao_code", "scheduled_service"],
+  "trigger": "removed ID or lost nonempty value or changed ident",
+  "outcome": "same ID reappears or same field on same ID returns to previous text within horizon",
+  "horizon": 3
+}

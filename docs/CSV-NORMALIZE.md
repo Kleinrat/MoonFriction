@@ -60,4 +60,4 @@ python3 scripts/test_csv_signature.py --baseline-cli /path/to/v0.25.0/scripts/cl
 | 失败与资源 | 语法或列数错误返回 1，并标出物理起止行。参数、编码或文件错误返回 2。CLI 在同一目录暂存，成功后用硬链接创建目标，已有文件受到保护。目标目录须支持硬链接。所需内存随最长逻辑记录增长。 |
 | 适用范围 | 这是单张表的文本交换。字段类型、主外键和其他业务约束由 `validate` 检查。包级 `export` 继续按描述符复制资源。 |
 
-输出采用 RFC 4180 §2 所描述的记录分隔和引用约定，并明确使用 UTF-8。实测覆盖上面的输入方言和消费工具。多字符分隔符及自定义记录终止符仍在项目兼容性清单中。[RFC 4180 §2](https://www.rfc-editor.org/rfc/rfc4180#section-2) · [Frictionless CSV Dialect](https://specs.frictionlessdata.io/csv-dialect/) · [兼容性清单](COMPATIBILITY.md)
+输出采用 RFC 4180 §2 所描述的记录分隔和引用约定，并明确使用 UTF-8。实测覆盖上面的输入方言和消费工具。输入的多字符分隔符及自定义记录终止符见[方言示例与限制](DIALECT-TOKENS.md)。[RFC 4180 §2](https://www.rfc-editor.org/rfc/rfc4180#section-2) · [Frictionless CSV Dialect](https://specs.frictionlessdata.io/csv-dialect/) · [兼容性清单](COMPATIBILITY.md)

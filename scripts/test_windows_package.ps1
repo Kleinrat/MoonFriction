@@ -7,8 +7,8 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ("MoonFriction 中文 " + [guid]::N
 New-Item -ItemType Directory -Path $work | Out-Null
 $stderrPath = Join-Path $work 'stderr.txt'
 
-function Run-Cli([int]$Expected, [string[]]$Arguments) {
-    $lines = & $launcher @Arguments 2> $stderrPath
+function Run-Cli([int]$Expected, [string[]]$Arguments, [string]$Program = $launcher) {
+    $lines = & $Program @Arguments 2> $stderrPath
     $code = $LASTEXITCODE
     $errorText = Get-Content -LiteralPath $stderrPath -Raw
     if ($code -ne $Expected) { throw "Exit $code for $Arguments. $lines $errorText" }
@@ -81,6 +81,48 @@ try {
         Require ($externalStatus -eq 1 -and $summary.complete -and $summary.missing -eq 2 -and $summary.alerts -eq 0) 'External diagnosis lost offset changes'
         $graph = Run-Cli 1 @('csv','trace',(Join-Path $app 'examples/csv-trace/plan.json'))
         Require ($graph.report.roots[0].affected.Count -eq 5) 'Dependency graph did not deduplicate paths'
+        $lineage = Run-Cli 1 @('csv','lineage',(Join-Path $app 'examples/csv-lineage/plan.json'))
+        $copies = $lineage.report.mappings[0].mismatches
+        Require ($lineage.complete -and ($copies.kind -join ',') -ceq 'introduced,preexisting,unpaired') 'Lineage copy classification changed'
+        $cell = $lineage.report.cells[$copies[0].source]
+        Require ($cell.before -ceq '10.00' -and $cell.after -ceq '12.00' -and ($cell.record.new_lines -join ',') -ceq '4,5') 'Lineage value or source lines changed'
+        $priceRoot = $lineage.report.roots | Where-Object { $_.cell -eq $copies[0].source }
+        $direct = @($priceRoot.affected | Where-Object { $_.kind -ceq 'direct_mismatch' })
+        $review = @($priceRoot.affected | Where-Object { $_.hops -eq 3 -and $_.kind -ceq 'potential_downstream' })
+        Require ($priceRoot.affected.Count -eq 6 -and $direct.Count -eq 1 -and $review.Count -eq 1) 'Lineage did not distinguish direct and potential effects'
+        $plain = [Text.UTF8Encoding]::new($false)
+        $dialectFile = Join-Path $work 'tokens.json'
+        $wire = Join-Path $work 'tokens.csv'
+        $standard = Join-Path $work 'converted.csv'
+        [IO.File]::WriteAllText($dialectFile, '{"delimiter":"||","lineTerminator":"<E>","doubleQuote":true}', $plain)
+        [IO.File]::WriteAllText($wire, 'id||note<E>1||"A||B<E>C"<E>2||ok<E>', $plain)
+        $tokens = Run-Cli 0 @('csv','normalize',$wire,$standard,'--dialect',$dialectFile)
+        Require ($tokens.records -eq 3 -and $tokens.columns -eq 2 -and [IO.File]::ReadAllText($standard).Contains('A||B<E>C')) 'Delimited tokens did not survive normalization'
+        # Exercise the bundled executable without relying on POSIX process signals.
+        $shards = Join-Path $app 'shard-integrity.cmd'
+        $inventory = Join-Path $work '分片 交接'
+        $null = New-Item -ItemType Directory -Path $inventory
+        $piece = Join-Path $inventory 'item.csv'
+        $db = Join-Path $work 'files.sqlite'
+        $proof = Join-Path $work 'membership.json'
+        [IO.File]::WriteAllText($piece, 'original', $plain)
+        $base = Run-Cli 0 @('build',$inventory,$db) $shards
+        $checked = Run-Cli 0 @('verify',$inventory,$db,'--expect',$base.receipt) $shards
+        Require ($base.format -ceq 'MFD1' -and $checked.checkedFiles -eq 1 -and $checked.coverage -ceq 'full') 'Shard inventory check failed'
+        $member = Run-Cli 0 @('prove',$inventory,$db,'--expect',$base.receipt,'--path','item.csv') $shards
+        [IO.File]::WriteAllText($proof, ($member | ConvertTo-Json -Depth 10 -Compress), $plain)
+        $null = Run-Cli 0 @('check-proof',$piece,$proof,'--expect',$base.receipt,'--path','item.csv') $shards
+        [IO.File]::WriteAllText($piece, 'modified', $plain)
+        $corrupt = Run-Cli 1 @('verify',$inventory,$db,'--expect',$base.receipt) $shards
+        Require ($corrupt.errors -eq 1 -and $corrupt.mismatches[0].reason -ceq 'checksum') 'Shard change escaped full verification'
+        $null = Run-Cli 2 @('check-proof',$piece,$proof,'--expect',$base.receipt,'--path','item.csv') $shards
+        $approved = Join-Path $work 'approved.json'
+        $newHash = (Get-FileHash -LiteralPath $piece -Algorithm SHA256).Hash.ToLowerInvariant()
+        $changes = @{base=$base.receipt; files=,@('item.csv',$newHash)}
+        [IO.File]::WriteAllText($approved, ($changes | ConvertTo-Json -Depth 5 -Compress), $plain)
+        $next = Run-Cli 0 @('update',$inventory,$db,'--trusted-changes',$approved) $shards
+        Require ($next.revision -eq 2 -and $next.changedFiles -eq 1 -and $next.coverage -ceq 'selected') 'Shard update failed'
+        $null = Run-Cli 0 @('verify',$inventory,$db,'--expect',$next.receipt) $shards
         $delivery = Join-Path $app 'examples/csv-manifest'
         $checked = Run-Cli 0 @('csv','manifest','verify',(Join-Path $delivery 'manifest.json'),(Join-Path $delivery 'producer.csv'))
         Require ($checked.file_match) 'Bundled producer bytes do not match manifest'
@@ -182,4 +224,4 @@ try {
     $env:Path = $originalPath
     Remove-Item -LiteralPath $work -Recurse -Force
 }
-Write-Output 'Windows portable CLI passed: offline launch, paths, BOM/CRLF, diagnostics, grouped transit counts and thresholds, CSV diagnosis, export, external validation and indexed updates.'
+Write-Output 'Windows portable CLI passed offline launch, paths, BOM/CRLF, token dialects, lineage, shard proofs and updates, diagnostics, transit counts, export, external validation and indexed updates.'

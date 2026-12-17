@@ -1,0 +1,111 @@
+{
+  "node": "v24.24.0",
+  "platform": "darwin",
+  "arch": "arm64",
+  "shards": 100000,
+  "changes": 10,
+  "rounds": 3,
+  "scope": "Synthetic 22-byte CSV files. Fresh Node CLI per sample, including startup. OS cache uncontrolled.",
+  "samplesMs": [
+    {
+      "initial": 2938.0800830000007,
+      "update": 57.71695799999998,
+      "selected": 53.25029200000063,
+      "full": 2920.6994160000004,
+      "rebuilt": 2868.2095830000017
+    },
+    {
+      "initial": 2909.6950829999987,
+      "update": 61.66058399999747,
+      "selected": 53.739708000000974,
+      "full": 3084.929874999998,
+      "rebuilt": 3028.9657499999994
+    },
+    {
+      "initial": 3024.699375000004,
+      "update": 62.875208999997994,
+      "selected": 55.0191660000055,
+      "full": 2915.423333999999,
+      "rebuilt": 2935.8719580000034
+    }
+  ],
+  "mediansMs": {
+    "initial": 2938.0800830000007,
+    "update": 61.66058399999747,
+    "selected": 53.739708000000974,
+    "full": 2920.6994160000004,
+    "rebuilt": 2935.8719580000034
+  },
+  "reports": {
+    "initial": {
+      "ok": true,
+      "format": "MFD1",
+      "action": "build",
+      "coverage": "full",
+      "count": 100000,
+      "checkedFiles": 100000,
+      "checkedBytes": 2200000,
+      "branches": 6669,
+      "changedFiles": 0,
+      "revision": 1,
+      "root": "9e05953a17d209d3fa7eb1e04b824d7ac56834439500e0cd55e059cc83317272",
+      "receipt": "b02b30266f017413a17924c43f64f76c287b93199b543e00d4e04c9ce2c4d8d0"
+    },
+    "update": {
+      "ok": true,
+      "format": "MFD1",
+      "action": "update",
+      "coverage": "selected",
+      "count": 100000,
+      "checkedFiles": 10,
+      "checkedBytes": 220,
+      "branches": 64,
+      "changedFiles": 10,
+      "revision": 2,
+      "root": "4bfb19079d2f7221d5a807310f3afdff512f91a6ed168353b06bd3408b945b9a",
+      "receipt": "cbb7e0b2dcaa896b44c9fd94f36cf2592276e175899deb3c99476e938fb91825"
+    },
+    "selected": {
+      "ok": true,
+      "format": "MFD1",
+      "action": "verify",
+      "coverage": "selected",
+      "count": 100000,
+      "checkedFiles": 10,
+      "checkedBytes": 220,
+      "branches": 32,
+      "changedFiles": 0,
+      "revision": 2,
+      "root": "4bfb19079d2f7221d5a807310f3afdff512f91a6ed168353b06bd3408b945b9a",
+      "receipt": "cbb7e0b2dcaa896b44c9fd94f36cf2592276e175899deb3c99476e938fb91825"
+    },
+    "full": {
+      "ok": true,
+      "format": "MFD1",
+      "action": "verify",
+      "coverage": "full",
+      "count": 100000,
+      "checkedFiles": 100000,
+      "checkedBytes": 2200000,
+      "branches": 6669,
+      "changedFiles": 0,
+      "revision": 2,
+      "root": "4bfb19079d2f7221d5a807310f3afdff512f91a6ed168353b06bd3408b945b9a",
+      "receipt": "cbb7e0b2dcaa896b44c9fd94f36cf2592276e175899deb3c99476e938fb91825"
+    },
+    "rebuilt": {
+      "ok": true,
+      "format": "MFD1",
+      "action": "build",
+      "coverage": "full",
+      "count": 100000,
+      "checkedFiles": 100000,
+      "checkedBytes": 2200000,
+      "branches": 6669,
+      "changedFiles": 0,
+      "revision": 1,
+      "root": "4bfb19079d2f7221d5a807310f3afdff512f91a6ed168353b06bd3408b945b9a",
+      "receipt": "cf2e85f6caf34964d6b13037cf698fd3b526d9a53de9d9eca6744f0a05f0f887"
+    }
+  }
+}

@@ -1,0 +1,5 @@
+region,sku,brand,price,item
+north,001,Lime,10.00,"Desk
+lamp"
+north,1,Lime,9.00,Pen
+south,001,Lime,10.00,Book

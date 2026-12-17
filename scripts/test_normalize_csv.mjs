@@ -77,7 +77,11 @@ try {
   assert.equal((await run('retry-input.csv','retry-output.csv')).status, 0);
   assert.equal(await readFile(file('retry-output.csv'),'utf8'), 'id,value\r\n8,repaired\r\n');
 
-  await writeFile(file('invalid.json'), '{"delimiter":"::"}');
+  await writeFile(file('sequences.json'), '{"delimiter":"::","lineTerminator":"<E>"}');
+  await writeFile(file('sequences.csv'), 'id::title<E>1::"x::y<E>z"<E>2::a\nb<E>');
+  assert.equal((await run('sequences.csv','canonical.csv','--dialect','sequences.json')).status,0);
+  assert.equal(await readFile(file('canonical.csv'),'utf8'), 'id,title\r\n1,x::y<E>z\r\n2,"a\nb"\r\n');
+  await writeFile(file('invalid.json'), '{"delimiter":""}');
   for (const [source, dest, ...args] of [
     ['empty.csv', 'unused.csv', '--dialect', 'invalid.json'],
     ['empty.csv', 'unused.csv', '--dialect'],

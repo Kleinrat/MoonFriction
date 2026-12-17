@@ -1,9 +1,10 @@
 // The host validates the trace plan and opens local files; graph and attribution
 // are implemented in the MoonBit core.
 import {readFile, realpath, stat} from 'node:fs/promises';
+import {parsePlan} from './strict-plan.mjs';
 import path from 'node:path';
 import {
-  open_lookup_csv, safe_resource_path, open_csv_trace, add_trace_csv, trace_csv_json,
+  open_lookup_csv, safe_resource_path, open_csv_trace, add_trace_csv, trace_csv_json, lineage_csv_json,
 } from '../_build/js/release/build/src/api/api.js';
 
 const MAX_FILE = 16 * 1024 * 1024;
@@ -92,8 +93,56 @@ export async function readRegular(file, max, label) {
   return bytes;
 }
 
-export async function traceCsv(args) {
-  const external = args.includes('--external');
+function validateLineage(plan) {
+  shape(plan, ['tables', 'relationships', 'mappings'], 'Lineage plan');
+  validatePlan({tables: plan.tables, relationships: plan.relationships});
+  if (!Array.isArray(plan.mappings) || !plan.mappings.length || plan.mappings.length > 1024) {
+    throw Error('CSV lineage requires 1 to 1024 mappings');
+  }
+  for (const m of plan.mappings) {
+    shape(m, ['relationship_index', 'source', 'target', 'mode'], 'Field mapping');
+    if (!Number.isSafeInteger(m.relationship_index) || m.relationship_index < 0 ||
+        m.relationship_index >= plan.relationships.length) {
+      throw Error('Expected a valid zero-based relationship_index');
+    }
+    name(m.source, 'Source field');
+    name(m.target, 'Target field');
+    if (!['copy', 'dependency'].includes(m.mode)) throw Error('Expected copy or dependency mode');
+  }
+}
+
+export const traceCsv = args => runGraph(args, false);
+export const lineageCsv = args => runGraph(args, true);
+
+// Byte caps alone permit millions of empty rows or fields to be materialized
+// before the graph sees them. Count unquoted separators first. Doubled quotes
+// toggle twice, and CRLF is one boundary. MoonBit still validates CSV syntax.
+function chargeLineageInput(bytes, budget, visits) {
+  let quoted = false, rows = 0, fields = 0, width = 1;
+  function finishRow() {
+    fields += width;
+    width = 1;
+    rows++;
+  }
+  for (let i = 0; i < bytes.length; i++) {
+    const c = bytes[i];
+    if (c === 34) quoted = !quoted;
+    else if (!quoted && c === 44) {
+      if (++width > 4096) throw Error('CSV lineage exceeds the 4096 column limit');
+    } else if (!quoted && (c === 10 || c === 13)) {
+      finishRow();
+      if (c === 13 && bytes[i+1] === 10) i++;
+    }
+  }
+  if (bytes.length && bytes.at(-1) !== 10 && bytes.at(-1) !== 13) finishRow();
+  budget.fields -= fields;
+  budget.scans -= Math.max(0,rows-1) * visits;
+  if (budget.fields < 0) throw Error('CSV lineage exceeds the 4194304 input cell limit');
+  if (budget.scans < 0) throw Error('CSV lineage exceeds the 1000000 cumulative row-scan limit');
+}
+
+async function runGraph(args, lineage) {
+  const external = !lineage && args.includes('--external');
   let options;
   if (external) {
     const {diskOptions} = await import('./disk-csv.mjs');
@@ -101,19 +150,24 @@ export async function traceCsv(args) {
     args = options.args;
   }
   if (args.length !== 1 || !args[0] || args[0].startsWith('--')) {
-    throw Error('Usage: csv trace PLAN.json');
+    throw Error(lineage ? 'Usage: csv lineage PLAN.json' : 'Usage: csv trace PLAN.json');
   }
   const manifest = await realpath(args[0]);
   const base = path.dirname(manifest);
-  const plan = JSON.parse(decode(await readRegular(manifest, MAX_PLAN, 'Plan')));
-  validatePlan(plan);
+  const text = decode(await readRegular(manifest, MAX_PLAN, 'Plan'));
+  const plan = lineage ? parsePlan(text) : JSON.parse(text);
+  if (lineage) validateLineage(plan);
+  else validatePlan(plan);
   if (external) {
     const {traceExternal} = await import('./trace-external.mjs');
     return traceExternal(plan, base, options);
   }
+  const tooLarge = 'CSV ' + (lineage ? 'lineage' : 'trace') + ' exceeds the 64 MiB aggregate CSV limit';
   const session = open_csv_trace();
   let loadedBytes = 0;
+  const budget = {fields:4194304, scans:1000000};
   for (const table of plan.tables) {
+    const visits = lineage && 1 + plan.relationships.filter(r => r.child === table.name).length;
     for (const relative of [table.before, table.after]) {
       const file = await realpath(path.resolve(base, relative));
       const resolved = path.relative(base, file);
@@ -122,15 +176,17 @@ export async function traceCsv(args) {
       }
       const info = await stat(file);
       if (info.size > MAX_TOTAL_CSV - loadedBytes) {
-        throw Error('CSV trace exceeds the 64 MiB aggregate CSV limit');
+        throw Error(tooLarge);
       }
       const bytes = await readRegular(file, MAX_FILE, relative);
       loadedBytes += bytes.length;
-      if (loadedBytes > MAX_TOTAL_CSV) throw Error('CSV trace exceeds the 64 MiB aggregate CSV limit');
+      if (loadedBytes > MAX_TOTAL_CSV) throw Error(tooLarge);
+      if (lineage) chargeLineageInput(bytes,budget,visits);
       add_trace_csv(session, open_lookup_csv(relative, decode(bytes, true)));
     }
   }
-  const report = JSON.parse(trace_csv_json(session, JSON.stringify(plan)));
+  const compare = lineage ? lineage_csv_json : trace_csv_json;
+  const report = JSON.parse(compare(session, JSON.stringify(plan)));
   if (!report.complete) throw Error(report.message);
   return {report, exitCode: report.ok ? 0 : 1};
 }

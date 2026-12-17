@@ -18,7 +18,7 @@ def package(destination):
             "docs/EXPORT-MEMORY.md", "docs/benchmarks/export-memory-0.41.0.json",
             "docs/SAME-TASK.md", "docs/benchmarks/lookup-memory-0.39.0.json",
             "docs/benchmarks/same-task-0.38.0.json", "docs/benchmarks/same-task-0.39.0.json",
-            "docs/PUBLIC-WATCH.md", "docs/benchmarks/public-watch-0.38.0.json",
+            "docs/HOLDOUT.md", "docs/benchmarks/holdout-2026-11.json", "docs/PUBLIC-WATCH.md", "docs/benchmarks/public-watch-0.38.0.json",
             "docs/CORRECTIONS.md", "docs/benchmarks/corrections-0.37.0.json",
             "docs/PUBLIC-BENCHMARK.md", "docs/benchmarks/public-0.33.0.json",
             "examples/austria-correction/before.csv.gz", "examples/austria-correction/after.csv.gz",
@@ -30,7 +30,9 @@ def package(destination):
             "docs/benchmarks/diagnosis-mbta-0.32.0.json", "docs/CSV-DIAGNOSIS.md", *DIAGNOSIS_DOCS, *STORE_EXAMPLES,
         ]
     }
-    for name in (*HOST, "check_spill_evidence.py", "test_spill_order.mjs", "benchmark_spill_memory.py", "test_external_transit.py", "test_stream_exports.py", "benchmark_export_memory.py", "test_code_drift.py", "test_projected_scan.mjs", "benchmark_lookup_memory.py", "check_lookup_evidence.py", "benchmark_same_task.py",
+    for name in (*HOST, "test_csv_lineage.py", "test_shard_integrity.mjs", "benchmark_shard_integrity.mjs",
+                 "test_csv_parity.mjs", "test_dialect_tokens.py", "test_normalize_oracle.mjs", "holdout.py", "test_holdout.py",
+                 "check_spill_evidence.py", "test_spill_order.mjs", "benchmark_spill_memory.py", "test_external_transit.py", "test_stream_exports.py", "benchmark_export_memory.py", "test_code_drift.py", "test_projected_scan.mjs", "benchmark_lookup_memory.py", "check_lookup_evidence.py", "benchmark_same_task.py",
                  "requirements-same-task.txt", "same_task_worker.py", "test_lookup_parity.mjs",
                  "test_same_task.py", "public_watch.py", "test_public_watch.py", "replay_corrections.py", "test_row_delta.py", "test_row_blocks.mjs", "test_evidence.py", "benchmark_row_delta.py",
                  "differential.py", "differential.mjs", "differential_cases.py", "requirements-reference.txt", "benchmark_monitor_incremental.py", "benchmark_monitor_peers.py",
@@ -40,7 +42,8 @@ def package(destination):
                  "test_monitor_transit.py", "test_monitor_series.py", "benchmark_delivery_scale.py",
                  "benchmark_public.py", "test_public_benchmark.py", "test_diagnosis_transit.py", "replay_delivery.py", "test_csv_manifest.py", "test_csv_trace.py", "test_diagnose_external.py", "benchmark_diagnose_external.py", "benchmark_external.py", "compare_transit_replay.py", "replay_transit.py", "fetch_transit_replay.py", "test_transit_replay.py", "test_csv_counts.py", "test_csv_diagnosis.py"):
         files["scripts/" + name] = ROOT / "scripts" / name
-    for directory in ("examples/iris-correction", "examples/public-watch", "examples/corrections", "examples/csv-evidence", "examples/csv-monitor", "examples/public-benchmark", "examples/csv-trace", "examples/csv-manifest", "examples/transit-replay", "examples/store-counts", "third_party", "action/notices"):
+    for directory in ("examples/csv-lineage", "examples/holdout", "examples/annotated-csv", "examples/shop",
+                      "examples/iris-correction", "examples/public-watch", "examples/corrections", "examples/csv-evidence", "examples/csv-monitor", "examples/public-benchmark", "examples/csv-trace", "examples/csv-manifest", "examples/transit-replay", "examples/store-counts", "third_party", "action/notices"):
         for path in sorted((ROOT / directory).rglob("*")):
             if path.is_file() and "__pycache__" not in path.parts:
                 files[path.relative_to(ROOT).as_posix()] = path
@@ -53,6 +56,11 @@ def package(destination):
             for name, source in files.items():
                 bundle.write(source, name)
             bundle.writestr("README.txt", "需要 Node.js 24 和 Python 3.9 或更高版本。\n"
+                            "python3 scripts/test_csv_lineage.py 核对字段变化、复制差异与下游路径。用法见 docs/CSV-LINEAGE.md。\n"
+                            "python3 scripts/holdout.py 复查留出样本。数据与规则见 examples/holdout。\n"
+                            "node scripts/test_csv_parity.mjs 核对多字符分隔符和终止符。用法见 docs/DIALECT-TOKENS.md。\n"
+                            "node scripts/benchmark_shard_integrity.mjs 检查分片更新与全量重建。用法见 docs/SHARD-INTEGRITY.md。\n"
+                            "以上命令使用随包提供的 JS 构建，无需再次编译 MoonBit。\n"
                             "python3 examples/iris-correction/run.py --check 离线复核 Iris 历史更正和聚类得分。\n"
                             "node scripts/test_spill_order.mjs 验证外存排序与分块边界。\n"
                             "python3 scripts/test_stream_exports.py 复验两表导出与失败清理。\n"
@@ -77,6 +85,14 @@ def package(destination):
         extracted = working / "extracted"
         with ZipFile(archive) as bundle:
             bundle.extractall(extracted)
+        subprocess.run([sys.executable, "scripts/test_csv_lineage.py"], cwd=extracted, check=True)
+        subprocess.run([sys.executable, "scripts/holdout.py"], cwd=extracted, check=True)
+        subprocess.run(["node", "scripts/test_csv_parity.mjs"], cwd=extracted, check=True)
+        if sys.platform == "win32":
+            subprocess.run(["node", "scripts/benchmark_shard_integrity.mjs", "--shards", "17", "--changes", "2"],
+                           cwd=extracted, check=True)
+        else:
+            subprocess.run(["node", "scripts/test_shard_integrity.mjs"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "examples/iris-correction/run.py", "--check"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_stream_exports.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "examples/openflights/replay.py"], cwd=extracted, check=True)

@@ -7,8 +7,13 @@ pub(all) struct TabularResourceInput {
 }
 
 ///|
+/// Use delimiter and line_terminator for the resolved separators. For dialects
+/// that CsvDialect cannot represent, dialect.supported() is false, so passing
+/// just that projection to input_from_csv cannot silently change the parse.
 pub struct TabularCsvSettings {
   dialect : CsvDialect
+  delimiter : String
+  line_terminator : String?
   escape : Char?
   double_quote : Bool
   header : Bool
@@ -30,7 +35,9 @@ pub fn parse_tabular_csv_settings(
     Object(fields) => fields
     _ => return Err("Expected a resolved CSV dialect object")
   }
-  let options = Map([])
+  let mut delimiter = ","
+  let mut terminator = None
+  let mut quote = '"'
   let mut header = true
   let mut case_sensitive = false
   let mut null_sequence = None
@@ -43,7 +50,10 @@ pub fn parse_tabular_csv_settings(
       ("nullSequence", String(s)) => null_sequence = Some(s)
       ("header", True | False) => header = setting is True
       ("caseSensitiveHeader", True | False) => case_sensitive = setting is True
+      // Preserve the existing universal-newline contract for these two
+      // legacy settings. All other explicit record sequences are literal.
       ("lineTerminator", String("\n" | "\r\n")) => ()
+      ("lineTerminator", String(s)) if !s.is_empty() => terminator = Some(s)
       ("doubleQuote", True | False) => double_quote = setting is True
       ("escapeChar", String(s)) if s.length() == 1 &&
         csv_syntax_char(s.iter().next().unwrap()) => escape = s.iter().next()
@@ -51,25 +61,58 @@ pub fn parse_tabular_csv_settings(
       ("commentChar", String(s)) if s.length() == 1 &&
         csv_syntax_char(s.iter().next().unwrap()) => comment = s.iter().next()
       ("csvddfVersion", Number(n, ..)) if n == 1.0 || n == 1.1 || n == 1.2 => ()
-      ("delimiter" | "quoteChar", _) => options[key] = setting
+      ("delimiter", String(s)) if !s.is_empty() => delimiter = s
+      ("quoteChar", String(s)) if s.length() == 1 &&
+        csv_syntax_char(s.iter().next().unwrap()) =>
+        quote = s.iter().next().unwrap()
       _ => return Err("Unsupported CSV dialect option or value: " + key)
     }
   }
   if escape is Some(_) && fields.contains("quoteChar") {
     return Err("CSV escapeChar and explicit quoteChar are mutually exclusive")
   }
-  let dialect = match parse_csv_dialect(Json::object(options)) {
-    Ok(value) => value
-    Err(message) => return Err(message)
+  if escape is Some(c) && (c == quote || comment == Some(c)) {
+    return Err("CSV escapeChar conflicts with the quote or comment character")
   }
-  if escape is Some(c) &&
-    (c == dialect.delimiter || c == dialect.quote_char || comment == Some(c)) {
+  if delimiter.contains("\r") || delimiter.contains("\n") {
+    return Err("CSV delimiter cannot contain CR or LF")
+  }
+  if terminator is Some(t) &&
+    (delimiter.has_prefix(t) || t.has_prefix(delimiter)) {
     return Err(
-      "CSV escapeChar conflicts with the delimiter, quote, or comment character",
+      "CSV delimiter and lineTerminator cannot be prefixes of one another",
     )
+  }
+  let extended = delimiter.length() != 1 || terminator is Some(_)
+  for token in [delimiter, terminator.unwrap_or("\n")] {
+    // Bounded lookahead, including a near-match at every input character.
+    if token.length() > 256 {
+      return Err("CSV separator exceeds 256 UTF-16 code units")
+    }
+    for c in token.iter() {
+      if c == '\uFEFF' || c == quote || escape == Some(c) {
+        return Err(
+          "CSV separator conflicts with BOM, quote or escape character",
+        )
+      }
+    }
+    if extended &&
+      (comment == token.iter().next() || (skip_space && token.has_prefix(" "))) {
+      return Err("CSV separator conflicts with commentChar or skipInitialSpace")
+    }
+  }
+  let dialect : CsvDialect = {
+    delimiter: if extended {
+      '\uFEFF'
+    } else {
+      delimiter.iter().next().unwrap()
+    },
+    quote_char: quote,
   }
   Ok({
     dialect,
+    delimiter,
+    line_terminator: terminator,
     escape,
     double_quote,
     header,
@@ -88,6 +131,19 @@ pub fn TabularCsvSettings::decode(
   name : String,
   text : String,
 ) -> Result[InputTable, String] {
+  self.decode_records(name, text)
+}
+
+///|
+fn TabularCsvSettings::decode_records(
+  self : TabularCsvSettings,
+  name : String,
+  text : String,
+  on_span? : (Int32, Int32) -> Unit,
+) -> Result[InputTable, String] {
+  if !self.dialect.supported() {
+    return decode_token_csv(self, name, text, on_span?)
+  }
   csv_input(
     name,
     text,
@@ -96,6 +152,7 @@ pub fn TabularCsvSettings::decode(
     self.skip_space,
     escape=self.escape,
     double_quote=self.double_quote,
+    on_span?,
   )
 }
 
@@ -150,7 +207,6 @@ fn csv_table_from_parts(
   locate? : (Int32, Int32, Int32, Int32) -> Unit,
 ) -> Result[InputTable, Diagnostic] {
   let rows = []
-  let dialect = settings.dialect
   if parts.is_empty() {
     return Err(issue("csv", name, 0, "", "At least one CSV part is required"))
   }
@@ -168,17 +224,7 @@ fn csv_table_from_parts(
       }
       local_row += 1
     }
-    let part = match
-      csv_input(
-        name,
-        text,
-        dialect,
-        settings.comment,
-        settings.skip_space,
-        escape=settings.escape,
-        double_quote=settings.double_quote,
-        on_span~,
-      ) {
+    let part = match settings.decode_records(name, text, on_span~) {
       Ok(table) => table
       Err(message) =>
         return Err(

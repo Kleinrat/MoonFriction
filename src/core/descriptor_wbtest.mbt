@@ -188,7 +188,7 @@ test "an unrelated table error does not hide an otherwise checkable foreign key 
 test "invalid dialects are rejected at both public entry points" {
   for
     bad in [
-      "null", "1", "{\"quoteChar\":null}", "{\"delimiter\":\";;\"}", "{\"quoteChar\":\",\"}",
+      "null", "1", "{\"quoteChar\":null}", "{\"delimiter\":\"\"}", "{\"quoteChar\":\",\"}",
       "{\"delimiter\":\"\\n\"}", "{\"skipRows\":1}",
     ] {
     let text = fixture_descriptor().replaced(

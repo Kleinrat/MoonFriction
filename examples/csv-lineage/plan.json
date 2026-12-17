@@ -1,0 +1,22 @@
+{
+  "tables": [
+    {"name":"catalog","before":"old-catalog.csv","after":"new-catalog.csv","keys":["region","sku"]},
+    {"name":"orders","before":"old-orders.csv","after":"new-orders.csv","keys":["id"]},
+    {"name":"invoices","before":"invoices.csv","after":"invoices.csv","keys":["id"]},
+    {"name":"reviews","before":"reviews.csv","after":"reviews.csv","keys":["id"]}
+  ],
+  "relationships": [
+    {"parent":"catalog","child":"orders","references":["region","sku"]},
+    {"parent":"orders","child":"invoices","references":["order_id"]},
+    {"parent":"invoices","child":"reviews","references":["invoice_id"]},
+    {"parent":"reviews","child":"invoices","references":["review_id"]}
+  ],
+  "mappings": [
+    {"relationship_index":0,"source":"price","target":"quote","mode":"copy"},
+    {"relationship_index":0,"source":"brand","target":"brand","mode":"copy"},
+    {"relationship_index":1,"source":"quote","target":"total","mode":"dependency"},
+    {"relationship_index":1,"source":"brand","target":"label","mode":"dependency"},
+    {"relationship_index":2,"source":"total","target":"amount","mode":"copy"},
+    {"relationship_index":3,"source":"amount","target":"total","mode":"dependency"}
+  ]
+}

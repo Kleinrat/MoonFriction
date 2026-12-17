@@ -90,7 +90,14 @@ CASES_042 = {**CASES_041, "examples/sort-consumer": [
 ]}
 
 
-CURRENT_CASES = {**CASES_042, "examples/volume-scale": []}
+CASES_043 = {**CASES_042, "examples/volume-scale": []}
+
+# 0.44.0 shipped the same consumer set as 0.43.0. Replay these exact
+# programs from the registry before adding the candidate-only example.
+CURRENT_CASES = {**CASES_043, "examples/lineage-consumer": [
+    "catalog.price -> orders.quote (1): direct_mismatch",
+    "catalog.price -> invoices.total (2): potential_downstream",
+]}
 
 
 def version_of(package):
@@ -190,6 +197,8 @@ def main():
                 "0.40.0": CASES_040,
                 "0.41.0": CASES_041,
                 "0.42.0": CASES_042,
+                "0.43.0": CASES_043,
+                "0.44.0": CASES_043,
             }.get(args.upgrade_from, CASES_028)
             baseline = exercise(work / "baseline", args.upgrade_from, cases)
             historical_sources = {case: baseline / case / "main.mbt" for case in cases}

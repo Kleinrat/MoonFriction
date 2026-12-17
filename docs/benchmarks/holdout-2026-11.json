@@ -1,0 +1,20 @@
+{
+  "mode": "raw+sqlite",
+  "pairs": 13,
+  "rule_sha256": "357e2bab7494d3a41948033c6e10aebc6b149c42b93423dc2597b74d85b0379e",
+  "reversion_proxy": {
+    "decisions_sha256": "6ffdd3824a0c0a1d725d666a9dcebee736255eefd4f9a61456c506adc8bf6770",
+    "tp": 0,
+    "fp": 30,
+    "fn": 0,
+    "tn": 85,
+    "pending": 31,
+    "pending_alerts": 7
+  },
+  "runway_trace": {
+    "reachable": 4,
+    "changed": [
+      "235183"
+    ]
+  }
+}

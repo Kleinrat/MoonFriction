@@ -11,6 +11,17 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {
+    "src/core/csv_lineage.mbt", "src/core/csv_lineage_wbtest.mbt", "src/api/csv_trace.mbt",
+    "src/core/csv_tokens.mbt", "src/core/csv_tokens_wbtest.mbt", "src/core/shard_integrity.mbt",
+    "src/core/shard_integrity_wbtest.mbt", "src/api/shard_integrity.mbt",
+    "scripts/shard-integrity.mjs", "scripts/benchmark_shard_integrity.mjs", "scripts/test_shard_integrity.mjs",
+    "scripts/test_csv_lineage.py", "scripts/test_csv_parity.mjs", "scripts/test_dialect_tokens.py",
+    "scripts/test_normalize_oracle.mjs", "scripts/test_embedding.py", "scripts/trace.mjs",
+    "scripts/strict-plan.mjs", "scripts/holdout.py", "scripts/test_holdout.py", "scripts/public_watch.py", "examples/public-watch/sources.json",
+    "examples/holdout/pairs.json.gz", "examples/holdout/rule.json", "examples/holdout/sources.json", "examples/holdout/hohhot/plan.json",
+    "examples/csv-lineage/plan.json", "examples/lineage-consumer/main.mbt", "examples/lineage-consumer/moon.pkg",
+    "docs/CSV-LINEAGE.md", "docs/DIALECT-TOKENS.md", "docs/SHARD-INTEGRITY.md",
+    "docs/benchmarks/shard-integrity-100000.json", "docs/HOLDOUT.md", "docs/benchmarks/holdout-2026-11.json",
     "moon.mod", "moon.pkg", "README.md", "LICENSE", "NOTICE.md",
     "src/core/temporal.mbt", "src/core/mixed_package.mbt", "src/api/stream.mbt",
     "action/validator.mjs", "scripts/cli.mjs", "scripts/check_clock_exchange.py",
@@ -90,6 +101,13 @@ def verify_unpacked(unpacked):
         [sys.executable, "scripts/check_clock_exchange.py"],
         [sys.executable, "examples/iana-gate/run.py", "--local", "."],
         ["moon", "build", "--release", "--target", "js", "src/api"],
+        ["moon", "run", "examples/lineage-consumer", "--target", "native"],
+        [sys.executable, "scripts/test_csv_lineage.py"],
+        ["node", "scripts/test_csv_parity.mjs"],
+        # The full corruption suite exercises POSIX process interruption.
+        (["node", "scripts/benchmark_shard_integrity.mjs", "--shards", "17", "--changes", "2"]
+         if sys.platform == "win32" else ["node", "scripts/test_shard_integrity.mjs"]),
+        [sys.executable, "scripts/holdout.py"],
         [sys.executable, "examples/iris-correction/run.py", "--check"],
         ["node", "scripts/cli.mjs", "validate", "examples/iana-tzdb/datapackage.json"],
         [sys.executable, "scripts/test_numeric_boundaries.py"],
@@ -97,7 +115,7 @@ def verify_unpacked(unpacked):
         [sys.executable, "scripts/test_public_watch.py"],
     ]:
         subprocess.run(command, cwd=unpacked, check=True)
-    print("Unpacked Native, clock API, MoonFrame, CLI and public watch passed.")
+    print("Unpacked Native, clock API, MoonFrame, CLI, dialect, lineage, shard, holdout and public watch passed.")
 
 
 def main():

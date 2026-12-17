@@ -1,0 +1,13 @@
+{
+  "tables": [
+    {"name":"airports","before":"before-airports.csv","after":"after-airports.csv","keys":["id"]},
+    {"name":"runways","before":"before-runways.csv","after":"after-runways.csv","keys":["id"]}
+  ],
+  "relationships": [
+    {"parent":"airports","child":"runways","references":["airport_ref"]}
+  ],
+  "mappings": [
+    {"relationship_index":0,"source":"ident","target":"airport_ident","mode":"copy"},
+    {"relationship_index":0,"source":"type","target":"closed","mode":"dependency"}
+  ]
+}

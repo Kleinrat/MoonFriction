@@ -87,6 +87,12 @@ pub fn row_change_limit(Int32) -> Int32
 
 pub fn safe_resource_path(String) -> Bool
 
+pub fn shard_leaf(String, String, (String) -> String) -> String?
+
+pub fn shard_parent(Int32, Int32, Array[String], (String) -> String) -> String?
+
+pub fn shard_receipt(Int32, Int32, String, (String) -> String) -> String?
+
 pub fn sort_external_block(String, Int32, (Int32) -> Int32, (String) -> Unit) -> Result[Unit, String]
 
 pub fn supports_temporal_format(String, String) -> Bool
@@ -94,6 +100,8 @@ pub fn supports_temporal_format(String, String) -> Bool
 pub fn temporal_order(String, String, String) -> Int32?
 
 pub fn trace_csv_dependencies(Array[TraceTableInput], Array[TraceRelationship]) -> Result[CsvTraceReport, String]
+
+pub fn trace_csv_lineage(Array[TraceTableInput], Array[TraceRelationship], Array[LineageMapping]) -> Result[CsvLineageReport, String]
 
 pub fn trace_disk_identity(Bool, Int32, Int32) -> Int32
 
@@ -342,6 +350,16 @@ pub(all) struct CsvKeyConflict {
   new_lines : Array[(Int32, Int32)]
 }
 
+#derive(@json.ToJson)
+pub(all) struct CsvLineageReport {
+  tables : Array[TraceTableReport]
+  relationships : Array[TraceRelationshipReport]
+  mappings : Array[LineageMappingReport]
+  cells : Array[LineageCell]
+  roots : Array[LineageRoot]
+}
+pub fn CsvLineageReport::is_clean(Self) -> Bool
+
 pub struct CsvMergeCursor {
   // private fields
 }
@@ -377,6 +395,15 @@ pub(all) struct CsvMovedRecord {
   old_lines : (Int32, Int32)
   new_lines : (Int32, Int32)
 }
+
+pub struct CsvRecordReader {
+  mut first_line : Int32
+  mut line : Int32
+  mut at_boundary : Bool
+  // private fields
+}
+pub fn CsvRecordReader::new(TabularCsvSettings) -> Self
+pub fn CsvRecordReader::read(Self, String, (Array[String], Int32, Int32) -> Bool, eof? : Bool, max_record? : Int32) -> Result[Bool, String]
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CsvSnapshotRow {
@@ -718,6 +745,60 @@ pub(all) struct JsonInputTable {
 pub(all) enum JsonRowMode {
   ArrayRows
   ObjectRows
+}
+
+#derive(@json.ToJson)
+pub(all) struct LineageAffected {
+  kind : String
+  hops : Int32
+  target : Int32
+  path : Array[LineageStep]
+}
+
+#derive(@json.ToJson)
+pub(all) struct LineageCell {
+  record : TraceRecord
+  field : String
+  before : String?
+  after : String
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct LineageMapping {
+  relationship_index : Int32
+  source : String
+  target : String
+  mode : String
+}
+
+#derive(@json.ToJson)
+pub(all) struct LineageMappingReport {
+  mapping : LineageMapping
+  mut current_links : Int32
+  mut stable_links : Int32
+  mismatches : Array[LineageMismatch]
+}
+
+#derive(@json.ToJson)
+pub(all) struct LineageMismatch {
+  source : Int32
+  target : Int32
+  kind : String
+}
+
+#derive(@json.ToJson)
+pub(all) struct LineageRoot {
+  cell : Int32
+  changed : Bool
+  mismatch_mappings : Array[Int32]
+  affected : Array[LineageAffected]
+}
+
+#derive(@json.ToJson)
+pub(all) struct LineageStep {
+  cell : Int32
+  mapping_index : Int32?
+  stable_reference : Bool?
 }
 
 pub struct LookupAccumulator {
@@ -1088,6 +1169,15 @@ pub(all) struct SchemaInference {
   hints : Array[InferenceHint]
 }
 
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct ShardProof {
+  count : Int32
+  revision : Int32
+  index : Int32
+  siblings : Array[Array[String]]
+}
+pub fn ShardProof::verify(Self, String, String, String, (String) -> String) -> Bool
+
 pub struct SnapshotPlan {
   resources : Array[Resource]
   target : Int32
@@ -1124,6 +1214,8 @@ pub fn TableSchema::validate_json(Self, String, JsonInputTable) -> TableReport
 
 pub struct TabularCsvSettings {
   dialect : CsvDialect
+  delimiter : String
+  line_terminator : String?
   escape : Char?
   double_quote : Bool
   header : Bool

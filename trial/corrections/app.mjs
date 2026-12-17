@@ -31,43 +31,49 @@ function reference(db, name, raw, keys) {
       insert.run([token(key),i+2,token(row)]);
     }
   } finally { insert.free(); }
-  return {header,count:rows.length};
+  return {name,header,count:rows.length};
 }
 function canonical(entries) { return entries.map(token).sort().join('\n'); }
-function compare(mf, SQL, before, after, keys) {
+function compare(mf, db, before, after, keys, a, b) {
   const handles = [before,after].map((s,i)=>mf.open_lookup_csv(i?'after.csv':'before.csv',s));
   const result = JSON.parse(mf.compare_versions_json(...handles,token(keys)));
   assert(result.complete && result.report && !result.report.conflicts.length,'MoonFriction 无法唯一对齐记录');
-  const r=result.report, db=new SQL.Database();
-  try {
-    const a=reference(db,'prior',before,keys), b=reference(db,'current',after,keys);
-    assert(token(a.header)===token(b.header) && a.count===r.old_rows && b.count===r.new_rows,'行数或字段不同');
-    const only=(x,y)=>sqlRows(db,'SELECT a.k,a.n,a.cells FROM '+x+' a LEFT JOIN '+y+' b USING(k) WHERE b.k IS NULL')
-      .map(([k,n,data])=>[JSON.parse(k),n,n,JSON.parse(data)]);
-    const projected=rows=>rows.map(v=>[v.key,...v.lines,a.header.map(k=>v.values[k])]);
-    assert(canonical(only('prior','current'))===canonical(projected(r.removed)) &&
-      canonical(only('current','prior'))===canonical(projected(r.added)), '增删记录或行号不一致');
-    const expected=[];
-    const diff=sqlRows(db,'SELECT k,a.n,b.n,a.cells,b.cells FROM prior a JOIN current b USING(k) WHERE a.cells<>b.cells');
-    for (const [k,x,y,old,now] of diff) {
-      const p=JSON.parse(old), q=JSON.parse(now);
-      a.header.forEach((f,i)=>{ if (p[i]!==q[i]) expected.push([JSON.parse(k),x,x,y,y,f,p[i],q[i]]); });
-    }
-    const actual=r.changed.flatMap(v=>v.fields.map(f=>[v.key,...v.old_lines,...v.new_lines,f.field,f.before,f.after]));
-    assert(diff.length===r.changed.length && canonical(expected)===canonical(actual) &&
-      r.unchanged===a.count-diff.length-r.removed.length,'变更值、行号或未变条数不一致');
-    return r;
-  } finally { db.close(); }
+  const r=result.report;
+  assert(token(a.header)===token(b.header) && a.count===r.old_rows && b.count===r.new_rows,'行数或字段不同');
+  const only=(x,y)=>sqlRows(db,'SELECT a.k,a.n,a.cells FROM '+x+' a LEFT JOIN '+y+' b USING(k) WHERE b.k IS NULL')
+    .map(([k,n,data])=>[JSON.parse(k),n,n,JSON.parse(data)]);
+  const projected=rows=>rows.map(v=>[v.key,...v.lines,a.header.map(k=>v.values[k])]);
+  assert(canonical(only(a.name,b.name))===canonical(projected(r.removed)) &&
+    canonical(only(b.name,a.name))===canonical(projected(r.added)), '增删记录或行号不一致');
+  const expected=[];
+  const diff=sqlRows(db,'SELECT k,a.n,b.n,a.cells,b.cells FROM '+a.name+' a JOIN '+b.name+' b USING(k) WHERE a.cells<>b.cells');
+  for (const [k,x,y,old,now] of diff) {
+    const p=JSON.parse(old), q=JSON.parse(now);
+    a.header.forEach((f,i)=>{ if (p[i]!==q[i]) expected.push([JSON.parse(k),x,x,y,y,f,p[i],q[i]]); });
+  }
+  const actual=r.changed.flatMap(v=>v.fields.map(f=>[v.key,...v.old_lines,...v.new_lines,f.field,f.before,f.after]));
+  assert(diff.length===r.changed.length && canonical(expected)===canonical(actual) &&
+    r.unchanged===a.count-diff.length-r.removed.length,'变更值、行号或未变条数不一致');
+  return r;
 }
 async function verify(item) {
   const [mf,SQL]=await (engines ??= Promise.all([import('@@CORE@@'), initSqlJs({wasmBinary:decode('@@WASM@@')})]));
   const bytes=[decode(item.before),decode(item.after)];
   assert(await hash(bytes[0])===item.hashes[0] && await hash(bytes[1])===item.hashes[1],'样本 SHA-256 与发布记录不一致');
   const [a,b]=bytes.map(text);
-  const r=compare(mf,SQL,a,b,item.meta.keys);
-  compare(mf,SQL,b,a,item.meta.keys);
-  const control=compare(mf,SQL,b,b,item.meta.keys);
-  assert(control.unchanged===r.new_rows,'更正版自比不一致');
+  // Parse the two projections once per case. Three independent joins
+  // still check the forward, reverse and self-comparison reports.
+  const db=new SQL.Database(), keys=item.meta.keys;
+  let r;
+  try {
+    db.run('BEGIN');
+    const prior=reference(db,'prior',a,keys), current=reference(db,'current',b,keys);
+    db.run('COMMIT');
+    r=compare(mf,db,a,b,keys,prior,current);
+    compare(mf,db,b,a,keys,current,prior);
+    const control=compare(mf,db,b,b,keys,current,current);
+    assert(control.unchanged===r.new_rows,'更正版自比不一致');
+  } finally { db.close(); }
   assert(token([r.old_rows,r.new_rows,r.added.length,r.removed.length,r.changed.length,
     r.changed.reduce((n,v)=>n+v.fields.length,0)])===token(item.scope),'更正范围与记录不符');
   return {id:item.id,metadata:item.meta,projected_sha256:item.hashes,
@@ -106,8 +112,7 @@ function evidence(r) {
   scroll.append(table);
   ui.stage.replaceChildren(scroll,el('p','已核对 '+rows.length+' 处差异。行号对应本页 CSV，包含表头。'));
 }
-function render() {
-  const item=cases[selected], m=item.meta, found=results.get(item.id), r=found?.comparison;
+function markResults() {
   for (const [i,button] of Array.from(ui.list.children).entries()) {
     if (selected===i) button.setAttribute('aria-current','true'); else button.removeAttribute('aria-current');
     const state=results.get(cases[i].id);
@@ -115,6 +120,10 @@ function render() {
     icon.textContent=state?.error?'!':state?'✓':'';
     icon.className=state?.error?'bad':'';
   }
+}
+function render() {
+  const item=cases[selected], m=item.meta, found=results.get(item.id), r=found?.comparison;
+  markResults();
   ui.context.textContent=m.publisher;
   ui.title.textContent=m.title;
   ui.reason.textContent=m.explanation;
@@ -146,7 +155,10 @@ async function run(items) {
   ui.run.disabled=ui.one.disabled=true;
   ui.download.hidden=true;
   ui.status.className='';
-  if (items.length>1) results.clear();
+  if (items.length>1) {
+    results.clear();
+    render();
+  }
   let done=0;
   for (const item of items) {
     ui.status.textContent='正在核对 '+(done+1)+' / '+items.length+'　'+item.label;
@@ -154,7 +166,7 @@ async function run(items) {
     try { results.set(item.id,await verify(item)); }
     catch (e) {  results.set(item.id,{id:item.id,error:String(e.message||e)}); }
     done++;
-    render();
+    if (item===cases[selected]) render(); else markResults();
   }
   ui.run.disabled=ui.one.disabled=false;
   ui.download.hidden=false;

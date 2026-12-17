@@ -27,11 +27,30 @@ try {
     await p.goto(url);
     assert.deepEqual(errors,[]);
     assert.equal(await p.locator('#list button').count(),8);
-    await p.click('#one');
-    await p.waitForFunction(()=>!document.getElementById('run').disabled);
+    async function run(button) {
+      const start=Date.now();
+      await p.click(button);
+      // Each real case gets a bounded time to advance. A stalled case
+      // includes its name and page errors in the CI log.
+      let status;
+      for (let i=0;i<=expected.length;i++) {
+        status=await p.textContent('#status');
+        if (await p.isEnabled('#run')) {
+          console.log(button,Date.now()-start,'ms',await p.textContent('#status'));
+          return;
+        }
+        try {
+          await p.waitForFunction(last=>!document.getElementById('run').disabled ||
+            document.getElementById('status').textContent!==last,status,{polling:100,timeout:30000});
+        } catch (cause) {
+          throw new Error(JSON.stringify({offline,button,status,errors}),{cause});
+        }
+      }
+      assert.fail('Unexpected progress after final case: '+status);
+    }
+    await run('#one');
     assert.match(await p.textContent('#status'),/1 \/ 8/);
-    await p.click('#run');
-    await p.waitForFunction(()=>!document.getElementById('run').disabled);
+    await run('#run');
     assert.deepEqual(errors,[]);
     assert.match(await p.textContent('#status'),/8 \/ 8.*24/);
     assert.equal(await p.locator('#stage tbody tr').count(),182);
@@ -52,6 +71,7 @@ try {
       for (const k of ['added','removed','changed']) r[k].sort((x,y)=>JSON.stringify(x.key)<JSON.stringify(y.key)?-1:1);
       for (const x of r.changed) x.fields.sort((x,y)=>x.field<y.field?-1:1);
       assert.equal(a.id,b.id);
+      assert.deepEqual(a.verified,['forward','reverse','corrected_control']);
       assert.deepEqual(a.projected_sha256,[b.before_sha256,b.after_sha256]);
       assert.deepEqual(r,b.comparison,a.id);
     }

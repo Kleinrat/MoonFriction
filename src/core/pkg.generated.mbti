@@ -89,6 +89,8 @@ pub fn row_change_limit(Int32) -> Int32
 
 pub fn safe_resource_path(String) -> Bool
 
+pub fn shard_inventory_root(Array[String], Array[String], (String) -> String) -> String?
+
 pub fn shard_leaf(String, String, (String) -> String) -> String?
 
 pub fn shard_parent(Int32, Int32, Array[String], (String) -> String) -> String?

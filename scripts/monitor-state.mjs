@@ -71,6 +71,24 @@ async function openControl(dir,DatabaseSync) {
 // from winning a race with a shorter plan. The history receipts remain a
 // separate input commitment and work with either replay engine.
 export async function withMonitorState(options,compute,emit) {
+  return withCheckpoint(options, {
+    format,
+    prepare(prefix) {
+      if (prefix>options.frameCount) throw Error('Checkpoint history cannot be shortened');
+      return {revision:options.frameCount};
+    },
+    compute,
+    check(reader) {
+      if (reader.prepare('SELECT count(*) n FROM timeline').get().n!==options.frameCount)
+        throw Error('Checkpoint timeline mismatch');
+    },
+    emit
+  });
+}
+
+// A second consumer (field lineage) advances a revision only if content
+// changed. Let it inspect the verified image before making a private copy.
+export async function withCheckpoint(options,{format,prepare,compute,check,emit}) {
   const {DatabaseSync}=await import('node:sqlite');
   const dir=path.resolve(options.stateDir);
   const control=await openControl(dir,DatabaseSync);
@@ -78,14 +96,12 @@ export async function withMonitorState(options,compute,emit) {
   try {
     const head=control.prepare('SELECT * FROM head WHERE id=1').get();
     const prefix=head?.deliveries??0;
-    const same=prefix===options.frameCount;
     let original;
     if (head) {
       if (head.format!==format || !generation.test(head.image) || !Number.isSafeInteger(prefix) || prefix<1)
         throw Error('Invalid monitor checkpoint metadata');
       if (head.policy!==options.policyHash || head.memory!==options.memoryMiB)
         throw Error('Checkpoint policy or --memory-mib changed. Use a new --state-dir.');
-      if (prefix>options.frameCount) throw Error('Checkpoint history cannot be shortened');
       original=path.join(dir,head.image);
       if (await checksum(original,false)!==head.digest)
         throw Error('Checkpoint checksum mismatch. Rebuild from original inputs in a new --state-dir.');
@@ -93,6 +109,18 @@ export async function withMonitorState(options,compute,emit) {
     for (const file of await readdir(dir)) {
       if (generation.test(file) && file!==head?.image) await removeGeneration(dir,file);
     }
+    let prepared;
+    if (original) {
+      const prior=new DatabaseSync(original,{readOnly:true});
+      try {
+        prior.exec('PRAGMA trusted_schema=OFF; BEGIN;');
+        prepared=await prepare(prefix,prior);
+      } finally { prior.close(); }
+    } else prepared=await prepare(0,null);
+    const {revision}=prepared;
+    if (!Number.isSafeInteger(revision) || revision<1 || revision<prefix)
+      throw Error('Invalid checkpoint revision');
+    const same=prefix===revision;
     const name=same?head.image:'index-'+randomUUID()+'.sqlite';
     const file=path.join(dir,name);
     if (!same) {
@@ -105,7 +133,7 @@ export async function withMonitorState(options,compute,emit) {
       }
       working=name;
     }
-    const result=await compute({databasePath:file,readOnly:same,prefix});
+    const result=await compute({databasePath:file,readOnly:same,prefix,prepared});
     if (!same) {
       const sha=await checksum(file,true);
       if (process.platform!=='win32') {
@@ -113,14 +141,13 @@ export async function withMonitorState(options,compute,emit) {
         try { await parent.sync(); } finally { await parent.close(); }
       }
       control.prepare('INSERT OR REPLACE INTO head VALUES(1,?,?,?,?,?,?)')
-        .run(format,name,sha,options.frameCount,options.memoryMiB,options.policyHash);
+        .run(format,name,sha,revision,options.memoryMiB,options.policyHash);
     }
     // Pin the reader before releasing the lock. On POSIX it can finish
     // streaming the old inode even if a later writer has already replaced it.
     reader=new DatabaseSync(file,{readOnly:true});
     reader.exec('PRAGMA trusted_schema=OFF; BEGIN;');
-    if (reader.prepare('SELECT count(*) n FROM timeline').get().n!==options.frameCount)
-      throw Error('Checkpoint timeline mismatch');
+    check(reader,revision);
     control.exec('COMMIT');
     working=null;
     // Prune under a fresh write lock, never deleting a concurrent head.

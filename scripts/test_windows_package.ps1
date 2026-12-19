@@ -82,6 +82,10 @@ try {
         $graph = Run-Cli 1 @('csv','trace',(Join-Path $app 'examples/csv-trace/plan.json'))
         Require ($graph.report.roots[0].affected.Count -eq 5) 'Dependency graph did not deduplicate paths'
         $lineage = Run-Cli 1 @('csv','lineage',(Join-Path $app 'examples/csv-lineage/plan.json'))
+        $persisted = @('csv','lineage',(Join-Path $app 'examples/csv-lineage/plan.json'),'--external','--state-dir',(Join-Path $work '字段追踪 索引'))
+        $firstTrace = Run-Cli 1 $persisted
+        $nextTrace = Run-Cli 1 $persisted
+        Require ($nextTrace.report.checkpoint.mode -eq 'reuse' -and $nextTrace.report.checkpoint.parsed_rows -eq 0 -and $nextTrace.report.checkpoint.receipt -eq $firstTrace.report.checkpoint.receipt) 'Offline lineage did not reuse its verified checkpoint'
         $copies = $lineage.report.mappings[0].mismatches
         Require ($lineage.complete -and ($copies.kind -join ',') -ceq 'introduced,preexisting,unpaired') 'Lineage copy classification changed'
         $cell = $lineage.report.cells[$copies[0].source]

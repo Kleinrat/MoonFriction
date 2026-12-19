@@ -49,3 +49,30 @@ test "MFD1 canonical inputs exclude aliases and malformed nodes" {
   assert_true(shard_receipt(0, 1, digest, hash) is None)
   assert_true(shard_receipt(1, 0, digest, hash) is None)
 }
+
+///|
+test "the same MFD1 inventory is stable under permutations and rejects duplicates" {
+  let a = "4b68ab3847feda7d6c62c1fbcbeebfa35eab7351ed5e78f4ddadea5df64b8015"
+  let b = "8e789b7079e6cd816127446301d8922bfeba4bb8b9dde5978266100e572bc5bb"
+  let root = "ef2d8e5b80a354d1239743660d2eb2709b80e0505bf6325b88691ae479854fbf"
+  let bmp = "\u{E010}longer"
+  let emoji = "💡"
+  fn probe(text : String) -> String {
+    if text == "mfd1/leaf/\{a}/\{bmp}" {
+      a
+    } else if text == "mfd1/leaf/\{b}/\{emoji}" {
+      b
+    } else if text == "mfd1/node/1/0/\{a}\{b}" {
+      root
+    } else {
+      ""
+    }
+  }
+  assert_true(shard_inventory_root([emoji, bmp], [b, a], probe) == Some(root))
+  assert_true(shard_inventory_root([bmp, emoji], [a, b], probe) == Some(root))
+  assert_true(shard_inventory_root([emoji, emoji], [b, b], probe) is None)
+  assert_true(shard_inventory_root([emoji], [], probe) is None)
+  assert_true(shard_inventory_root([], [], probe) is None)
+  assert_true(shard_inventory_root(["../x"], [a], probe) is None)
+  assert_true(shard_inventory_root(["file"], [a], _ => "bad") is None)
+}

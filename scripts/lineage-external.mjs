@@ -17,12 +17,16 @@ const spanLimit = 20;
 
 export function lineageOptions(options) {
   const {values, positionals} = parseArgs({args:options.args, allowPositionals:true,
-    options:{events:{type:'string',multiple:true},'max-examples':{type:'string',multiple:true}}});
+    options:Object.fromEntries(['events','max-examples','state-dir','changes','expect-changes'].map(k=>
+      [k,{type:'string',multiple:true}]))});
   for (const [name, items] of Object.entries(values))
     if (items.length !== 1 || !items[0]) throw Error('Expected one value for --'+name);
   const cap = values['max-examples']?.[0] ?? '50';
   if (!/^(0|[1-9][0-9]{0,3})$/.test(cap) || +cap>5000) throw Error('Expected --max-examples 0 to 5000');
-  return {...options,args:positionals,cap:+cap,events:values.events?.[0]};
+  const stateDir=values['state-dir']?.[0], changes=values.changes?.[0], expected=values['expect-changes']?.[0];
+  if ((changes || expected) && (!stateDir || !changes || !/^[0-9a-f]{64}$/.test(expected??'')))
+    throw Error('Provide --state-dir DIR --changes FILE --expect-changes SHA256 together');
+  return {...options,args:positionals,cap:+cap,events:values.events?.[0],stateDir,changes,expected};
 }
 
 function compile(plan) {
@@ -164,7 +168,7 @@ function relate(db,r,source='nodes c') {
     FROM ${source} ${joins} WHERE c.t=${t} AND c.cls<=3`);
 }
 
-function copies(db,{mapping,m,r,f,g},source='links e') {
+function copies(db,{mapping,m,r,f,g},source='links e',scope='') {
   if (mapping.mode!=='copy') return;
   const p=r.parent.t,c=r.child.t;
   db.exec(`INSERT INTO issues SELECT ${m},e.c,e.p,
@@ -175,7 +179,7 @@ function copies(db,{mapping,m,r,f,g},source='links e') {
     CROSS JOIN a${p} b ON b.id=np.ni CROSS JOIN a${c} a ON a.id=nc.ni
     LEFT JOIN b${p} ob ON ob.id=np.oi LEFT JOIN b${c} oc ON oc.id=nc.oi
     WHERE e.i=${r.i} AND (e.result&16)!=0 AND b.v${f}<>a.v${g};
-    INSERT OR IGNORE INTO roots SELECT c,${g},0 FROM issues WHERE m=${m};`);
+    INSERT OR IGNORE INTO roots SELECT c,${g},0 FROM issues WHERE m=${m}${scope};`);
 }
 
 function connect(db,graph) {
@@ -196,7 +200,7 @@ function walk(db,starts='roots') {
     CREATE TEMP TABLE following(root,sf,id,f,changed);
     INSERT INTO frontier SELECT id,f,id,f,changed FROM ${starts}; BEGIN;`);
   const q=sql=>db.prepare(sql);
-  let remaining=limit;
+  let remaining=limit-(starts==='roots'?0:q('SELECT count(*) n FROM visited').get().n);
   function advance(src,dst) {
     const next=q(`INSERT OR IGNORE INTO visited
       SELECT root,sf,c,g,id,f,m,stable,?,confirmed FROM (
@@ -210,7 +214,10 @@ function walk(db,starts='roots') {
       WHERE (x.root,x.sf)!=(e.c,a.g)
         AND NOT EXISTS(SELECT 1 FROM visited v WHERE (v.root,v.sf,v.id,v.f)=(x.root,x.sf,e.c,a.g))
       ) WHERE choice=1 LIMIT ?`);
-    const fill=q(`INSERT INTO ${dst} SELECT root,sf,id,f,0 FROM visited WHERE hops=?`);
+    const fill=q(starts==='roots'
+      ?`INSERT INTO ${dst} SELECT root,sf,id,f,0 FROM visited WHERE hops=?`
+      :`INSERT INTO ${dst} SELECT v.root,v.sf,v.id,v.f,0 FROM ${starts} s
+        CROSS JOIN visited v ON v.root=s.id AND v.sf=s.f WHERE v.hops=?`);
     const clear=q(`DELETE FROM ${src}`);
     return depth=>{
       const n=next.run(depth,remaining+1).changes;
@@ -230,7 +237,12 @@ function walk(db,starts='roots') {
   db.exec('COMMIT; DROP TABLE frontier; DROP TABLE following;');
 }
 
-export function lineageExternal(plan,base,options) {
+export async function lineageExternal(plan,base,options) {
+  if (options.stateDir) {
+    const {incrementalLineage}=await import('./lineage-state.mjs');
+    return incrementalLineage(plan,base,options,compile(plan),
+      {init,load,connect,walk,reportGraph,projection,sourceFile,relate,changed,copies});
+  }
   return withTraceDatabase(options,async (db,memory)=>{
     const graph=compile(plan);
     init(db,graph);

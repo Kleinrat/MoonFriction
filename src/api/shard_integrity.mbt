@@ -46,3 +46,17 @@ pub fn verify_shard_proof(
   }
   proof.verify(path, digest, expected, sha256)
 }
+
+///|
+#export_name("shard_inventory_root")
+pub fn shard_inventory_root(
+  names : FixedArray[String],
+  digests : FixedArray[String],
+  sha256 : (String) -> String,
+) -> String {
+  @core.shard_inventory_root(
+    names.iter().collect(),
+    digests.iter().collect(),
+    sha256,
+  ).unwrap_or("")
+}

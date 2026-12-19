@@ -136,6 +136,8 @@ pub fn scan_disk_line(@core.ExternalKeyCursor, String, (Int32, String, String) -
 
 pub fn schema_diff_json(String, String) -> String
 
+pub fn shard_inventory_root(FixedArray[String], FixedArray[String], (String) -> String) -> String
+
 pub fn shard_leaf(String, String, (String) -> String) -> String
 
 pub fn shard_parent(Int32, Int32, FixedArray[String], (String) -> String) -> String

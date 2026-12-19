@@ -4,7 +4,7 @@
 
 ## 运行
 
-使用 macOS 或 Linux、Node.js 24 和 Python 3.9+。解压 [0.44.2 离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.44.2/MoonFriction-0.44.2-transit-replay.zip) 即可运行。若使用源码，先执行 `moon update` 和 `sh scripts/build.sh`。
+使用 macOS 或 Linux、Node.js 24 和 Python 3.9+。解压 [0.44.3 离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.44.3/MoonFriction-0.44.3-transit-replay.zip) 即可运行。若使用源码，先执行 `moon update` 和 `sh scripts/build.sh`。
 
 ```sh
 python3 scripts/benchmark_delivery_scale.py

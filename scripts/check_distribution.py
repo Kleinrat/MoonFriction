@@ -11,6 +11,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {
+    "scripts/lineage-state.mjs", "scripts/test_lineage_state.py", "scripts/benchmark_lineage_state.py",
+    "docs/LINEAGE-STATE.md", "docs/benchmarks/lineage-state-0.44.3.jsonl",
     "src/core/lookup_projection.mbt", "scripts/lineage-external.mjs", "scripts/test_lineage_external.py",
     "scripts/benchmark_lineage.py", "scripts/replay_lineage.py", "docs/LINEAGE-SCALE.md",
     "docs/benchmarks/lineage-scale-0.44.2.jsonl", "docs/benchmarks/lineage-airports-2026-11.json",
@@ -107,6 +109,7 @@ def verify_unpacked(unpacked):
         ["moon", "run", "examples/lineage-consumer", "--target", "native"],
         [sys.executable, "scripts/test_csv_lineage.py"],
         [sys.executable, "scripts/test_lineage_external.py"],
+        [sys.executable, "scripts/test_lineage_state.py"],
         ["node", "scripts/test_csv_parity.mjs"],
         # The full corruption suite exercises POSIX process interruption.
         (["node", "scripts/benchmark_shard_integrity.mjs", "--shards", "17", "--changes", "2"]

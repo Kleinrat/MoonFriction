@@ -98,3 +98,60 @@ pub fn ShardProof::verify(
   }
   false
 }
+
+///|
+/// Compute the MFD1 root of a small named inventory independently of the
+/// storage adapter. The caller supplies content digests and SHA-256 over
+/// UTF-8. Names must be unique canonical paths. Ordering is by UTF-8 bytes,
+/// even on UTF-16 targets. Neither input array is modified.
+pub fn shard_inventory_root(
+  names : Array[String],
+  digests : Array[String],
+  sha256 : (String) -> String,
+) -> String? {
+  if names.is_empty() || names.length() != digests.length() {
+    return None
+  }
+  let entries = []
+  for i, name in names {
+    guard shard_leaf(name, digests[i], sha256) is Some(digest) else {
+      return None
+    }
+    entries.push((@utf8.encode(name), digest))
+  }
+  // Bytes.compare can order by length first. MFD1 compares unsigned UTF-8
+  // octets up to the first difference, then breaks prefix ties by length.
+  fn order(left : Bytes, right : Bytes) -> Int32 {
+    for i in 0..<left.length().min(right.length()) {
+      if left[i] != right[i] {
+        return left[i].compare(right[i])
+      }
+    }
+    left.length().compare(right.length())
+  }
+  entries.sort_by((x, y) => order(x.0, y.0))
+  for i in 1..<entries.length() {
+    if entries[i - 1].0 == entries[i].0 {
+      return None
+    }
+  }
+  let mut layer = entries.map(x => x.1)
+  for level in 1..<=8 {
+    let next = []
+    for i = 0; i < layer.length(); i = i + 16 {
+      let children = layer[i:(i + 16).min(layer.length())].to_owned()
+      guard shard_parent(level, next.length(), children, sha256) is Some(parent) else {
+        return None
+      }
+      if !valid_manifest_digest(parent) {
+        return None
+      }
+      next.push(parent)
+    }
+    if next.length() == 1 {
+      return Some(next[0])
+    }
+    layer = next
+  }
+  None
+}

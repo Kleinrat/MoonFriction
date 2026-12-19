@@ -4,7 +4,7 @@ import {readFile, realpath, stat} from 'node:fs/promises';
 import {parsePlan} from './strict-plan.mjs';
 import path from 'node:path';
 import {
-  open_lookup_csv, safe_resource_path, open_csv_trace, add_trace_csv, trace_csv_json, lineage_csv_json,
+  open_lookup_csv, open_projected_lookup_csv, safe_resource_path, open_csv_trace, add_trace_csv, trace_csv_json, lineage_csv_json,
 } from '../_build/js/release/build/src/api/api.js';
 
 const MAX_FILE = 16 * 1024 * 1024;
@@ -99,6 +99,7 @@ function validateLineage(plan) {
   if (!Array.isArray(plan.mappings) || !plan.mappings.length || plan.mappings.length > 1024) {
     throw Error('CSV lineage requires 1 to 1024 mappings');
   }
+  const seen = new Set();
   for (const m of plan.mappings) {
     shape(m, ['relationship_index', 'source', 'target', 'mode'], 'Field mapping');
     if (!Number.isSafeInteger(m.relationship_index) || m.relationship_index < 0 ||
@@ -107,6 +108,9 @@ function validateLineage(plan) {
     }
     name(m.source, 'Source field');
     name(m.target, 'Target field');
+    const key = JSON.stringify([m.relationship_index, m.source, m.target]);
+    if (seen.has(key)) throw Error('Repeated field mapping');
+    seen.add(key);
     if (!['copy', 'dependency'].includes(m.mode)) throw Error('Expected copy or dependency mode');
   }
 }
@@ -117,10 +121,10 @@ export const lineageCsv = args => runGraph(args, true);
 // Byte caps alone permit millions of empty rows or fields to be materialized
 // before the graph sees them. Count unquoted separators first. Doubled quotes
 // toggle twice, and CRLF is one boundary. MoonBit still validates CSV syntax.
-function chargeLineageInput(bytes, budget, visits) {
+function chargeLineageInput(bytes, budget, visits, projected) {
   let quoted = false, rows = 0, fields = 0, width = 1;
   function finishRow() {
-    fields += width;
+    fields += Math.min(width, projected);
     width = 1;
     rows++;
   }
@@ -142,11 +146,12 @@ function chargeLineageInput(bytes, budget, visits) {
 }
 
 async function runGraph(args, lineage) {
-  const external = !lineage && args.includes('--external');
+  const external = args.includes('--external');
   let options;
   if (external) {
     const {diskOptions} = await import('./disk-csv.mjs');
     options = diskOptions(args);
+    if (lineage) options = (await import('./lineage-external.mjs')).lineageOptions(options);
     args = options.args;
   }
   if (args.length !== 1 || !args[0] || args[0].startsWith('--')) {
@@ -159,6 +164,10 @@ async function runGraph(args, lineage) {
   if (lineage) validateLineage(plan);
   else validatePlan(plan);
   if (external) {
+    if (lineage) {
+      const {lineageExternal} = await import('./lineage-external.mjs');
+      return lineageExternal(plan, base, options);
+    }
     const {traceExternal} = await import('./trace-external.mjs');
     return traceExternal(plan, base, options);
   }
@@ -167,7 +176,17 @@ async function runGraph(args, lineage) {
   let loadedBytes = 0;
   const budget = {fields:4194304, scans:1000000};
   for (const table of plan.tables) {
-    const visits = lineage && 1 + plan.relationships.filter(r => r.child === table.name).length;
+    const refs = plan.relationships.filter(r => r.child === table.name);
+    const visits = 1 + refs.length;
+    const columns = new Set(table.keys);
+    if (lineage) {
+      for (const ref of refs) for (const key of ref.references) columns.add(key);
+      for (const m of plan.mappings) {
+        const r = plan.relationships[m.relationship_index];
+        if (r.parent === table.name) columns.add(m.source);
+        if (r.child === table.name) columns.add(m.target);
+      }
+    }
     for (const relative of [table.before, table.after]) {
       const file = await realpath(path.resolve(base, relative));
       const resolved = path.relative(base, file);
@@ -181,8 +200,10 @@ async function runGraph(args, lineage) {
       const bytes = await readRegular(file, MAX_FILE, relative);
       loadedBytes += bytes.length;
       if (loadedBytes > MAX_TOTAL_CSV) throw Error(tooLarge);
-      if (lineage) chargeLineageInput(bytes,budget,visits);
-      add_trace_csv(session, open_lookup_csv(relative, decode(bytes, true)));
+      if (lineage) chargeLineageInput(bytes,budget,visits,columns.size);
+      add_trace_csv(session, lineage
+        ? open_projected_lookup_csv(relative, decode(bytes), [...columns])
+        : open_lookup_csv(relative, decode(bytes, true)));
     }
   }
   const compare = lineage ? lineage_csv_json : trace_csv_json;

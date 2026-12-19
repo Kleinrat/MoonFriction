@@ -252,7 +252,7 @@ def replay(cli, work):
     assert "Duplicate JSON member: mode" in run(cli, path, 2)
     save(single)
     write("id,p,x\n1,,a", "id,p,v\n1,,a")
-    assert "both versions" in run(cli, path, 2)
+    assert "Unknown column: v" in run(cli, path, 2)
     write("id,p,v\n1,,a", 'id,p,v\n1,,"unterminated')
     run(cli, path, 2)
     for size in (101, 500):
@@ -295,10 +295,16 @@ def replay(cli, work):
     save(single)
     for text, reason in [
             ("id,p,v\n" + ",,\n" * 500001, "row-scan limit"),
-            ("," * 4096, "column limit"),
-            (("," * 2047 + "\n") * 2049, "input cell limit")]:
+            ("," * 4096, "column limit")]:
         write(text, "id,p,v\n")
         assert reason in run(cli, path, 2)
+    # Even after projection there are over four million selected cells.
+    dense = ["id", "p", "v"] + ["k" + str(i) for i in range(2045)]
+    save({**single, "tables": [{**table, "keys": dense}],
+          "relationships": [{**rel, "references": dense}]})
+    write(",".join(dense) + "\n" + ("," * 2047 + "\n") * 2048, "id,p,v\n")
+    assert "input cell limit" in run(cli, path, 2)
+    save(single)
     quoted = 'id,p,v\r\n1,,"' + ',""\r\n' * 5000 + '"'
     write(quoted, quoted)
     assert run(cli, path, 0)["tables"][0]["retained"] == 1

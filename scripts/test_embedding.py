@@ -199,6 +199,7 @@ def main():
                 "0.42.0": CASES_042,
                 "0.43.0": CASES_043,
                 "0.44.0": CASES_043,
+                "0.44.1": CURRENT_CASES,
             }.get(args.upgrade_from, CASES_028)
             baseline = exercise(work / "baseline", args.upgrade_from, cases)
             historical_sources = {case: baseline / case / "main.mbt" for case in cases}

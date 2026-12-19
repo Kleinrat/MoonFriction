@@ -30,7 +30,7 @@ def package(destination):
             "docs/benchmarks/diagnosis-mbta-0.32.0.json", "docs/CSV-DIAGNOSIS.md", *DIAGNOSIS_DOCS, *STORE_EXAMPLES,
         ]
     }
-    for name in (*HOST, "test_csv_lineage.py", "test_shard_integrity.mjs", "benchmark_shard_integrity.mjs",
+    for name in (*HOST, "test_lineage_external.py", "benchmark_lineage.py", "replay_lineage.py", "test_csv_lineage.py", "test_shard_integrity.mjs", "benchmark_shard_integrity.mjs",
                  "test_csv_parity.mjs", "test_dialect_tokens.py", "test_normalize_oracle.mjs", "holdout.py", "test_holdout.py",
                  "check_spill_evidence.py", "test_spill_order.mjs", "benchmark_spill_memory.py", "test_external_transit.py", "test_stream_exports.py", "benchmark_export_memory.py", "test_code_drift.py", "test_projected_scan.mjs", "benchmark_lookup_memory.py", "check_lookup_evidence.py", "benchmark_same_task.py",
                  "requirements-same-task.txt", "same_task_worker.py", "test_lookup_parity.mjs",
@@ -85,6 +85,7 @@ def package(destination):
         extracted = working / "extracted"
         with ZipFile(archive) as bundle:
             bundle.extractall(extracted)
+        subprocess.run([sys.executable, "scripts/test_lineage_external.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_csv_lineage.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/holdout.py"], cwd=extracted, check=True)
         subprocess.run(["node", "scripts/test_csv_parity.mjs"], cwd=extracted, check=True)

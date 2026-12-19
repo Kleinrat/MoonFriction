@@ -45,6 +45,8 @@ pub fn inspect_csv_delivery(Array[TraceTableInput], Array[TraceRelationship], Ar
 
 pub fn kind_label(FieldType) -> String
 
+pub fn lineage_copy_status(Bool, Bool, Bool, Bool) -> Int32
+
 pub fn manifest_external_category(Bool, Int32, Bool, String, String, String, String, Bool) -> Int32
 
 pub fn manifest_external_next_number(String, String) -> Bool
@@ -828,6 +830,13 @@ pub(all) struct LookupPreview {
   examples : Array[Array[String]]
   whitespace_rows : Int32
 }
+
+pub struct LookupProjection {
+  // private fields
+}
+pub fn LookupProjection::finish(Self) -> Result[LookupTable, String]
+pub fn LookupProjection::new(String, Array[String]) -> Self
+pub fn LookupProjection::push(Self, Array[String], Int32, Int32) -> Bool
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct LookupReport {

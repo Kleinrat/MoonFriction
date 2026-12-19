@@ -44,6 +44,8 @@ pub fn inspect_data_package_json(String) -> String
 
 pub fn inspect_json(String) -> String
 
+pub fn lineage_copy_status(Bool, Bool, Bool, Bool) -> Int32
+
 pub fn lineage_csv_json(CsvTraceInput, String) -> String
 
 pub fn lookup_columns_json(LookupCsv) -> String
@@ -93,6 +95,8 @@ pub fn open_disk_plan(String) -> DiskPlan
 pub fn open_group_count_csv(String, String) -> CsvSession
 
 pub fn open_lookup_csv(String, String) -> LookupCsv
+
+pub fn open_projected_lookup_csv(String, String, FixedArray[String]) -> LookupCsv
 
 pub fn open_projected_scan(String, Int32, FixedArray[String], (FixedArray[String]) -> Unit, (FixedArray[String], Int32, Int32, Int32) -> Unit) -> CsvSession
 

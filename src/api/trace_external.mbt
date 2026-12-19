@@ -17,3 +17,14 @@ pub fn trace_disk_relation(
     old, current, same_reference, old_for_current, target_conflicted,
   )
 }
+
+///|
+#export_name("lineage_copy_status")
+pub fn lineage_copy_status(
+  copy : Bool,
+  paired : Bool,
+  same_before : Bool,
+  same_after : Bool,
+) -> Int32 {
+  @core.lineage_copy_status(copy, paired, same_before, same_after)
+}

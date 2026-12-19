@@ -10,8 +10,10 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 API = "_build/js/release/build/src/api/api.js"
-HOST = ("cli.mjs", "strict-plan.mjs", "shard-integrity.mjs", "code-drift.mjs", "row-blocks.mjs", "row-delta.mjs", "row-changes.mjs", "evidence.mjs", "monitor.mjs", "monitor-external.mjs", "monitor-state.mjs", "trace-external.mjs", "manifest-external.mjs", "disk-csv.mjs", "manifest.mjs", "trace.mjs", "diagnose-external.mjs", "external.mjs", "spill.mjs", "index-snapshot.mjs", "snapshot-store.mjs")
+HOST = ("cli.mjs", "lineage-external.mjs", "strict-plan.mjs", "shard-integrity.mjs", "code-drift.mjs", "row-blocks.mjs", "row-delta.mjs", "row-changes.mjs", "evidence.mjs", "monitor.mjs", "monitor-external.mjs", "monitor-state.mjs", "trace-external.mjs", "manifest-external.mjs", "disk-csv.mjs", "manifest.mjs", "trace.mjs", "diagnose-external.mjs", "external.mjs", "spill.mjs", "index-snapshot.mjs", "snapshot-store.mjs")
 DIAGNOSIS_DOCS = (
+    "docs/LINEAGE-SCALE.md", "docs/benchmarks/lineage-scale-0.44.2.jsonl",
+    "docs/benchmarks/lineage-airports-2026-11.json",
     "docs/CSV-LINEAGE.md", "docs/DIALECT-TOKENS.md", "docs/SHARD-INTEGRITY.md",
     "docs/benchmarks/shard-integrity-100000.json",
     "examples/lineage-consumer/main.mbt", "examples/lineage-consumer/moon.pkg",

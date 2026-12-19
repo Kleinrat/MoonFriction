@@ -259,13 +259,19 @@ fn LineageIndex::join(
   if mapping.mode == "copy" {
     let (old_parent, new_parent) = self.values(source)
     let (old_child, new_child) = self.values(target)
-    if new_parent != new_child {
+    let status = lineage_copy_status(
+      true,
+      edge.stable_reference,
+      old_parent == old_child,
+      new_parent == new_child,
+    )
+    if status != 0 {
       mismatch = true
       // A new link is checkable today, but says nothing about whether this
       // pair had a valid copy yesterday.
-      let kind = if !edge.stable_reference {
+      let kind = if status == 3 {
         "unpaired"
-      } else if old_parent != old_child {
+      } else if status == 2 {
         "preexisting"
       } else {
         introduced = true
@@ -486,4 +492,24 @@ pub fn trace_csv_lineage(
     cells: index.cells,
     roots,
   })
+}
+
+///|
+/// Classify a currently unique join. 0 = no copy issue, 1 = introduced,
+/// 2 = preexisting, 3 = unpaired. A dependency never requires equal values.
+pub fn lineage_copy_status(
+  copy : Bool,
+  paired : Bool,
+  same_before : Bool,
+  same_after : Bool,
+) -> Int32 {
+  if !copy || same_after {
+    0
+  } else if !paired {
+    3
+  } else if same_before {
+    1
+  } else {
+    2
+  }
 }

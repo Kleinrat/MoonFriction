@@ -10,7 +10,7 @@ priv enum CsvPosition {
 ///|
 /// Opaque JS-host session. Only a partial record and RowValidator state survive a chunk.
 pub struct CsvSession {
-  priv scan_header : ((Array[String]) -> Unit)?
+  priv scan_header : ((Array[String], Int32) -> Unit)?
   priv scan_columns : Array[String]?
   priv record_limit : Int32
   priv mut record_size : Int32
@@ -212,7 +212,7 @@ fn CsvSession::commit_record(self : CsvSession) -> Unit {
       }
       self.header.append(self.record)
       self.saw_header = true
-      header(self.record)
+      header(self.record, self.line)
       if self.scan_columns is Some(columns) {
         for key in columns {
           if !used.contains(key) {
@@ -598,7 +598,7 @@ pub fn open_record_scan(
   }
   {
     ..session,
-    scan_header: Some(cells => header(FixedArray::from_array(cells))),
+    scan_header: Some((cells, _) => header(FixedArray::from_array(cells))),
     visit: Some((cells, index, first, last) => {
       row(FixedArray::from_array(cells), first, last, index)
     }),

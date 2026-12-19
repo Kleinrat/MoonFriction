@@ -92,3 +92,39 @@ pub fn lineage_csv_json(session : CsvTraceInput, options : String) -> String {
     Err(e) => lookup_error(e)
   }
 }
+
+///|
+/// The CSV state machine still inspects unselected columns. Pass decoded
+/// text without its byte-order mark. Use the original physical coordinates.
+#export_name("open_projected_lookup_csv")
+pub fn open_projected_lookup_csv(
+  name : String,
+  text : String,
+  columns : FixedArray[String],
+) -> LookupCsv {
+  let selected = Array::from_fixed_array(columns)
+  let output = @core.LookupProjection::new(name, selected)
+  let session = new_csv_session(name, "{}")
+  let scan = {
+    ..session,
+    scan_columns: Some(selected),
+    scan_header: Some((cells, last) => ignore(output.push(cells, 1, last))),
+    visit: Some((cells, _, first, last) => {
+      ignore(output.push(cells, first, last))
+    }),
+  }
+  ignore(push_csv_chunk(scan, text))
+  ignore(finish_csv_stream(scan))
+  if scan.fatal is [first, ..] {
+    return {
+      value: Err(
+        name +
+        ": CSV line " +
+        scan.first_line.to_string() +
+        ": " +
+        first.message,
+      ),
+    }
+  }
+  { value: output.finish(), }
+}

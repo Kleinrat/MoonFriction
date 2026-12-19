@@ -11,15 +11,15 @@ const sampleLimit = 50;
 const spanLimit = 20;
 const pathLimit = 20;
 const byteLimit = 2 * 1024 * 1024;
-const reasons = [null, 'restored', 'source_removed', 'ambiguous_target', 'empty_reference',
+export const reasons = [null, 'restored', 'source_removed', 'ambiguous_target', 'empty_reference',
   'already_missing', 'source_added', 'target_removed', 'reference_changed'];
 const defaultRaw = (t, side) => (side ? 'a' : 'b') + t;
 const keyToken = cells => (cells.includes('') ? '0' : '1') + JSON.stringify(cells);
-const keyValue = value => value == null ? undefined : JSON.parse(value.slice(1));
-const stateLabel = n => n === -2 ? 'absent' : n === -1 ? 'empty' : n === 0 ? 'missing' : n === 1 ? 'matched' : 'ambiguous';
+export const keyValue = value => value == null ? undefined : JSON.parse(value.slice(1));
+export const stateLabel = n => n === -2 ? 'absent' : n === -1 ? 'empty' : n === 0 ? 'missing' : n === 1 ? 'matched' : 'ambiguous';
 const lines = row => row ? [row.lo, row.hi] : undefined;
 const bounded = row => row && row.c === 1 ? [[row.lo, row.hi]] : [];
-const sqlState = (ref, count) => `CASE WHEN ${ref} IS NULL THEN -2 WHEN substr(${ref},1,1)='0' THEN -1 ELSE min(2,coalesce(${count},0)) END`;
+export const sqlState = (ref, count) => `CASE WHEN ${ref} IS NULL THEN -2 WHEN substr(${ref},1,1)='0' THEN -1 ELSE min(2,coalesce(${count},0)) END`;
 
 export function traceExternal(plan, base, options) {
   return withTraceDatabase(options,(db, memory) => traceIndexed(db, memory, plan, base));

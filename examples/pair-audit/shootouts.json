@@ -1,0 +1,18 @@
+{
+  "keys": [
+    "date",
+    "home_team",
+    "away_team"
+  ],
+  "references": [
+    "date",
+    "home_team",
+    "away_team"
+  ],
+  "parties": [
+    "home_team",
+    "away_team"
+  ],
+  "actor": "winner",
+  "totals": []
+}

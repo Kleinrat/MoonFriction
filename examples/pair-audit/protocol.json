@@ -1,0 +1,22 @@
+{
+  "id":"pair-audit-v1",
+  "frozen_utc":"2026-12-19T15:58:19Z",
+  "study":"Retrospective, locally time-ordered. No third-party preregistration.",
+  "repository":"martj42/international_results",
+  "branch":"master",
+  "paths":["results.csv","goalscorers.csv","shootouts.csv"],
+  "sampling":"last first-parent commit by UTC committer date per month with all three inputs; carry last snapshot over empty months; no cherry-picking",
+  "from":"2024-01",
+  "through":"2026-09",
+  "horizon_months":3,
+  "entity":["date","home_team","away_team"],
+  "eligibility":"only exact nonblank composite keys; ambiguous results counted separately; no aliases or normalization; first snapshot excluded from incident scoring",
+  "candidate":"first entry into an inconsistent state since the previous month, by check and identity. Include re-entry. Never count consecutive months twice.",
+  "checks":["goal without fixture","shootout without fixture","goal totals disagree with numeric final scores on matches having scorers","winner is not a participant"],
+  "rule":"flag missing unique parent (absent, not duplicate), nonparticipant winner or either observed goal subtotal strictly greater than the corresponding final score. Do not flag a shortfall alone as high priority. Goal team must be present in the pair to score totals.",
+  "baseline":"flag every candidate including goal shortfall",
+  "outcome":"check becomes consistent on the exact match key with both participating records present at one of the next three cuts. Absent or ambiguous, never restored, and right censored observations are separately reported. This outcome is not a labelled error.",
+  "reference":"Recompute monthly states from the raw CSV with independent relational queries. For a chronological resolved sample inspect the intervening upstream first-parent history after decisions are frozen. Report explicit upstream acknowledgement separately from observable changes.",
+  "negative_control":"unchanged months must produce no new incidents. Include a shortfall-only control if observed.",
+  "known_exclusions":["Austrian missing 11 retrospective example previously inspected, not an external label"]
+}

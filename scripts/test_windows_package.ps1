@@ -82,6 +82,11 @@ try {
         $graph = Run-Cli 1 @('csv','trace',(Join-Path $app 'examples/csv-trace/plan.json'))
         Require ($graph.report.roots[0].affected.Count -eq 5) 'Dependency graph did not deduplicate paths'
         $lineage = Run-Cli 1 @('csv','lineage',(Join-Path $app 'examples/csv-lineage/plan.json'))
+        $pair = Join-Path $app 'examples/pair-audit'
+        $score = Run-Cli 1 @('csv','events',"$pair/prior.csv","$pair/goals.csv","$pair/goalscorers.json")
+        Require ($score.report.groups[0].status -eq 'excess') 'Missed a historical score correction'
+        $fixedScore = Run-Cli 0 @('csv','events',"$pair/fixed.csv","$pair/goals.csv","$pair/goalscorers.json")
+        Require ($fixedScore.report.groups[0].status -eq 'matched') 'Corrected total did not pass'
         $persisted = @('csv','lineage',(Join-Path $app 'examples/csv-lineage/plan.json'),'--external','--state-dir',(Join-Path $work '字段追踪 索引'))
         $firstTrace = Run-Cli 1 $persisted
         $nextTrace = Run-Cli 1 $persisted

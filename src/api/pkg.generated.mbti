@@ -10,6 +10,8 @@ pub fn add_disk_line(@core.ExternalRun, String) -> Unit
 
 pub fn add_trace_csv(CsvTraceInput, LookupCsv) -> Unit
 
+pub fn audit_event_totals_json(LookupCsv, LookupCsv, String) -> String
+
 pub fn check_mixed_descriptor_json(String) -> String
 
 pub fn classify_manifest_external(Bool, Int32, Bool, String, String, String, String, Bool) -> Int32

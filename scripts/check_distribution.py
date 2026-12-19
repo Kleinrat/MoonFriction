@@ -11,6 +11,12 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {
+    "scripts/events.mjs", "scripts/pair_audit.py", "scripts/pair_oracle.py", "scripts/replay_score_correction.py",
+    "scripts/check_grand_prix.py", "examples/pair-audit/grand-prix/datapackage.json", "docs/benchmarks/grand-prix.json",
+    "scripts/test_pair_audit.py", "src/core/event_audit.mbt", "src/api/event_audit.mbt",
+    "src/core/event_audit_wbtest.mbt", "docs/EVENT-AUDIT.md", "examples/pair-audit/protocol.json",
+    "examples/pair-audit/decisions.json", "examples/pair-audit/cuts.json", "examples/pair-audit/change.json",
+    "docs/benchmarks/event-calendar-2024-2026.json", "docs/benchmarks/event-calendar-duckdb.json",
     "scripts/lineage-state.mjs", "scripts/test_lineage_state.py", "scripts/benchmark_lineage_state.py",
     "docs/LINEAGE-STATE.md", "docs/benchmarks/lineage-state-0.44.3.jsonl",
     "src/core/lookup_projection.mbt", "scripts/lineage-external.mjs", "scripts/test_lineage_external.py",
@@ -110,6 +116,8 @@ def verify_unpacked(unpacked):
         [sys.executable, "scripts/test_csv_lineage.py"],
         [sys.executable, "scripts/test_lineage_external.py"],
         [sys.executable, "scripts/test_lineage_state.py"],
+        [sys.executable, "scripts/test_pair_audit.py"],
+        [sys.executable, "scripts/check_grand_prix.py"],
         ["node", "scripts/test_csv_parity.mjs"],
         # The full corruption suite exercises POSIX process interruption.
         (["node", "scripts/benchmark_shard_integrity.mjs", "--shards", "17", "--changes", "2"]

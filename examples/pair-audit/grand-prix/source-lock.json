@@ -1,0 +1,152 @@
+[
+  {
+    "race": "2025-01-australia",
+    "name": "src/data/seasons/2025/races/01-australia/race-results.yml",
+    "sha256": "5b73a0810090a3dad1b093f2872f5cf7c6cb75f489911c2b5d4723aaa19e7e88"
+  },
+  {
+    "race": "2025-02-china",
+    "name": "src/data/seasons/2025/races/02-china/race-results.yml",
+    "sha256": "dc9f8db55177ec642b9c50d329b3dd1a3b206c02a1b423450a790815fcacddad"
+  },
+  {
+    "race": "2025-03-japan",
+    "name": "src/data/seasons/2025/races/03-japan/race-results.yml",
+    "sha256": "7aed0d3e6ed65cd78615cb480ab60e3b988eadcbe77fa4b9e91b4a0ba3376a65"
+  },
+  {
+    "race": "2025-04-bahrain",
+    "name": "src/data/seasons/2025/races/04-bahrain/race-results.yml",
+    "sha256": "616364127583c5b2f387361a2b9381bb2d87db4ca3cb96676726cbe79f772d55"
+  },
+  {
+    "race": "2025-05-saudi-arabia",
+    "name": "src/data/seasons/2025/races/05-saudi-arabia/race-results.yml",
+    "sha256": "404c831ba3e6a893c90edc74cb9c6f4a4b5ac8280452f01875842e1c13f7fb1c"
+  },
+  {
+    "race": "2025-06-miami",
+    "name": "src/data/seasons/2025/races/06-miami/race-results.yml",
+    "sha256": "3250bd75a5648ec36b61984ed70df74baaede28e142da4febb2d46f01d32380d"
+  },
+  {
+    "race": "2025-07-emilia-romagna",
+    "name": "src/data/seasons/2025/races/07-emilia-romagna/race-results.yml",
+    "sha256": "259093a80792dceb6a70945bf5b05d4af7bab62d2a12187c66ce8e844356ca05"
+  },
+  {
+    "race": "2025-08-monaco",
+    "name": "src/data/seasons/2025/races/08-monaco/race-results.yml",
+    "sha256": "10377ed874c1a5e718e8378c1b1684c2f2802215c19ca80aed114a9c69af68ad"
+  },
+  {
+    "race": "2025-09-spain",
+    "name": "src/data/seasons/2025/races/09-spain/race-results.yml",
+    "sha256": "fce9ffa9d9920596ec249c5fc2a50d4a69d86b76019745eef6bd78deffe5632d"
+  },
+  {
+    "race": "2025-10-canada",
+    "name": "src/data/seasons/2025/races/10-canada/race-results.yml",
+    "sha256": "65765565f35f4aacea72461c2fd90ef683b936db59f232d3a70c2fc83613f00a"
+  },
+  {
+    "race": "2025-11-austria",
+    "name": "src/data/seasons/2025/races/11-austria/race-results.yml",
+    "sha256": "642a20f620c2295715eca758e2748d049ccd3f51c0e15543094d546400c7b071"
+  },
+  {
+    "race": "2025-12-great-britain",
+    "name": "src/data/seasons/2025/races/12-great-britain/race-results.yml",
+    "sha256": "196f0b2f902e61935f2ea86fdbddbc941e89af5bf0a0bd1d66ecc6fb0a70a889"
+  },
+  {
+    "race": "2025-13-belgium",
+    "name": "src/data/seasons/2025/races/13-belgium/race-results.yml",
+    "sha256": "56b0dba690c9446addb63a73f8268735a532a8147144b5c8d15a9e48a881cf23"
+  },
+  {
+    "race": "2025-14-hungary",
+    "name": "src/data/seasons/2025/races/14-hungary/race-results.yml",
+    "sha256": "505e2a6c85dc5b8e543c4a68de4ad2f089c2e42d5a2fea613eeeae59d69406e9"
+  },
+  {
+    "race": "2025-15-netherlands",
+    "name": "src/data/seasons/2025/races/15-netherlands/race-results.yml",
+    "sha256": "61f59f41b5396abbce68d6145ff83ddc3e0b77367db7523ec314a70f1466381c"
+  },
+  {
+    "race": "2025-16-italy",
+    "name": "src/data/seasons/2025/races/16-italy/race-results.yml",
+    "sha256": "d57ede4a510a0c34369767c08f8e1e4e52aeed74d78b90013782b5df1b418b0f"
+  },
+  {
+    "race": "2025-17-azerbaijan",
+    "name": "src/data/seasons/2025/races/17-azerbaijan/race-results.yml",
+    "sha256": "025301f9ab5728754daedd38c5d5aae1e5fa3046a73a1f8c7c6cf34b6a690a10"
+  },
+  {
+    "race": "2025-18-singapore",
+    "name": "src/data/seasons/2025/races/18-singapore/race-results.yml",
+    "sha256": "2cbb932e44c5f7058097bf7643350fd15ea5541d510a1f85668cf5e266409efd"
+  },
+  {
+    "race": "2025-19-united-states",
+    "name": "src/data/seasons/2025/races/19-united-states/race-results.yml",
+    "sha256": "93d34bf6e6edc4ec47e6efeae8946d4b18d6ae71fc0057b9c32c93e5a017e6fc"
+  },
+  {
+    "race": "2025-20-mexico",
+    "name": "src/data/seasons/2025/races/20-mexico/race-results.yml",
+    "sha256": "9384e0d928436b901ea615bb0f5d052149bf1d0c1c1bfa0d063ebffec23c8003"
+  },
+  {
+    "race": "2025-21-sao-paulo",
+    "name": "src/data/seasons/2025/races/21-sao-paulo/race-results.yml",
+    "sha256": "8f0f3ef871500b839786c30977e0a274a51b0f6245f542b2ebf37e67371ed36a"
+  },
+  {
+    "race": "2025-22-las-vegas",
+    "name": "src/data/seasons/2025/races/22-las-vegas/race-results.yml",
+    "sha256": "c48c300a58197fec0a153b4e648bb40c5d276372a08584889179cf871d5f4cc8"
+  },
+  {
+    "race": "2025-23-qatar",
+    "name": "src/data/seasons/2025/races/23-qatar/race-results.yml",
+    "sha256": "888da24d037796263a5cd118c6ef27efcbed0add18c2e003ce832a2f4e86bd70"
+  },
+  {
+    "race": "2025-24-abu-dhabi",
+    "name": "src/data/seasons/2025/races/24-abu-dhabi/race-results.yml",
+    "sha256": "f55343f7b8aa7094df3b1c8f6ee175246491db13f66fa2c685dca9e046b9e2dd"
+  },
+  {
+    "race": "2026-01-australia",
+    "name": "src/data/seasons/2026/races/01-australia/race-results.yml",
+    "sha256": "08c55a10556c05bf3090c6a0a4158f89f5169b2ac08a50a583c91f5962d0be3b"
+  },
+  {
+    "race": "2026-02-china",
+    "name": "src/data/seasons/2026/races/02-china/race-results.yml",
+    "sha256": "3993c7b714174ce541711ba8191ef388d9220f56f1d6189d0ce017c90df911c7"
+  },
+  {
+    "race": "2026-03-japan",
+    "name": "src/data/seasons/2026/races/03-japan/race-results.yml",
+    "sha256": "729bcf4a5687cff7adc3fc623c19e82663bacc8e6806347c36900b52e1cdb581"
+  },
+  {
+    "race": "2026-04-miami",
+    "name": "src/data/seasons/2026/races/04-miami/race-results.yml",
+    "sha256": "d9d1c0a9ce6cdd7e2f4eb932020f635e3c3daad3feab3cbee6d431844cf7035e"
+  },
+  {
+    "race": "2026-05-canada",
+    "name": "src/data/seasons/2026/races/05-canada/race-results.yml",
+    "sha256": "017225b6339ec181df6d870013b50b0c205c49cee4aebed7f9095491dfbf8ecb"
+  },
+  {
+    "race": "2026-06-monaco",
+    "name": "src/data/seasons/2026/races/06-monaco/race-results.yml",
+    "sha256": "65ff3aeab1c15b840d551bb69e790b9b315a51a2dd060b1c8e72ef3d20658b74"
+  }
+]

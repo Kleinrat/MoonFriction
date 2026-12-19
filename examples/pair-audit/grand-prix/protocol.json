@@ -1,0 +1,15 @@
+{
+  "id":"gp-score-check-v1",
+  "frozenUTC":"2026-12-19T16:27:40Z",
+  "type":"local retrospective rule lock, not third party preregistration",
+  "repository":"f1db/f1db",
+  "before":"969b1fd603d5c4788cebb36c103ef5a85dd757a7",
+  "after":"6231c114bff4119a28dd718e32a99bd67fe68702",
+  "selection":"all races in seasons 2025 and 2026 in the parent snapshot with race-results.yml, up to and including Monaco 2026. Take the first 10 classified ranks of the main race, each exactly once. Omit shorter races and incomplete or unreadable documents explicitly with reasons. No Sprint or championship tables.",
+  "rule":"Check (position, points) against one full-distance Grand Prix schedule. Never use corrected values as input for prediction. Unexpected mismatches are unlabelled and subject to review. Rate known controls separately.",
+  "points":[25,18,15,12,10,8,6,4,2,1],
+  "sources":["https://www.fia.com/sites/default/files/final_2026_media_kit.pdf#page=37","https://github.com/f1db/f1db/issues/136"],
+  "known":"2026 Monaco positions 6 and 7 were known before this check. The June corrected snapshot labels these two as positive, the eight unchanged ranks provide within-race controls. Later appeals are out of scope.",
+  "comparators":["positive unique rank and nonnegative integer checks only","Frictionless 5.21 with composite FK","MoonFriction grouped FK and external","DuckDB SQL","row count and snapshot delta, only after the fact"],
+  "metric":"Per-key comparisons. Report reviewed confusion counts, false alarm and missed fraction or null if denominator empty. Include independent races as unlabelled checks, never as all true negatives."
+}

@@ -1,0 +1,85 @@
+{
+  "resources": [
+    {
+      "name": "schedule",
+      "path": "schedule.csv",
+      "schema": {
+        "fields": [
+          {
+            "name": "position",
+            "type": "integer",
+            "constraints": {
+              "minimum": 1,
+              "maximum": 10,
+              "required": true
+            }
+          },
+          {
+            "name": "points",
+            "type": "integer",
+            "constraints": {
+              "minimum": 0,
+              "required": true
+            }
+          }
+        ],
+        "primaryKey": [
+          "position",
+          "points"
+        ]
+      }
+    },
+    {
+      "name": "races",
+      "path": "races.csv",
+      "schema": {
+        "fields": [
+          {
+            "name": "race",
+            "type": "string"
+          },
+          {
+            "name": "driverId",
+            "type": "string"
+          },
+          {
+            "name": "position",
+            "type": "integer",
+            "constraints": {
+              "minimum": 1,
+              "maximum": 10,
+              "required": true
+            }
+          },
+          {
+            "name": "points",
+            "type": "integer",
+            "constraints": {
+              "minimum": 0,
+              "required": true
+            }
+          }
+        ],
+        "primaryKey": [
+          "race",
+          "position"
+        ],
+        "foreignKeys": [
+          {
+            "fields": [
+              "position",
+              "points"
+            ],
+            "reference": {
+              "resource": "schedule",
+              "fields": [
+                "position",
+                "points"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

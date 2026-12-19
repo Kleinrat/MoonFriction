@@ -1,0 +1,7 @@
+# One fixture, two files, one corrected score
+
+The three short CSVs are unmodified record values selected by the exact key `2024-06-27, Uruguay, Bolivia` from [Mart Jürisoo’s international results](https://github.com/martj42/international_results), distributed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The CSV writer uses LF. The full upstream files, commit IDs, original physical line spans and SHA-256 digests are recorded in [change.json](change.json). The [upstream edit](https://github.com/martj42/international_results/commit/e2d26545024fa84c45b5d74d878f0a2632307428) changed the home total from 4 to 5. The [match report](https://copaamerica.com/en/news/uruguay-bolivia-victory-group-c-leader-darwin-pellistri) independently records the fifth goal. No article text or match media are redistributed.
+
+From the distribution root run `python3 scripts/replay_score_correction.py`. Use `--download` to rebuild the evidence from the two entire commits and compare the untouched scorer table.
+
+[protocol.json](protocol.json) freezes the retrospective calendar and three-month window. [cuts.json](cuts.json) pins the monthly source versions. [decisions.json](decisions.json) contains pre-outcome decisions. The score edit happened outside the window. This deliberately remains a negative result for short-term recovery. See [the complete method](../../docs/EVENT-AUDIT.md).

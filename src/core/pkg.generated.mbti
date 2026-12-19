@@ -11,6 +11,8 @@ import {
 // Values
 pub fn analyze_csv_evidence(LookupTable, LookupTable, Array[String], Array[String], Array[CsvEvidenceApproval], related? : CsvDependents) -> Result[CsvEvidenceReport, String]
 
+pub fn audit_event_totals(LookupTable, LookupTable, EventAuditRule) -> Result[EventAudit, String]
+
 pub fn cast_cell(String, FieldType, Array[String]) -> Result[Cell, String]
 
 pub fn cast_json_cell(@json.Json, FieldType, Array[String]) -> Result[Cell, String]
@@ -571,6 +573,40 @@ pub(all) struct Diagnostic {
 }
 
 type ErrorSample
+
+#derive(@json.ToJson)
+pub(all) struct EventAudit {
+  master_rows : Int32
+  event_rows : Int32
+  unkeyed_masters : Int32
+  unkeyed_events : Int32
+  ambiguous_keys : Int32
+  groups : Array[EventBalance]
+}
+pub fn EventAudit::is_clean(Self) -> Bool
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct EventAuditRule {
+  keys : Array[String]
+  references : Array[String]
+  parties : Array[String]
+  actor : String
+  totals : Array[String]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct EventBalance {
+  key : Array[String]
+  parents : Int32
+  events : Int32
+  parent_lines : (Int32, Int32)?
+  first_event_lines : (Int32, Int32)
+  first_unknown_lines : (Int32, Int32)?
+  unassigned : Int32
+  observed : Array[Int32]
+  declared : Array[Int32]
+  status : String
+}
 
 #derive(Eq, Hash, @debug.Debug)
 pub(all) struct ExactDecimal {

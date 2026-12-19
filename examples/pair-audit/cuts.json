@@ -1,0 +1,335 @@
+{
+  "tip": "ca84241bb3eed854a1956a2fab442fe4daad40dd",
+  "cuts": [
+    {
+      "month": "2024-01",
+      "commit": "cd1da0348b7a132a11cc4a6a27f54948b8f44ca8",
+      "utc": "2024-01-14T21:20:26+00:00",
+      "files": {
+        "results.csv": "52f7335c06e40e70cca40d81626c8b24395849a2242ef5b86c2ba7b722778da8",
+        "goalscorers.csv": "f394d38b41eb9e253e7137a1b8e732bdd6f994175b7e9705f8cfe2c6191e267e",
+        "shootouts.csv": "996a4710a32ffc0b40d9d82356b8f5ccfa3a9146b2074c5ddd630632c5649983"
+      }
+    },
+    {
+      "month": "2024-02",
+      "commit": "ce2eafd4ccf314e6d5bd4b30121b46bd89467410",
+      "utc": "2024-02-29T16:27:35+00:00",
+      "files": {
+        "results.csv": "6550efe52fb369660c5476e9aeb1fd959fcde8a3815ee72167e16bc18f26a194",
+        "goalscorers.csv": "5180eae22228b964762f2f122f4a1a8def9ad64cbac2797c4cebdf12da349d94",
+        "shootouts.csv": "f5174a5a4a6e7c0542b5dd87d9a56171e78863b00151d05df1c0f6ea4f48fccb"
+      }
+    },
+    {
+      "month": "2024-03",
+      "commit": "42bffae322b3dbdfd037a216021e1312740db160",
+      "utc": "2024-03-28T15:30:45+00:00",
+      "files": {
+        "results.csv": "ac44a3cdaccdbf843462327840856f79c068a833ff30001bc24f9a1f8502856b",
+        "goalscorers.csv": "5bcf0d6ef608178ed731cc00616f67026af8d013ad771f196368826dea261826",
+        "shootouts.csv": "69e63f4bd9fbfe2654697e6091e959a1dac5ebe8ddb6ce1ea1c4d40afd11a7b7"
+      }
+    },
+    {
+      "month": "2024-04",
+      "commit": "57d91d8fa422cf8d468b0dbc1ec08e8a49b3237c",
+      "utc": "2024-04-19T12:47:36+00:00",
+      "files": {
+        "results.csv": "6465e6d10d9a5fb794b127d33521b765d0820b9d6fc62d2bd403ced51d880c44",
+        "goalscorers.csv": "5bcf0d6ef608178ed731cc00616f67026af8d013ad771f196368826dea261826",
+        "shootouts.csv": "4d036ebc3ca1476d17164535e8cd8369a90c19efe6d566f409b7ce33f4777a26"
+      }
+    },
+    {
+      "month": "2024-05",
+      "commit": "61bf937b1da4413c933f7bd569dd0e132d74b174",
+      "utc": "2024-05-15T17:54:07+00:00",
+      "files": {
+        "results.csv": "ee568b9ae338a32a50f9efa935e759a9f9505ebf7c83601746fb2936f2702c53",
+        "goalscorers.csv": "5bcf0d6ef608178ed731cc00616f67026af8d013ad771f196368826dea261826",
+        "shootouts.csv": "8ec056f4020b07febaf6541e4af5cfb6e7c12393914a73118af34a09fecd9b06"
+      }
+    },
+    {
+      "month": "2024-06",
+      "commit": "ee5896bab7922cacf7839d7d696783effcbead2e",
+      "utc": "2024-06-30T13:58:14+00:00",
+      "files": {
+        "results.csv": "3e46ad99ba90a146567909eeed0aec159f2fa82ba17286c8bd305c030ac5215d",
+        "goalscorers.csv": "ea63ae4dc17221a2f1a7907dd0c606d392553afdfaec777f3a32d2e7ebde868d",
+        "shootouts.csv": "a39e47c7c3638139dc13d3f26cb36046a86488d6fd72b322a4ebde69c4cf75ae"
+      }
+    },
+    {
+      "month": "2024-07",
+      "commit": "e38d162ae0c187e76b1c298bea7972782c90ad76",
+      "utc": "2024-07-29T09:01:51+00:00",
+      "files": {
+        "results.csv": "a0913301339409f5fc9541ba1d54e48af83e80d9bd9b45ab020fe641a4806e95",
+        "goalscorers.csv": "2754a4a8bdfbacffd76041b1ea92e4e1ec831c5e408f120682b048a1294cdb04",
+        "shootouts.csv": "62786dc988d5fc0a65d91edf7ebbdafd535cc09f3d74c3931c3700d5cf471e81"
+      }
+    },
+    {
+      "month": "2024-08",
+      "commit": "e38d162ae0c187e76b1c298bea7972782c90ad76",
+      "utc": "2024-07-29T09:01:51+00:00",
+      "files": {
+        "results.csv": "a0913301339409f5fc9541ba1d54e48af83e80d9bd9b45ab020fe641a4806e95",
+        "goalscorers.csv": "2754a4a8bdfbacffd76041b1ea92e4e1ec831c5e408f120682b048a1294cdb04",
+        "shootouts.csv": "62786dc988d5fc0a65d91edf7ebbdafd535cc09f3d74c3931c3700d5cf471e81"
+      }
+    },
+    {
+      "month": "2024-09",
+      "commit": "168446551378f48f8ecdc3cc5c0555614dfd32fd",
+      "utc": "2024-09-12T20:14:09+00:00",
+      "files": {
+        "results.csv": "8fca0c3683a849052440d86c371470e62e624882cfe1851d6c7abe46a045b9bb",
+        "goalscorers.csv": "2754a4a8bdfbacffd76041b1ea92e4e1ec831c5e408f120682b048a1294cdb04",
+        "shootouts.csv": "aee3cc9810ccdc4a2b0e4a895bc53854c4a03bb2b5267e89e3119b915a143a10"
+      }
+    },
+    {
+      "month": "2024-10",
+      "commit": "d0da17813728b8d7b2d898dc60c5bc10dab5093a",
+      "utc": "2024-10-17T19:02:43+00:00",
+      "files": {
+        "results.csv": "f8ac476446d55afcb6293a927e4795601cb2a64ace73e7785bb084fb8ee5c31f",
+        "goalscorers.csv": "2754a4a8bdfbacffd76041b1ea92e4e1ec831c5e408f120682b048a1294cdb04",
+        "shootouts.csv": "aee3cc9810ccdc4a2b0e4a895bc53854c4a03bb2b5267e89e3119b915a143a10"
+      }
+    },
+    {
+      "month": "2024-11",
+      "commit": "11b6880de9e0f0c13ed7db3def772b200b023773",
+      "utc": "2024-11-20T19:59:52+00:00",
+      "files": {
+        "results.csv": "7068e0f07a5e63e92e33ef345d273abf88972e19ad2d2d67332ce13e009f6acc",
+        "goalscorers.csv": "2754a4a8bdfbacffd76041b1ea92e4e1ec831c5e408f120682b048a1294cdb04",
+        "shootouts.csv": "aee3cc9810ccdc4a2b0e4a895bc53854c4a03bb2b5267e89e3119b915a143a10"
+      }
+    },
+    {
+      "month": "2024-12",
+      "commit": "11b6880de9e0f0c13ed7db3def772b200b023773",
+      "utc": "2024-11-20T19:59:52+00:00",
+      "files": {
+        "results.csv": "7068e0f07a5e63e92e33ef345d273abf88972e19ad2d2d67332ce13e009f6acc",
+        "goalscorers.csv": "2754a4a8bdfbacffd76041b1ea92e4e1ec831c5e408f120682b048a1294cdb04",
+        "shootouts.csv": "aee3cc9810ccdc4a2b0e4a895bc53854c4a03bb2b5267e89e3119b915a143a10"
+      }
+    },
+    {
+      "month": "2025-01",
+      "commit": "0bd02d85a95cc98861c97346f5bc460376a0a82f",
+      "utc": "2025-01-23T23:23:52+00:00",
+      "files": {
+        "results.csv": "4f570038ea76943b6581dfaef620c6db3a8d286e4de1ced81d398d6adf3ab594",
+        "goalscorers.csv": "2754a4a8bdfbacffd76041b1ea92e4e1ec831c5e408f120682b048a1294cdb04",
+        "shootouts.csv": "4dcb60576bb506e47ad6d7450150d5c163ccdfd25b57967f5039b966b8efae27"
+      }
+    },
+    {
+      "month": "2025-02",
+      "commit": "0bd02d85a95cc98861c97346f5bc460376a0a82f",
+      "utc": "2025-01-23T23:23:52+00:00",
+      "files": {
+        "results.csv": "4f570038ea76943b6581dfaef620c6db3a8d286e4de1ced81d398d6adf3ab594",
+        "goalscorers.csv": "2754a4a8bdfbacffd76041b1ea92e4e1ec831c5e408f120682b048a1294cdb04",
+        "shootouts.csv": "4dcb60576bb506e47ad6d7450150d5c163ccdfd25b57967f5039b966b8efae27"
+      }
+    },
+    {
+      "month": "2025-03",
+      "commit": "7d77592fcd1ff8ffa68b1b2dc5910c38f7215eb4",
+      "utc": "2025-03-26T05:14:55+00:00",
+      "files": {
+        "results.csv": "486155b8c71ee3a368b589db315403d2707d17fc7fe22f80c4751a72ac2cbafe",
+        "goalscorers.csv": "2754a4a8bdfbacffd76041b1ea92e4e1ec831c5e408f120682b048a1294cdb04",
+        "shootouts.csv": "4dcb60576bb506e47ad6d7450150d5c163ccdfd25b57967f5039b966b8efae27"
+      }
+    },
+    {
+      "month": "2025-04",
+      "commit": "7d77592fcd1ff8ffa68b1b2dc5910c38f7215eb4",
+      "utc": "2025-03-26T05:14:55+00:00",
+      "files": {
+        "results.csv": "486155b8c71ee3a368b589db315403d2707d17fc7fe22f80c4751a72ac2cbafe",
+        "goalscorers.csv": "2754a4a8bdfbacffd76041b1ea92e4e1ec831c5e408f120682b048a1294cdb04",
+        "shootouts.csv": "4dcb60576bb506e47ad6d7450150d5c163ccdfd25b57967f5039b966b8efae27"
+      }
+    },
+    {
+      "month": "2025-05",
+      "commit": "7d77592fcd1ff8ffa68b1b2dc5910c38f7215eb4",
+      "utc": "2025-03-26T05:14:55+00:00",
+      "files": {
+        "results.csv": "486155b8c71ee3a368b589db315403d2707d17fc7fe22f80c4751a72ac2cbafe",
+        "goalscorers.csv": "2754a4a8bdfbacffd76041b1ea92e4e1ec831c5e408f120682b048a1294cdb04",
+        "shootouts.csv": "4dcb60576bb506e47ad6d7450150d5c163ccdfd25b57967f5039b966b8efae27"
+      }
+    },
+    {
+      "month": "2025-06",
+      "commit": "94b433e79dcd754754bf89bba5de4284d29a5ac2",
+      "utc": "2025-06-11T19:46:59+00:00",
+      "files": {
+        "results.csv": "b7554f1c1ef4d1dd125adfe58baa799bd7d59ca339dc0429261b526a989db4cc",
+        "goalscorers.csv": "2754a4a8bdfbacffd76041b1ea92e4e1ec831c5e408f120682b048a1294cdb04",
+        "shootouts.csv": "90755c5c7f8881585193ab6da4d70f1f284c46389f0adbd1e9281d944b8c4221"
+      }
+    },
+    {
+      "month": "2025-07",
+      "commit": "018ed5668cd1d049f25787e16c5dcabb5b2104f2",
+      "utc": "2025-07-07T15:24:25+00:00",
+      "files": {
+        "results.csv": "2470ce0bb601d63340bb61fa4f45af94879f983bf1eeea64ea8f830dbe8d79c4",
+        "goalscorers.csv": "55b40917791a17f5c0f57e3a637fb510fc9d401e93162e0c4a71c51342c1aa7e",
+        "shootouts.csv": "03e6c00766abac53cf6a305d0c2d5582af68cedea755f8c55375b9ef99dc5157"
+      }
+    },
+    {
+      "month": "2025-08",
+      "commit": "018ed5668cd1d049f25787e16c5dcabb5b2104f2",
+      "utc": "2025-07-07T15:24:25+00:00",
+      "files": {
+        "results.csv": "2470ce0bb601d63340bb61fa4f45af94879f983bf1eeea64ea8f830dbe8d79c4",
+        "goalscorers.csv": "55b40917791a17f5c0f57e3a637fb510fc9d401e93162e0c4a71c51342c1aa7e",
+        "shootouts.csv": "03e6c00766abac53cf6a305d0c2d5582af68cedea755f8c55375b9ef99dc5157"
+      }
+    },
+    {
+      "month": "2025-09",
+      "commit": "1684b6447fc4d6be203b78705200a512bea49091",
+      "utc": "2025-09-13T14:41:32+00:00",
+      "files": {
+        "results.csv": "4ad70f48eb8b7a634f8dc9d563651b7c3adc2a1725b86d8e80e70f0f2be0c293",
+        "goalscorers.csv": "55b40917791a17f5c0f57e3a637fb510fc9d401e93162e0c4a71c51342c1aa7e",
+        "shootouts.csv": "45302303a1c2f3495bddba6c9c652a9e69a633c44b73fc30fd037c589eb6a951"
+      }
+    },
+    {
+      "month": "2025-10",
+      "commit": "e80f9e1be0d12fa065359233314a7fe876b4efd8",
+      "utc": "2025-10-15T11:36:40+00:00",
+      "files": {
+        "results.csv": "dec3f1af625e0e964326a54a6d3a9b350540df89ec730019b4ed73349f6f9b88",
+        "goalscorers.csv": "55b40917791a17f5c0f57e3a637fb510fc9d401e93162e0c4a71c51342c1aa7e",
+        "shootouts.csv": "45302303a1c2f3495bddba6c9c652a9e69a633c44b73fc30fd037c589eb6a951"
+      }
+    },
+    {
+      "month": "2025-11",
+      "commit": "5f4e43ba4ae16802fc54c96eece142f858bf69bc",
+      "utc": "2025-11-20T03:42:13+00:00",
+      "files": {
+        "results.csv": "13c8ca396d1cead246f2826b1ec691b3fea4a8465d2c3ac578170fe7df21c39c",
+        "goalscorers.csv": "55b40917791a17f5c0f57e3a637fb510fc9d401e93162e0c4a71c51342c1aa7e",
+        "shootouts.csv": "d348d8ea32300709a83704ad3272ffb4f386b21712e81ad51209bfe0642bbcae"
+      }
+    },
+    {
+      "month": "2025-12",
+      "commit": "7daeeebac0b5a9b80c7d77f26c7a50db774f1b01",
+      "utc": "2025-12-19T21:40:32+00:00",
+      "files": {
+        "results.csv": "6648eca127f625f59e136f4d59a61957c23d02fc3415270f2e2656f234e02ef7",
+        "goalscorers.csv": "55b40917791a17f5c0f57e3a637fb510fc9d401e93162e0c4a71c51342c1aa7e",
+        "shootouts.csv": "2b353b3f82b532cb60268eb11f0a2270d7a2b49bad1642b21b4cf3ad710e8bbf"
+      }
+    },
+    {
+      "month": "2026-01",
+      "commit": "7b0fb62273c168e5523d75105c4aae5fcd045909",
+      "utc": "2026-01-31T12:59:23+00:00",
+      "files": {
+        "results.csv": "0a20d2e367747afbe19982a91001c3f8f9369cf872696322bdefdc9ef1d6e0a5",
+        "goalscorers.csv": "803943bfa0e1f01872f1d45ae3a33497bf5f0c575704151f2f9fb27417cde33b",
+        "shootouts.csv": "b89063fc5b790e194a368d0ad125e6c57f5d06708ce4a17667ff2de9d91cd76b"
+      }
+    },
+    {
+      "month": "2026-02",
+      "commit": "f81786ae61de9694fcaf731e4a30f81c62fff828",
+      "utc": "2026-02-02T01:28:34+00:00",
+      "files": {
+        "results.csv": "5434d20bd7256d4a47f0c1278fd4acb22040dcd26a811224b7d0cf47f9b9bf56",
+        "goalscorers.csv": "ce500d418a804e56c7a2844e64279272d326924543ad8382d52c5040e1736132",
+        "shootouts.csv": "b89063fc5b790e194a368d0ad125e6c57f5d06708ce4a17667ff2de9d91cd76b"
+      }
+    },
+    {
+      "month": "2026-03",
+      "commit": "f81786ae61de9694fcaf731e4a30f81c62fff828",
+      "utc": "2026-02-02T01:28:34+00:00",
+      "files": {
+        "results.csv": "5434d20bd7256d4a47f0c1278fd4acb22040dcd26a811224b7d0cf47f9b9bf56",
+        "goalscorers.csv": "ce500d418a804e56c7a2844e64279272d326924543ad8382d52c5040e1736132",
+        "shootouts.csv": "b89063fc5b790e194a368d0ad125e6c57f5d06708ce4a17667ff2de9d91cd76b"
+      }
+    },
+    {
+      "month": "2026-04",
+      "commit": "4697576ca46b459d567db08fe1576f960f522f7e",
+      "utc": "2026-04-28T11:52:44+00:00",
+      "files": {
+        "results.csv": "30b8b0254bb069c99ad50875548541ed35eb30bc515d46f1eb6c00ab4520153c",
+        "goalscorers.csv": "10239ad6a0b6a1e3a74846116d52eff3ff3bb0338c0787e619dbdd1120581e4b",
+        "shootouts.csv": "258b8d3ae894ec1d27f3ac60e869f80c150a0064a37d16c73f4c4d218298c339"
+      }
+    },
+    {
+      "month": "2026-05",
+      "commit": "d903138662b44ba5a31fcfd86ffc111ba8c313fa",
+      "utc": "2026-05-12T22:09:25+00:00",
+      "files": {
+        "results.csv": "0c85af9c58a015294a70a2e83520f00fdf7bf4739efaa43b5a3f6027ebde73e8",
+        "goalscorers.csv": "10239ad6a0b6a1e3a74846116d52eff3ff3bb0338c0787e619dbdd1120581e4b",
+        "shootouts.csv": "258b8d3ae894ec1d27f3ac60e869f80c150a0064a37d16c73f4c4d218298c339"
+      }
+    },
+    {
+      "month": "2026-06",
+      "commit": "962759643943c58314ca84fee3ba6c10f1e41d35",
+      "utc": "2026-06-30T07:17:51+00:00",
+      "files": {
+        "results.csv": "1b1c7b364ca9f211f8f45f5e11e2ef801c0355e037760dd49d7b0001f21736bd",
+        "goalscorers.csv": "e7feff0a2f78d2fea2da6eb64e7b2aa0f7cf15810084e2e75ad4a2ae7ad7973b",
+        "shootouts.csv": "03eb62a8703b576d92106f82049c1410231242ee1c082f8b744a2eb650246156"
+      }
+    },
+    {
+      "month": "2026-07",
+      "commit": "65d212aac5deec5157071dcf6e9b05fce0223c84",
+      "utc": "2026-07-31T20:26:24+00:00",
+      "files": {
+        "results.csv": "100afa17b2258ffcc0e9ef9612e374c5349e2b9390ec450b72147d4643c42070",
+        "goalscorers.csv": "e8b9b468e9fe30f1f92e82a66312af980b83fdeb5eb411497097a850748b8815",
+        "shootouts.csv": "2acdc95fdad14f5f17200150a1a4a5fa6c2ccf57d31c8b4f61a2c7d9c0493113"
+      }
+    },
+    {
+      "month": "2026-08",
+      "commit": "394fe81893b062fbc2cf6257e988ac7cc4c039a1",
+      "utc": "2026-08-26T21:56:21+00:00",
+      "files": {
+        "results.csv": "df35268f8fc341ff7fb93d448b4e40356676ac35300a6b4461fd199a99ac1514",
+        "goalscorers.csv": "38cbc8007fb4aef7dd9f57e354623dca2abaf03a859530565ccf368e86a9f614",
+        "shootouts.csv": "2acdc95fdad14f5f17200150a1a4a5fa6c2ccf57d31c8b4f61a2c7d9c0493113"
+      }
+    },
+    {
+      "month": "2026-09",
+      "commit": "394fe81893b062fbc2cf6257e988ac7cc4c039a1",
+      "utc": "2026-08-26T21:56:21+00:00",
+      "files": {
+        "results.csv": "df35268f8fc341ff7fb93d448b4e40356676ac35300a6b4461fd199a99ac1514",
+        "goalscorers.csv": "38cbc8007fb4aef7dd9f57e354623dca2abaf03a859530565ccf368e86a9f614",
+        "shootouts.csv": "2acdc95fdad14f5f17200150a1a4a5fa6c2ccf57d31c8b4f61a2c7d9c0493113"
+      }
+    }
+  ]
+}

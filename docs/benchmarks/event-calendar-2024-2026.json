@@ -1,0 +1,1260 @@
+{
+  "protocol": "2934f8e6e3466f2ab26f79fb5b244c913d1076fb88c1ee1b96325dd8ab9dbcc8",
+  "decisions_sha256": "319cee3ef7a7ae433a60221beddefef03c64d9cc8edd7bcdb51c8d350f2eb11c",
+  "calendar": 33,
+  "distinct_commits": 25,
+  "observations": [
+    {
+      "month": "2024-01",
+      "states_sha256": "58220f84155bdeef7e69963a67413b94bc2b7cc71ebf6a8455437a357826ca31",
+      "records": [
+        45315,
+        43189,
+        562
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 2,
+      "states": {
+        "goal_parent/ok": 13986,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 561,
+        "total/flag": 12,
+        "total/ok": 13974,
+        "winner/ok": 561,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2024-02",
+      "states_sha256": "9c79e52c5b6320690583e20fccd7403dc4628a0a008a38edb1ec11cbbd212024",
+      "records": [
+        46288,
+        44090,
+        599
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 3,
+      "states": {
+        "goal_parent/ok": 14280,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 598,
+        "total/ok": 14280,
+        "winner/ok": 598,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2024-03",
+      "states_sha256": "a39efda55b57a89a7096ce77f3f637969449bc0070fef2c937aa7c09334840db",
+      "records": [
+        46442,
+        44119,
+        605
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 3,
+      "states": {
+        "goal_parent/ok": 14287,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 604,
+        "total/ok": 14287,
+        "winner/ok": 604,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2024-04",
+      "states_sha256": "3bd02f7d1363e2762fbffb6c09aa63cb56d0c024bcf10a1971d978fad7fba948",
+      "records": [
+        46484,
+        44119,
+        613
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 3,
+      "states": {
+        "goal_parent/ok": 14287,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 612,
+        "total/ok": 14287,
+        "winner/ok": 612,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2024-05",
+      "states_sha256": "655e9905e51be9002b528e6590c4b1d6833a633b6a217c21edbf41c4c7d62971",
+      "records": [
+        47126,
+        44119,
+        636
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 26,
+      "states": {
+        "goal_parent/ok": 14287,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 635,
+        "total/ok": 14287,
+        "winner/ok": 635,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2024-06",
+      "states_sha256": "4048b4d1b87696712b6725d75e7fefbfbf68065f9661bb2bb3dcfb748f9a512e",
+      "records": [
+        47381,
+        44300,
+        637
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 25,
+      "states": {
+        "goal_parent/ok": 14353,
+        "shootout_parent/flag": 2,
+        "shootout_parent/ok": 635,
+        "total/flag": 1,
+        "total/ok": 14352,
+        "winner/ok": 635,
+        "winner/unknown": 2
+      }
+    },
+    {
+      "month": "2024-07",
+      "states_sha256": "ec5b2b99be7a0c000181bbb9ceea4f8c0a48f588e437efda909ba6c17b49dc93",
+      "records": [
+        47401,
+        44362,
+        644
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 20,
+      "states": {
+        "goal_parent/ok": 14376,
+        "shootout_parent/flag": 2,
+        "shootout_parent/ok": 642,
+        "total/flag": 1,
+        "total/ok": 14375,
+        "winner/ok": 642,
+        "winner/unknown": 2
+      }
+    },
+    {
+      "month": "2024-08",
+      "states_sha256": "ec5b2b99be7a0c000181bbb9ceea4f8c0a48f588e437efda909ba6c17b49dc93",
+      "records": [
+        47401,
+        44362,
+        644
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 20,
+      "states": {
+        "goal_parent/ok": 14376,
+        "shootout_parent/flag": 2,
+        "shootout_parent/ok": 642,
+        "total/flag": 1,
+        "total/ok": 14375,
+        "winner/ok": 642,
+        "winner/unknown": 2
+      }
+    },
+    {
+      "month": "2024-09",
+      "states_sha256": "a12e47c2ad90225c8a0b3d0bd454b58e803484fd6951dc0abf1dad3f750fe63d",
+      "records": [
+        47598,
+        44362,
+        645
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 20,
+      "states": {
+        "goal_parent/ok": 14376,
+        "shootout_parent/flag": 2,
+        "shootout_parent/ok": 643,
+        "total/flag": 1,
+        "total/ok": 14375,
+        "winner/ok": 643,
+        "winner/unknown": 2
+      }
+    },
+    {
+      "month": "2024-10",
+      "states_sha256": "a12e47c2ad90225c8a0b3d0bd454b58e803484fd6951dc0abf1dad3f750fe63d",
+      "records": [
+        47777,
+        44362,
+        645
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 20,
+      "states": {
+        "goal_parent/ok": 14376,
+        "shootout_parent/flag": 2,
+        "shootout_parent/ok": 643,
+        "total/flag": 1,
+        "total/ok": 14375,
+        "winner/ok": 643,
+        "winner/unknown": 2
+      }
+    },
+    {
+      "month": "2024-11",
+      "states_sha256": "a12e47c2ad90225c8a0b3d0bd454b58e803484fd6951dc0abf1dad3f750fe63d",
+      "records": [
+        47917,
+        44362,
+        645
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 20,
+      "states": {
+        "goal_parent/ok": 14376,
+        "shootout_parent/flag": 2,
+        "shootout_parent/ok": 643,
+        "total/flag": 1,
+        "total/ok": 14375,
+        "winner/ok": 643,
+        "winner/unknown": 2
+      }
+    },
+    {
+      "month": "2024-12",
+      "states_sha256": "a12e47c2ad90225c8a0b3d0bd454b58e803484fd6951dc0abf1dad3f750fe63d",
+      "records": [
+        47917,
+        44362,
+        645
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 20,
+      "states": {
+        "goal_parent/ok": 14376,
+        "shootout_parent/flag": 2,
+        "shootout_parent/ok": 643,
+        "total/flag": 1,
+        "total/ok": 14375,
+        "winner/ok": 643,
+        "winner/unknown": 2
+      }
+    },
+    {
+      "month": "2025-01",
+      "states_sha256": "05b8c5b6d26c3f67aff3fc419cee2bab332c0979c662f1af799a12a673b63782",
+      "records": [
+        47980,
+        44362,
+        645
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 20,
+      "states": {
+        "goal_parent/ok": 14376,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 644,
+        "total/flag": 1,
+        "total/ok": 14375,
+        "winner/flag": 1,
+        "winner/ok": 643,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2025-02",
+      "states_sha256": "05b8c5b6d26c3f67aff3fc419cee2bab332c0979c662f1af799a12a673b63782",
+      "records": [
+        47980,
+        44362,
+        645
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 20,
+      "states": {
+        "goal_parent/ok": 14376,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 644,
+        "total/flag": 1,
+        "total/ok": 14375,
+        "winner/flag": 1,
+        "winner/ok": 643,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2025-03",
+      "states_sha256": "714f755742572bb092b1a3140a90caa128b963e0481a6fe0ab937252852bd80e",
+      "records": [
+        48207,
+        44362,
+        645
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 20,
+      "states": {
+        "goal_parent/flag": 7,
+        "goal_parent/ok": 14369,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 644,
+        "total/flag": 1,
+        "total/ok": 14368,
+        "total/unknown": 7,
+        "winner/flag": 1,
+        "winner/ok": 643,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2025-04",
+      "states_sha256": "714f755742572bb092b1a3140a90caa128b963e0481a6fe0ab937252852bd80e",
+      "records": [
+        48207,
+        44362,
+        645
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 20,
+      "states": {
+        "goal_parent/flag": 7,
+        "goal_parent/ok": 14369,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 644,
+        "total/flag": 1,
+        "total/ok": 14368,
+        "total/unknown": 7,
+        "winner/flag": 1,
+        "winner/ok": 643,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2025-05",
+      "states_sha256": "714f755742572bb092b1a3140a90caa128b963e0481a6fe0ab937252852bd80e",
+      "records": [
+        48207,
+        44362,
+        645
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 20,
+      "states": {
+        "goal_parent/flag": 7,
+        "goal_parent/ok": 14369,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 644,
+        "total/flag": 1,
+        "total/ok": 14368,
+        "total/unknown": 7,
+        "winner/flag": 1,
+        "winner/ok": 643,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2025-06",
+      "states_sha256": "7bcd0dbaf9a9e0608c592e4c5e414220ed5dbe758fc540ad3f08b44f5a8f9357",
+      "records": [
+        48335,
+        44362,
+        647
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 3,
+      "states": {
+        "goal_parent/flag": 7,
+        "goal_parent/ok": 14369,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 646,
+        "total/flag": 1,
+        "total/ok": 14368,
+        "total/unknown": 7,
+        "winner/flag": 1,
+        "winner/ok": 645,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2025-07",
+      "states_sha256": "fe4a9974c36919ab1f65d6e85071c2093ebca07a2455007048b0de91569ae49b",
+      "records": [
+        48366,
+        44447,
+        650
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 3,
+      "states": {
+        "goal_parent/flag": 7,
+        "goal_parent/ok": 14397,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 649,
+        "total/flag": 1,
+        "total/ok": 14396,
+        "total/unknown": 7,
+        "winner/flag": 1,
+        "winner/ok": 648,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2025-08",
+      "states_sha256": "fe4a9974c36919ab1f65d6e85071c2093ebca07a2455007048b0de91569ae49b",
+      "records": [
+        48366,
+        44447,
+        650
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 3,
+      "states": {
+        "goal_parent/flag": 7,
+        "goal_parent/ok": 14397,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 649,
+        "total/flag": 1,
+        "total/ok": 14396,
+        "total/unknown": 7,
+        "winner/flag": 1,
+        "winner/ok": 648,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2025-09",
+      "states_sha256": "b416c3df86035a40f19d6bcdde99ee16913f8ba6982550130550e32678981ec9",
+      "records": [
+        48532,
+        44447,
+        653
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 3,
+      "states": {
+        "goal_parent/flag": 7,
+        "goal_parent/ok": 14397,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 652,
+        "total/flag": 1,
+        "total/ok": 14396,
+        "total/unknown": 7,
+        "winner/flag": 1,
+        "winner/ok": 651,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2025-10",
+      "states_sha256": "b416c3df86035a40f19d6bcdde99ee16913f8ba6982550130550e32678981ec9",
+      "records": [
+        48673,
+        44447,
+        653
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 3,
+      "states": {
+        "goal_parent/flag": 7,
+        "goal_parent/ok": 14397,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 652,
+        "total/flag": 1,
+        "total/ok": 14396,
+        "total/unknown": 7,
+        "winner/flag": 1,
+        "winner/ok": 651,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2025-11",
+      "states_sha256": "f376cfc8985c370396e987cab384dfd3be6a70fab6abd1624aaeafff934ac48a",
+      "records": [
+        48850,
+        44447,
+        657
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 3,
+      "states": {
+        "goal_parent/flag": 7,
+        "goal_parent/ok": 14397,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 656,
+        "total/flag": 1,
+        "total/ok": 14396,
+        "total/unknown": 7,
+        "winner/flag": 1,
+        "winner/ok": 655,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2025-12",
+      "states_sha256": "3f26545c6b1df169bfa98fd6e5ba03b141f3a34e558008fa07464319b8fefdcb",
+      "records": [
+        48891,
+        44447,
+        662
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 3,
+      "states": {
+        "goal_parent/flag": 7,
+        "goal_parent/ok": 14397,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 661,
+        "total/flag": 1,
+        "total/ok": 14396,
+        "total/unknown": 7,
+        "winner/flag": 1,
+        "winner/ok": 660,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2026-01",
+      "states_sha256": "300339ed9475ff3728625fbf08f4e2e8fbb634085ea8f182d649a30b917039f1",
+      "records": [
+        48949,
+        44568,
+        665
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 3,
+      "states": {
+        "goal_parent/flag": 10,
+        "goal_parent/ok": 14441,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 664,
+        "total/flag": 1,
+        "total/ok": 14440,
+        "total/unknown": 10,
+        "winner/flag": 1,
+        "winner/ok": 663,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2026-02",
+      "states_sha256": "f8915cdc207b4bb8062065feca3b43a3f2413c74e6f1d0773ba7892e74862a80",
+      "records": [
+        49071,
+        47555,
+        665
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 1,
+      "states": {
+        "goal_parent/ok": 15425,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 664,
+        "total/ok": 15425,
+        "winner/flag": 1,
+        "winner/ok": 663,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2026-03",
+      "states_sha256": "f8915cdc207b4bb8062065feca3b43a3f2413c74e6f1d0773ba7892e74862a80",
+      "records": [
+        49071,
+        47555,
+        665
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 1,
+      "states": {
+        "goal_parent/ok": 15425,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 664,
+        "total/ok": 15425,
+        "winner/flag": 1,
+        "winner/ok": 663,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2026-04",
+      "states_sha256": "045ca2e9e48d8d677564147d74cf7670c5b108f64909dc9ab196c22efe129bf9",
+      "records": [
+        49328,
+        47601,
+        677
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 1,
+      "states": {
+        "goal_parent/ok": 15440,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 676,
+        "total/ok": 15440,
+        "winner/ok": 676,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2026-05",
+      "states_sha256": "045ca2e9e48d8d677564147d74cf7670c5b108f64909dc9ab196c22efe129bf9",
+      "records": [
+        49329,
+        47601,
+        677
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 1,
+      "states": {
+        "goal_parent/ok": 15440,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 676,
+        "total/ok": 15440,
+        "winner/ok": 676,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2026-06",
+      "states_sha256": "4466fde06e485f850bb8581dd0092fbb5929a6c228f45d1550f128dfc6595b6f",
+      "records": [
+        49494,
+        47829,
+        680
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 2,
+      "states": {
+        "goal_parent/ok": 15513,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 679,
+        "total/ok": 15513,
+        "winner/ok": 679,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2026-07",
+      "states_sha256": "66c43288fa31bca0a77218189469d0bfd736984d31a8f525d9bf11731d1c86db",
+      "records": [
+        49520,
+        47914,
+        683
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 1,
+      "states": {
+        "goal_parent/ok": 15540,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 682,
+        "total/ok": 15540,
+        "winner/ok": 682,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2026-08",
+      "states_sha256": "66c43288fa31bca0a77218189469d0bfd736984d31a8f525d9bf11731d1c86db",
+      "records": [
+        49547,
+        47914,
+        683
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 1,
+      "states": {
+        "goal_parent/ok": 15540,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 682,
+        "total/ok": 15540,
+        "winner/ok": 682,
+        "winner/unknown": 1
+      }
+    },
+    {
+      "month": "2026-09",
+      "states_sha256": "66c43288fa31bca0a77218189469d0bfd736984d31a8f525d9bf11731d1c86db",
+      "records": [
+        49547,
+        47914,
+        683
+      ],
+      "unkeyed": [
+        0,
+        0,
+        0
+      ],
+      "ambiguous": 1,
+      "states": {
+        "goal_parent/ok": 15540,
+        "shootout_parent/flag": 1,
+        "shootout_parent/ok": 682,
+        "total/ok": 15540,
+        "winner/ok": 682,
+        "winner/unknown": 1
+      }
+    }
+  ],
+  "outcomes": {
+    "persistent": 11,
+    "unknown": 3
+  },
+  "scores": {
+    "flag": {
+      "tp": 0,
+      "fp": 11,
+      "tn": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": null,
+      "specificity": 0.0,
+      "months": {}
+    },
+    "all": {
+      "tp": 0,
+      "fp": 11,
+      "tn": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": null,
+      "specificity": 0.0,
+      "months": {}
+    }
+  },
+  "incidents": [
+    {
+      "action": "flag",
+      "declared": [],
+      "detail_lines": [
+        616,
+        616
+      ],
+      "events": 1,
+      "key": [
+        "shootout_parent",
+        "2023-07-13",
+        "Åland",
+        "Falkland Islands"
+      ],
+      "master_lines": null,
+      "observed": [],
+      "parents": 0,
+      "start": 5,
+      "status": "orphan",
+      "month": "2024-06",
+      "outcome": "persistent",
+      "months": null,
+      "followup": [
+        "flag",
+        "flag",
+        "flag"
+      ]
+    },
+    {
+      "action": "flag",
+      "declared": [
+        4,
+        0
+      ],
+      "detail_lines": [
+        44274,
+        44274
+      ],
+      "events": 5,
+      "key": [
+        "total",
+        "2024-06-27",
+        "Uruguay",
+        "Bolivia"
+      ],
+      "master_lines": [
+        47347,
+        47347
+      ],
+      "observed": [
+        5,
+        0
+      ],
+      "parents": 1,
+      "start": 5,
+      "status": "excess",
+      "month": "2024-06",
+      "outcome": "persistent",
+      "months": null,
+      "followup": [
+        "flag",
+        "flag",
+        "flag"
+      ]
+    },
+    {
+      "action": "flag",
+      "declared": [],
+      "detail_lines": [
+        616,
+        616
+      ],
+      "events": 1,
+      "key": [
+        "winner",
+        "2023-07-13",
+        "Åland Islands",
+        "Falkland Islands"
+      ],
+      "master_lines": [
+        46232,
+        46232
+      ],
+      "observed": [
+        0,
+        0
+      ],
+      "parents": 1,
+      "start": 12,
+      "status": "unknown_actor",
+      "month": "2025-01",
+      "outcome": "persistent",
+      "months": null,
+      "followup": [
+        "flag",
+        "flag",
+        "flag"
+      ]
+    },
+    {
+      "action": "flag",
+      "declared": [],
+      "detail_lines": [
+        117,
+        117
+      ],
+      "events": 3,
+      "key": [
+        "goal_parent",
+        "1922-10-22",
+        "Brazil",
+        "Paraguay"
+      ],
+      "master_lines": null,
+      "observed": [],
+      "parents": 0,
+      "start": 14,
+      "status": "orphan",
+      "month": "2025-03",
+      "outcome": "persistent",
+      "months": null,
+      "followup": [
+        "flag",
+        "flag",
+        "flag"
+      ]
+    },
+    {
+      "action": "flag",
+      "declared": [],
+      "detail_lines": [
+        13726,
+        13726
+      ],
+      "events": 2,
+      "key": [
+        "goal_parent",
+        "1993-03-24",
+        "Cyprus",
+        "Czech Republic"
+      ],
+      "master_lines": null,
+      "observed": [],
+      "parents": 0,
+      "start": 14,
+      "status": "orphan",
+      "month": "2025-03",
+      "outcome": "persistent",
+      "months": null,
+      "followup": [
+        "flag",
+        "flag",
+        "flag"
+      ]
+    },
+    {
+      "action": "flag",
+      "declared": [],
+      "detail_lines": [
+        13890,
+        13890
+      ],
+      "events": 2,
+      "key": [
+        "goal_parent",
+        "1993-04-28",
+        "Czech Republic",
+        "Wales"
+      ],
+      "master_lines": null,
+      "observed": [],
+      "parents": 0,
+      "start": 14,
+      "status": "orphan",
+      "month": "2025-03",
+      "outcome": "persistent",
+      "months": null,
+      "followup": [
+        "flag",
+        "flag",
+        "flag"
+      ]
+    },
+    {
+      "action": "flag",
+      "declared": [],
+      "detail_lines": [
+        14143,
+        14143
+      ],
+      "events": 7,
+      "key": [
+        "goal_parent",
+        "1993-06-02",
+        "Czech Republic",
+        "Romania"
+      ],
+      "master_lines": null,
+      "observed": [],
+      "parents": 0,
+      "start": 14,
+      "status": "orphan",
+      "month": "2025-03",
+      "outcome": "persistent",
+      "months": null,
+      "followup": [
+        "flag",
+        "flag",
+        "flag"
+      ]
+    },
+    {
+      "action": "flag",
+      "declared": [],
+      "detail_lines": [
+        14240,
+        14240
+      ],
+      "events": 3,
+      "key": [
+        "goal_parent",
+        "1993-06-16",
+        "Faroe Islands",
+        "Czech Republic"
+      ],
+      "master_lines": null,
+      "observed": [],
+      "parents": 0,
+      "start": 14,
+      "status": "orphan",
+      "month": "2025-03",
+      "outcome": "persistent",
+      "months": null,
+      "followup": [
+        "flag",
+        "flag",
+        "flag"
+      ]
+    },
+    {
+      "action": "flag",
+      "declared": [],
+      "detail_lines": [
+        14565,
+        14565
+      ],
+      "events": 4,
+      "key": [
+        "goal_parent",
+        "1993-09-08",
+        "Wales",
+        "Czech Republic"
+      ],
+      "master_lines": null,
+      "observed": [],
+      "parents": 0,
+      "start": 14,
+      "status": "orphan",
+      "month": "2025-03",
+      "outcome": "persistent",
+      "months": null,
+      "followup": [
+        "flag",
+        "flag",
+        "flag"
+      ]
+    },
+    {
+      "action": "flag",
+      "declared": [],
+      "detail_lines": [
+        14684,
+        14684
+      ],
+      "events": 3,
+      "key": [
+        "goal_parent",
+        "1993-10-27",
+        "Czech Republic",
+        "Cyprus"
+      ],
+      "master_lines": null,
+      "observed": [],
+      "parents": 0,
+      "start": 14,
+      "status": "orphan",
+      "month": "2025-03",
+      "outcome": "persistent",
+      "months": null,
+      "followup": [
+        "flag",
+        "flag",
+        "flag"
+      ]
+    },
+    {
+      "action": "flag",
+      "declared": [],
+      "detail_lines": [
+        44401,
+        44401
+      ],
+      "events": 1,
+      "key": [
+        "goal_parent",
+        "2025-06-19",
+        "Saudi Arabia",
+        "United States"
+      ],
+      "master_lines": null,
+      "observed": [],
+      "parents": 0,
+      "start": 18,
+      "status": "orphan",
+      "month": "2025-07",
+      "outcome": "persistent",
+      "months": null,
+      "followup": [
+        "flag",
+        "flag",
+        "flag"
+      ]
+    },
+    {
+      "action": "flag",
+      "declared": [],
+      "detail_lines": [
+        44502,
+        44502
+      ],
+      "events": 3,
+      "key": [
+        "goal_parent",
+        "2025-12-29",
+        "Zambia",
+        "Morocco"
+      ],
+      "master_lines": null,
+      "observed": [],
+      "parents": 0,
+      "start": 24,
+      "status": "orphan",
+      "month": "2026-01",
+      "outcome": "unknown",
+      "months": null,
+      "followup": [
+        "absent",
+        "absent",
+        "absent"
+      ]
+    },
+    {
+      "action": "flag",
+      "declared": [],
+      "detail_lines": [
+        44558,
+        44558
+      ],
+      "events": 2,
+      "key": [
+        "goal_parent",
+        "2026-01-09",
+        "Cameroon",
+        "Morocco"
+      ],
+      "master_lines": null,
+      "observed": [],
+      "parents": 0,
+      "start": 24,
+      "status": "orphan",
+      "month": "2026-01",
+      "outcome": "unknown",
+      "months": null,
+      "followup": [
+        "absent",
+        "absent",
+        "absent"
+      ]
+    },
+    {
+      "action": "flag",
+      "declared": [],
+      "detail_lines": [
+        44569,
+        44569
+      ],
+      "events": 1,
+      "key": [
+        "goal_parent",
+        "2026-01-18",
+        "Senegal",
+        "Morocco"
+      ],
+      "master_lines": null,
+      "observed": [],
+      "parents": 0,
+      "start": 24,
+      "status": "orphan",
+      "month": "2026-01",
+      "outcome": "unknown",
+      "months": null,
+      "followup": [
+        "absent",
+        "absent",
+        "absent"
+      ]
+    }
+  ]
+}

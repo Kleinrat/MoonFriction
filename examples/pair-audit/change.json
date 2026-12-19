@@ -1,0 +1,91 @@
+{
+  "upstream": "https://github.com/martj42/international_results/commit/e2d26545024fa84c45b5d74d878f0a2632307428",
+  "match": "https://copaamerica.com/en/news/uruguay-bolivia-victory-group-c-leader-darwin-pellistri",
+  "license": "Mart Jürisoo / international_results · CC0 1.0 · https://creativecommons.org/publicdomain/zero/1.0/",
+  "sources": [
+    {
+      "commit": "c19881b46021d217355baa72566439a3436f5a23",
+      "file": "results.csv",
+      "sample": "prior.csv",
+      "sha256": "33a93b213310f9a1ecf049a941d1575210a8ed33632aa9ec16f236c3e5cd2013",
+      "sample_sha256": "239922f2d597eae481130c5924cdfcfd16089d25d043ade591a1bec3f2f2d015",
+      "lines": [
+        [
+          47393,
+          47393
+        ]
+      ]
+    },
+    {
+      "commit": "c19881b46021d217355baa72566439a3436f5a23",
+      "file": "goalscorers.csv",
+      "sample": "goals.csv",
+      "sha256": "8ac260b6452697b52f6892f0f48e11629f1cd8fd12fa34aa251170a74ecd7097",
+      "sample_sha256": "05bcac60ed89b9bacd20f13b0621d0ffb66c1835d9a95d8e84c017d6fde69ec7",
+      "lines": [
+        [
+          44274,
+          44274
+        ],
+        [
+          44275,
+          44275
+        ],
+        [
+          44276,
+          44276
+        ],
+        [
+          44277,
+          44277
+        ],
+        [
+          44278,
+          44278
+        ]
+      ]
+    },
+    {
+      "commit": "e2d26545024fa84c45b5d74d878f0a2632307428",
+      "file": "results.csv",
+      "sample": "fixed.csv",
+      "sha256": "e256e39d7a3fe5c866939f0608a12fe8f5a2c25fd601e768c7f3381914c5de32",
+      "sample_sha256": "0160a162a5558e07241508964f56ebfc0923ab481670aa755d70e745f13a9f88",
+      "lines": [
+        [
+          47393,
+          47393
+        ]
+      ]
+    },
+    {
+      "commit": "e2d26545024fa84c45b5d74d878f0a2632307428",
+      "file": "goalscorers.csv",
+      "sample": "goals.csv",
+      "sha256": "8ac260b6452697b52f6892f0f48e11629f1cd8fd12fa34aa251170a74ecd7097",
+      "sample_sha256": "05bcac60ed89b9bacd20f13b0621d0ffb66c1835d9a95d8e84c017d6fde69ec7",
+      "lines": [
+        [
+          44274,
+          44274
+        ],
+        [
+          44275,
+          44275
+        ],
+        [
+          44276,
+          44276
+        ],
+        [
+          44277,
+          44277
+        ],
+        [
+          44278,
+          44278
+        ]
+      ]
+    }
+  ]
+}

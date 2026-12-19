@@ -1,0 +1,21 @@
+{
+  "keys": [
+    "date",
+    "home_team",
+    "away_team"
+  ],
+  "references": [
+    "date",
+    "home_team",
+    "away_team"
+  ],
+  "parties": [
+    "home_team",
+    "away_team"
+  ],
+  "actor": "team",
+  "totals": [
+    "home_score",
+    "away_score"
+  ]
+}

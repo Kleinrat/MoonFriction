@@ -1,0 +1,38 @@
+{
+  "parent": "969b1fd603d5c4788cebb36c103ef5a85dd757a7",
+  "correction": "6231c114bff4119a28dd718e32a99bd67fe68702",
+  "races": 30,
+  "rows": 300,
+  "source_lines": [
+    297,
+    298
+  ],
+  "post_edit_lines": [],
+  "labelled_scope": "2026 Monaco P1-P10, June snapshot only",
+  "scores": {
+    "rank_and_value_only": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "tn": 8,
+      "false_positive_rate": 0.0,
+      "missed_rate": 1.0
+    },
+    "composite_fk": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "tn": 8,
+      "false_positive_rate": 0.0,
+      "missed_rate": 0.0
+    }
+  },
+  "other_rows": 290,
+  "other_alerts": 0,
+  "row_count_change": 0,
+  "compared_keys": 2,
+  "references": [
+    "Frictionless 5.21.0",
+    "DuckDB 1.3.2"
+  ]
+}

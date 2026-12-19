@@ -1,6 +1,6 @@
 # 两座机场的目录变更，会影响哪些跑道？
 
-解压预编译的 [0.44.4 离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.44.4/MoonFriction-0.44.4-transit-replay.zip)，准备 Node.js 24 和 Python 3.9+。从源码运行时先执行 `moon update` 和 `sh scripts/build.sh`。
+解压预编译的 [0.44.5 离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.44.5/MoonFriction-0.44.5-transit-replay.zip)，准备 Node.js 24 和 Python 3.9+。从源码运行时先执行 `moon update` 和 `sh scripts/build.sh`。
 
 ```sh
 python3 scripts/holdout.py

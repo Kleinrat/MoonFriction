@@ -36,7 +36,7 @@ test "format support rejects unknown, duplicate and misplaced directives" {
   assert_false(supports_temporal_format("date", ""))
   assert_false(supports_temporal_format("date", "%"))
   assert_false(supports_temporal_format("date", "%Y-%m-%d.%f"))
-  assert_false(supports_temporal_format("time", "%f%H:%M:%S"))
+  assert_true(supports_temporal_format("time", "%f%H:%M:%S"))
   assert_false(supports_temporal_format("time", "%H:%M:%S.%f.%f"))
 }
 
@@ -307,6 +307,11 @@ test "calendar names, ordinal dates, week dates and locale time formats normaliz
       ("date", "29 Feb 2024", "%d %b %Y", "2024-02-29"),
       ("date", "THURSDAY, February 29, 2024", "%A, %B %d, %Y", "2024-02-29"),
       ("date", "2024-060", "%Y-%j", "2024-02-29"),
+      ("date", "2024-366", "%Y-%j", "2024-12-31"),
+      ("date", "2023-366", "%Y-%j", "2024-01-01"),
+      (
+        "datetime", "2023-366 00:15+0100", "%Y-%j %H:%M%z", "2023-12-31T23:15:00Z",
+      ),
       ("date", "2020-W53-7", "%G-W%V-%u", "2021-01-03"),
       ("date", "2024 00 1", "%Y %U %w", "2024-01-01"),
       ("date", "2024 01 1", "%Y %W %w", "2024-01-01"),
@@ -332,6 +337,8 @@ test "calendar names, ordinal dates, week dates and locale time formats normaliz
     (kind, raw, format) in [
       ("date", "29 Feb 2023", "%d %b %Y"),
       ("date", "2024-367", "%Y-%j"),
+      ("date", "2024-000", "%Y-%j"),
+      ("date", "9999-366", "%Y-%j"),
       ("date", "2021-W53-1", "%G-W%V-%u"),
       ("date", "2020-W01-0", "%G-W%V-%u"),
       ("date", "2024 54 1", "%Y %W %w"),
@@ -546,4 +553,28 @@ test "custom time bounds can also use canonical offset time strings" {
       "\"}}]}"
     assert_true(parse_table_schema(descriptor) is Err(_))
   }
+}
+
+///|
+test "microseconds can precede the hour or stand alone under strptime" {
+  assert_eq(normalize_temporal_format("time", "4", "%f"), Ok("00:00:00.4"))
+  assert_eq(
+    normalize_temporal_format("time", "03:21.5", "%H:%M.%f"),
+    Ok("03:21:00.5"),
+  )
+  assert_eq(
+    normalize_temporal_format("time", "12345613:45:01", "%f%H:%M:%S"),
+    Ok("13:45:01.123456"),
+  )
+  assert_eq(
+    normalize_temporal_format(
+      "datetime", "2024年02月29日_123_003020+0800", "%Y年%m月%d日_%f_%H%M%S%z",
+    ),
+    Ok("2024-02-28T16:30:20.123Z"),
+  )
+  assert_true(normalize_temporal_format("time", "1234567", "%f") is Err(_))
+  assert_true(normalize_temporal_format("time", "00:01.", "%H:%M.%f") is Err(_))
+  assert_true(
+    normalize_temporal_format("datetime", "20230229-01", "%Y%m%d-%f") is Err(_),
+  )
 }

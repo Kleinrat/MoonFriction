@@ -21,7 +21,7 @@
 
 ## 命令行复验
 
-源码目录先运行 `moon update` 与 `sh scripts/build.sh`。也可直接使用[离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.44.4/MoonFriction-0.44.4-transit-replay.zip)中的已编译程序。Windows 便携包把命令开头的 `node scripts/cli.mjs` 换成 `.\moonfriction.cmd` 即可。
+源码目录先运行 `moon update` 与 `sh scripts/build.sh`。也可直接使用[离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.44.5/MoonFriction-0.44.5-transit-replay.zip)中的已编译程序。Windows 便携包把命令开头的 `node scripts/cli.mjs` 换成 `.\moonfriction.cmd` 即可。
 
 ```sh
 node scripts/cli.mjs csv diagnose examples/store-counts/before.csv examples/store-counts/after.csv --key 流水号 --group 商品

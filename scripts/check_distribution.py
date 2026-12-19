@@ -11,6 +11,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {
+    "scripts/interop_matrix.py", "scripts/exchange_writers.py", "scripts/requirements-exchange.txt",
+    "docs/INTEROP.md", "docs/benchmarks/interop-v1.json",
     "scripts/events.mjs", "scripts/pair_audit.py", "scripts/pair_oracle.py", "scripts/replay_score_correction.py",
     "scripts/check_grand_prix.py", "examples/pair-audit/grand-prix/datapackage.json", "docs/benchmarks/grand-prix.json",
     "scripts/test_pair_audit.py", "src/core/event_audit.mbt", "src/api/event_audit.mbt",
@@ -116,6 +118,7 @@ def verify_unpacked(unpacked):
         [sys.executable, "scripts/test_csv_lineage.py"],
         [sys.executable, "scripts/test_lineage_external.py"],
         [sys.executable, "scripts/test_lineage_state.py"],
+        [sys.executable, "scripts/interop_matrix.py"],
         [sys.executable, "scripts/test_pair_audit.py"],
         [sys.executable, "scripts/check_grand_prix.py"],
         ["node", "scripts/test_csv_parity.mjs"],

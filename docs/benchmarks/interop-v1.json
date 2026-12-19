@@ -1,0 +1,1017 @@
+{
+  "profile": "v1-import-probes/1",
+  "calendar": [
+    {
+      "field": {
+        "type": "date",
+        "format": "%Y"
+      },
+      "inputs": [
+        "1900",
+        "2000",
+        "2023",
+        "2024"
+      ],
+      "python": [
+        "1900-01-01",
+        "2000-01-01",
+        "2023-01-01",
+        "2024-01-01"
+      ],
+      "invalid": []
+    },
+    {
+      "field": {
+        "type": "date",
+        "format": "%Y-%m"
+      },
+      "inputs": [
+        "1900-01",
+        "2000-02",
+        "2023-12",
+        "2024-12"
+      ],
+      "python": [
+        "1900-01-01",
+        "2000-02-01",
+        "2023-12-01",
+        "2024-12-01"
+      ],
+      "invalid": []
+    },
+    {
+      "field": {
+        "type": "date",
+        "format": "%Y年%m月%d日"
+      },
+      "inputs": [
+        "1900年01月01日",
+        "2000年02月29日",
+        "2023年12月31日",
+        "2024年12月31日"
+      ],
+      "python": [
+        "1900-01-01",
+        "2000-02-29",
+        "2023-12-31",
+        "2024-12-31"
+      ],
+      "invalid": []
+    },
+    {
+      "field": {
+        "type": "date",
+        "format": "%Y%m%d"
+      },
+      "inputs": [
+        "19000101",
+        "20000229",
+        "20231231",
+        "20241231"
+      ],
+      "python": [
+        "1900-01-01",
+        "2000-02-29",
+        "2023-12-31",
+        "2024-12-31"
+      ],
+      "invalid": []
+    },
+    {
+      "field": {
+        "type": "date",
+        "format": "%Y-%j"
+      },
+      "inputs": [
+        "1900-001",
+        "2000-060",
+        "2023-365",
+        "2024-366"
+      ],
+      "python": [
+        "1900-01-01",
+        "2000-02-29",
+        "2023-12-31",
+        "2024-12-31"
+      ],
+      "invalid": []
+    },
+    {
+      "field": {
+        "type": "date",
+        "format": "%G-W%V-%u"
+      },
+      "inputs": [
+        "1900-W01-1",
+        "2000-W09-2",
+        "2023-W52-7",
+        "2025-W01-2"
+      ],
+      "python": [
+        "1900-01-01",
+        "2000-02-29",
+        "2023-12-31",
+        "2024-12-31"
+      ],
+      "invalid": []
+    },
+    {
+      "field": {
+        "type": "date",
+        "format": "%Y-%j"
+      },
+      "inputs": [
+        "2020-366",
+        "2023-366",
+        "2024-366",
+        "2100-366",
+        "2023-001"
+      ],
+      "python": [
+        "2020-12-31",
+        "2024-01-01",
+        "2024-12-31",
+        "2101-01-01",
+        "2023-01-01"
+      ],
+      "invalid": []
+    },
+    {
+      "field": {
+        "type": "date",
+        "format": "%Y-%j"
+      },
+      "inputs": [
+        "2022-000",
+        "2024-367",
+        "9999-366"
+      ],
+      "python": [
+        null,
+        null,
+        null
+      ],
+      "invalid": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "field": {
+        "type": "date",
+        "format": "%Y年%m月%d日"
+      },
+      "inputs": [
+        "1900年02月29日",
+        "2024年04月31日"
+      ],
+      "python": [
+        null,
+        null
+      ],
+      "invalid": [
+        1,
+        2
+      ]
+    },
+    {
+      "field": {
+        "type": "time",
+        "format": "%f"
+      },
+      "inputs": [
+        "123456",
+        "000007"
+      ],
+      "python": [
+        "00:00:00.123456",
+        "00:00:00.000007"
+      ],
+      "invalid": []
+    },
+    {
+      "field": {
+        "type": "time",
+        "format": "%H:%M.%f"
+      },
+      "inputs": [
+        "13:22.123456",
+        "23:58.000007"
+      ],
+      "python": [
+        "13:22:00.123456",
+        "23:58:00.000007"
+      ],
+      "invalid": []
+    },
+    {
+      "field": {
+        "type": "time",
+        "format": "%f%H:%M:%S"
+      },
+      "inputs": [
+        "12345613:22:44",
+        "00000723:58:00"
+      ],
+      "python": [
+        "13:22:44.123456",
+        "23:58:00.000007"
+      ],
+      "invalid": []
+    },
+    {
+      "field": {
+        "type": "time",
+        "format": "%f"
+      },
+      "inputs": [
+        "4",
+        "0070",
+        "123456"
+      ],
+      "python": [
+        "00:00:00.400000",
+        "00:00:00.007000",
+        "00:00:00.123456"
+      ],
+      "invalid": []
+    },
+    {
+      "field": {
+        "type": "time",
+        "format": "%f"
+      },
+      "inputs": [
+        "1234567",
+        "-1",
+        "a"
+      ],
+      "python": [
+        null,
+        null,
+        null
+      ],
+      "invalid": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "field": {
+        "type": "datetime",
+        "format": "%Y%m%d-%f"
+      },
+      "inputs": [
+        "20240229-000123",
+        "20240101-1"
+      ],
+      "python": [
+        "2024-02-29T00:00:00.000123",
+        "2024-01-01T00:00:00.100000"
+      ],
+      "invalid": []
+    },
+    {
+      "field": {
+        "type": "datetime",
+        "format": "%Y年%m月%d日_%f_%H%M%S%z"
+      },
+      "inputs": [
+        "2024年02月29日_123_123020+0800",
+        "2024年02月29日_4_120000-0400"
+      ],
+      "python": [
+        "2024-02-29T12:30:20.123000+08:00",
+        "2024-02-29T12:00:00.400000-04:00"
+      ],
+      "invalid": []
+    }
+  ],
+  "prior": [
+    {
+      "source": "november",
+      "mode": "validate",
+      "field": {
+        "type": "date",
+        "format": "%Y"
+      },
+      "original": [
+        "1900",
+        "2000",
+        "2023",
+        "2024"
+      ],
+      "reduced": [
+        "2024"
+      ],
+      "errors": [
+        [
+          "unsupported",
+          0
+        ]
+      ]
+    },
+    {
+      "source": "november",
+      "mode": "validate",
+      "field": {
+        "type": "date",
+        "format": "%Y-%m"
+      },
+      "original": [
+        "1900-01",
+        "2000-02",
+        "2023-12",
+        "2024-12"
+      ],
+      "reduced": [
+        "2024-1"
+      ],
+      "errors": [
+        [
+          "unsupported",
+          0
+        ]
+      ]
+    },
+    {
+      "source": "november",
+      "mode": "validate",
+      "field": {
+        "type": "date",
+        "format": "%Y年%m月%d日"
+      },
+      "original": [
+        "1900年01月01日",
+        "2000年02月29日",
+        "2023年12月31日",
+        "2024年12月31日"
+      ],
+      "reduced": [
+        "2024年1月1日"
+      ],
+      "errors": [
+        [
+          "unsupported",
+          0
+        ]
+      ]
+    },
+    {
+      "source": "november",
+      "mode": "validate",
+      "field": {
+        "type": "date",
+        "format": "%Y-%j"
+      },
+      "original": [
+        "2020-366",
+        "2023-366",
+        "2024-366",
+        "2100-366",
+        "2023-001"
+      ],
+      "reduced": [
+        "2100-366"
+      ],
+      "errors": [
+        [
+          "type",
+          1
+        ]
+      ]
+    },
+    {
+      "source": "before",
+      "mode": "validate",
+      "field": {
+        "type": "date",
+        "format": "%Y-%j"
+      },
+      "original": [
+        "2020-366",
+        "2023-366",
+        "2024-366",
+        "2100-366",
+        "2023-001"
+      ],
+      "reduced": [
+        "2100-366"
+      ],
+      "errors": [
+        [
+          "type",
+          1
+        ]
+      ]
+    },
+    {
+      "source": "november",
+      "mode": "validate",
+      "field": {
+        "type": "time",
+        "format": "%f"
+      },
+      "original": [
+        "123456",
+        "000007"
+      ],
+      "reduced": [
+        "7"
+      ],
+      "errors": [
+        [
+          "unsupported",
+          0
+        ]
+      ]
+    },
+    {
+      "source": "before",
+      "mode": "validate",
+      "field": {
+        "type": "time",
+        "format": "%f"
+      },
+      "original": [
+        "123456",
+        "000007"
+      ],
+      "reduced": [
+        "7"
+      ],
+      "errors": [
+        [
+          "unsupported",
+          0
+        ]
+      ]
+    },
+    {
+      "source": "november",
+      "mode": "validate",
+      "field": {
+        "type": "time",
+        "format": "%H:%M.%f"
+      },
+      "original": [
+        "13:22.123456",
+        "23:58.000007"
+      ],
+      "reduced": [
+        "3:8.7"
+      ],
+      "errors": [
+        [
+          "unsupported",
+          0
+        ]
+      ]
+    },
+    {
+      "source": "before",
+      "mode": "validate",
+      "field": {
+        "type": "time",
+        "format": "%H:%M.%f"
+      },
+      "original": [
+        "13:22.123456",
+        "23:58.000007"
+      ],
+      "reduced": [
+        "3:8.7"
+      ],
+      "errors": [
+        [
+          "unsupported",
+          0
+        ]
+      ]
+    },
+    {
+      "source": "november",
+      "mode": "validate",
+      "field": {
+        "type": "time",
+        "format": "%f%H:%M:%S"
+      },
+      "original": [
+        "12345613:22:44",
+        "00000723:58:00"
+      ],
+      "reduced": [
+        "23:8:0"
+      ],
+      "errors": [
+        [
+          "unsupported",
+          0
+        ]
+      ]
+    },
+    {
+      "source": "before",
+      "mode": "validate",
+      "field": {
+        "type": "time",
+        "format": "%f%H:%M:%S"
+      },
+      "original": [
+        "12345613:22:44",
+        "00000723:58:00"
+      ],
+      "reduced": [
+        "23:8:0"
+      ],
+      "errors": [
+        [
+          "unsupported",
+          0
+        ]
+      ]
+    },
+    {
+      "source": "november",
+      "mode": "validate",
+      "field": {
+        "type": "time",
+        "format": "%f"
+      },
+      "original": [
+        "4",
+        "0070",
+        "123456"
+      ],
+      "reduced": [
+        "6"
+      ],
+      "errors": [
+        [
+          "unsupported",
+          0
+        ]
+      ]
+    },
+    {
+      "source": "before",
+      "mode": "validate",
+      "field": {
+        "type": "time",
+        "format": "%f"
+      },
+      "original": [
+        "4",
+        "0070",
+        "123456"
+      ],
+      "reduced": [
+        "6"
+      ],
+      "errors": [
+        [
+          "unsupported",
+          0
+        ]
+      ]
+    },
+    {
+      "source": "november",
+      "mode": "validate",
+      "field": {
+        "type": "datetime",
+        "format": "%Y%m%d-%f"
+      },
+      "original": [
+        "20240229-000123",
+        "20240101-1"
+      ],
+      "reduced": [
+        "024011-1"
+      ],
+      "errors": [
+        [
+          "unsupported",
+          0
+        ]
+      ]
+    },
+    {
+      "source": "before",
+      "mode": "validate",
+      "field": {
+        "type": "datetime",
+        "format": "%Y%m%d-%f"
+      },
+      "original": [
+        "20240229-000123",
+        "20240101-1"
+      ],
+      "reduced": [
+        "024011-1"
+      ],
+      "errors": [
+        [
+          "unsupported",
+          0
+        ]
+      ]
+    },
+    {
+      "source": "november",
+      "mode": "validate",
+      "field": {
+        "type": "datetime",
+        "format": "%Y年%m月%d日_%f_%H%M%S%z"
+      },
+      "original": [
+        "2024年02月29日_123_123020+0800",
+        "2024年02月29日_4_120000-0400"
+      ],
+      "reduced": [
+        "2024年2月9日_4_100-0400"
+      ],
+      "errors": [
+        [
+          "unsupported",
+          0
+        ]
+      ]
+    },
+    {
+      "source": "before",
+      "mode": "validate",
+      "field": {
+        "type": "datetime",
+        "format": "%Y年%m月%d日_%f_%H%M%S%z"
+      },
+      "original": [
+        "2024年02月29日_123_123020+0800",
+        "2024年02月29日_4_120000-0400"
+      ],
+      "reduced": [
+        "2024年2月9日_4_100-0400"
+      ],
+      "errors": [
+        [
+          "unsupported",
+          0
+        ]
+      ]
+    }
+  ],
+  "unexpected": [],
+  "paths": [
+    {
+      "path": "./data.csv",
+      "accepted": true,
+      "reference": true,
+      "november": [
+        [
+          "descriptor",
+          0
+        ]
+      ]
+    },
+    {
+      "path": "d/./data.csv",
+      "accepted": true,
+      "reference": true,
+      "november": [
+        [
+          "descriptor",
+          0
+        ]
+      ]
+    },
+    {
+      "path": "d//data.csv",
+      "accepted": true,
+      "reference": true,
+      "november": [
+        [
+          "descriptor",
+          0
+        ]
+      ]
+    },
+    {
+      "path": "数据/./观测 A.csv",
+      "accepted": true,
+      "reference": true,
+      "november": [
+        [
+          "descriptor",
+          0
+        ]
+      ]
+    },
+    {
+      "path": "data/.hidden.csv",
+      "accepted": true,
+      "reference": true,
+      "november": []
+    },
+    {
+      "path": "d//./data.csv",
+      "accepted": true,
+      "reference": true,
+      "november": [
+        [
+          "descriptor",
+          0
+        ]
+      ]
+    },
+    {
+      "path": "../outside.csv",
+      "accepted": false
+    },
+    {
+      "path": "d/../data.csv",
+      "accepted": false
+    },
+    {
+      "path": "/absolute.csv",
+      "accepted": false
+    },
+    {
+      "path": "C:/volume.csv",
+      "accepted": false
+    },
+    {
+      "path": ".hidden/data.csv",
+      "accepted": false,
+      "reference": true
+    }
+  ],
+  "differences": [
+    {
+      "input": "2024-1-1",
+      "basis": "full-date",
+      "field": {
+        "type": "date"
+      },
+      "accepted": false,
+      "reference": true
+    },
+    {
+      "input": "2024-01-01T12:00:00",
+      "basis": "explicit-zone",
+      "field": {
+        "type": "datetime"
+      },
+      "accepted": false,
+      "reference": true
+    },
+    {
+      "input": "01/02/2024",
+      "basis": "ambiguous",
+      "field": {
+        "type": "date",
+        "format": "any"
+      },
+      "accepted": false,
+      "reference": true
+    },
+    {
+      "input": "20241",
+      "basis": "expanded-gYear",
+      "field": {
+        "type": "year"
+      },
+      "accepted": true,
+      "reference": false
+    },
+    {
+      "input": "\"unfinished",
+      "basis": "strict-CSV",
+      "field": {
+        "type": "string"
+      },
+      "accepted": false,
+      "reference": true
+    },
+    {
+      "input": "\"value\"tail",
+      "basis": "strict-CSV",
+      "field": {
+        "type": "string"
+      },
+      "accepted": false,
+      "reference": true
+    }
+  ],
+  "constraints": [
+    {
+      "field": {
+        "type": "string",
+        "constraints": {
+          "maxLength": 1
+        }
+      },
+      "inputs": [
+        "🚂",
+        "中",
+        "é"
+      ],
+      "errors": [
+        [
+          "maxLength",
+          3
+        ]
+      ]
+    },
+    {
+      "field": {
+        "type": "integer",
+        "constraints": {
+          "unique": true
+        }
+      },
+      "inputs": [
+        "1",
+        "01"
+      ],
+      "errors": [
+        [
+          "unique",
+          2
+        ]
+      ]
+    },
+    {
+      "field": {
+        "type": "integer",
+        "constraints": {
+          "enum": [
+            1,
+            2
+          ]
+        }
+      },
+      "inputs": [
+        "01",
+        "02",
+        "003"
+      ],
+      "errors": [
+        [
+          "enum",
+          3
+        ]
+      ]
+    },
+    {
+      "field": {
+        "type": "number",
+        "constraints": {
+          "minimum": 1.5,
+          "maximum": 3
+        }
+      },
+      "inputs": [
+        "1.5",
+        "3",
+        "3.1"
+      ],
+      "errors": [
+        [
+          "maximum",
+          3
+        ]
+      ]
+    },
+    {
+      "field": {
+        "type": "boolean",
+        "trueValues": [
+          "有"
+        ],
+        "falseValues": [
+          "无"
+        ]
+      },
+      "inputs": [
+        "有",
+        "无",
+        "maybe"
+      ],
+      "errors": [
+        [
+          "type",
+          3
+        ]
+      ]
+    },
+    {
+      "field": {
+        "type": "object",
+        "constraints": {
+          "minLength": 1
+        }
+      },
+      "inputs": [
+        "{}",
+        "{\"k\":0}"
+      ],
+      "errors": [
+        [
+          "minLength",
+          1
+        ]
+      ]
+    },
+    {
+      "field": {
+        "type": "array",
+        "constraints": {
+          "maxLength": 1
+        }
+      },
+      "inputs": [
+        "[]",
+        "[1,2]"
+      ],
+      "errors": [
+        [
+          "maxLength",
+          2
+        ]
+      ]
+    },
+    {
+      "field": {
+        "type": "string",
+        "constraints": {
+          "pattern": "[a-z]+"
+        }
+      },
+      "inputs": [
+        "a",
+        "3",
+        "b"
+      ],
+      "errors": [
+        [
+          "pattern",
+          2
+        ]
+      ]
+    },
+    {
+      "field": {
+        "type": "duration"
+      },
+      "inputs": [
+        "P1D",
+        "PT24H",
+        "PX"
+      ],
+      "errors": [
+        [
+          "type",
+          3
+        ]
+      ]
+    },
+    {
+      "field": {
+        "type": "string"
+      },
+      "inputs": [
+        "中,\"🌞\"\n第二行"
+      ],
+      "errors": []
+    }
+  ],
+  "exchange": {
+    "invalid_controls": 3,
+    "versions": {
+      "frictionless": "5.21.0",
+      "tableschema": "1.21.0",
+      "datapackage": "1.15.4"
+    },
+    "producers": [
+      "frictionless",
+      "tableschema+datapackage",
+      "MoonFriction normalize"
+    ],
+    "checked_stages": [
+      "as written",
+      "MoonFriction export"
+    ],
+    "distinct_cells": 16,
+    "readers": [
+      "csv",
+      "frictionless",
+      "datapackage",
+      "MoonFriction",
+      "MoonFriction external"
+    ]
+  },
+  "november": "b2f5e1534883ca317d0a9ec5519853f921a5d31a",
+  "before": "0.44.4"
+}

@@ -1,5 +1,11 @@
 # 更新记录
 
+## 0.44.5 — 2026-12-20
+
+- Match Python strptime for standalone or leading fractional seconds and for day 366 of an ordinary year under explicit ordinal formats. Keep invalid calendar dates and out-of-range ordinals rejected.
+- Compare 42 typed values and their near misses, 11 paths, and 10 constraint or CSV cases. Preserve seven reviewed differences and reduce import regressions against both the November cutoff and the preceding release.
+- Reopen actual files from three writers with two generations of readers, in-memory and external validation. Run the offline replay from both release archives and the historical comparison in CI. See [the scope and evidence](docs/INTEROP.md).
+
 ## 0.44.4 — 2026-12-20
 
 - 新增 `audit_event_totals` 和 `csv events`，按业务键检查双边明细的归属、计数及总表，可区分无主记录、身份冲突、超额、不足和未知数值。

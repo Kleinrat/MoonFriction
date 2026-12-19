@@ -1,0 +1,4 @@
+# Test only. Two generations of readers, with separate table and package writers.
+-r requirements-reference.txt
+datapackage==1.15.4
+tableschema==1.21.0

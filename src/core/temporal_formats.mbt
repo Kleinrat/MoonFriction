@@ -576,9 +576,9 @@ fn parsed_calendar_date(
     }
     date_from_ordinal(year, ordinal)
   } else if parts.ordinal != 0 {
-    if parts.ordinal > year_length(year) {
-      return Err("Invalid day of year")
-    }
+    // Explicit %j follows Python strptime: 001..366 is the lexical
+    // range. Day 366 in an ordinary year is January 1 of the next year.
+    // The final calendar check still rejects overflow past year 9999.
     date_from_ordinal(year, parts.ordinal)
   } else {
     (year, parts.month, parts.day)
@@ -710,10 +710,8 @@ fn supports_pattern(type_name : String, pattern : String) -> Bool {
         _ => return false
       }
       if flag != 0 {
-        if flag == 128 && (seen & 32) == 0 {
-          // This subset supports %f after the seconds component.
-          return false
-        }
+        // strptime lets %f bind microseconds independently. The clock
+        // fields omitted by the writer already default to zero.
         if (seen & flag) != 0 {
           return false
         }

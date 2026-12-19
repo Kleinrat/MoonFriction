@@ -1,0 +1,70 @@
+# 导入失败时，先找出哪一步不同
+
+同一份 CSV 可能在本地被拒绝，在另一个工具里可以打开。下表区分格式规则、特定实现行为和本地读取策略。[逐例记录](benchmarks/interop-v1.json)可直接查看原值、对应日期、缩减后的反例和参考版本。更完整的[支持范围](COMPATIBILITY.md)、[已有对照](CONFORMANCE.md)与本页互补。
+
+## 离线复验
+
+在源码根目录运行。需要 Python 3 和 Node.js 24，首次构建需要 MoonBit 和依赖。使用预编译的 `transit-replay.zip` 时可跳过第一行。
+
+```sh
+sh scripts/build.sh
+python3 scripts/interop_matrix.py
+```
+
+默认用 Python 标准库生成日历结果，验证两种 CLI 的导入与关联，另检查路径和约束。输出中的 `reference: false` 表示未启用外部包。只有带 `--reference` 的运行会执行两代参考工具读写。单独运行默认命令不会构建或重放旧版。
+
+| 反例 | 旧版 | 现在的结果 |
+| --- | --- | --- |
+| `%Y年%m月%d日` 和 `2024年02月29日` | 11 月快照在读行前拒绝格式 | 导入后只匹配 2024-02-29 |
+| `数据/./观测 A.csv`、`d//data.csv` | 11 月快照拒绝路径 | 读取包目录内原文件 |
+| `%Y-%j` 和 `2023-366` | 0.44.4 报类型错误 | Python 的显式年内序号规则得到 2024-01-01 |
+| `%f` 和 `4` | 0.44.4 拒绝格式 | 时钟为 00:00:00.400000，差一微秒时外键匹配失败 |
+
+11 月对照取自 [2026-11-30 截止前的最后提交](https://github.com/Kleinrat/MoonFriction/commit/b2f5e1534883ca317d0a9ec5519853f921a5d31a)。根据已知失败类别独立构造输入，没有获得评审原始文件。另用 [0.44.4](https://github.com/Kleinrat/MoonFriction/tree/v0.44.4) 检验本次修复。新旧工具使用同一个描述符及 CSV。
+
+## 按条款查证据
+
+| 官方范围 | 实验与判定依据 | 观察边界 |
+| --- | --- | --- |
+| [Table Schema 字段及缺失值](https://specs.frictionlessdata.io/table-schema/#field-descriptors) | [数值与缺失值对照](../scripts/test_numeric_exchange.py)和[字段及键](COMPATIBILITY.md#table-schema-v1) | 原始文本、逻辑数值与空字符串各有不同含义 |
+| [日期、时间及自定义格式](https://specs.frictionlessdata.io/table-schema/#date-time-datetime) | [Python strptime](https://docs.python.org/3.12/library/datetime.html#strftime-and-strptime-format-codes) 与 Frictionless 的值逐一比较。每个有效值再分别匹配正确键与偏移一天或一微秒的错误键 | 16 组输入，42 对正确与错误引用。显式格式下允许平年第 366 天跨年。默认日期和越界日仍受日历约束 |
+| [类型与约束](https://specs.frictionlessdata.io/table-schema/#constraints) | [逐行对照](../scripts/interop_matrix.py)对 Unicode 码点长度、逻辑唯一、枚举、范围、布尔字面量、集合、模式、时长及多行 CSV 确认错误行。另有 [XSD 词法边界](CONFORMANCE.md) | 比较逻辑数据行号，含表头的工具先减一。地理类型见[单独实验](../scripts/test_geo_exchange.py) |
+| [主键和外键](https://specs.frictionlessdata.io/table-schema/#foreign-keys) | 跨表时间键各运行一次内存和外存校验。[分片、复合键及多表验证](../scripts/test_reference.py) | 单表不能证明跨表引用存在 |
+| [Data Resource 路径](https://specs.frictionlessdata.io/data-resource/#path) | 在临时目录实际创建有中文、空格、点段和连续斜杠的文件。检查 11 种路径，与历史 CLI 逐项比较包内合法文件 | 含父级、绝对路径、盘符的四项仅检查描述符拒绝，不让外部读取器去打开 |
+| [Data Package 资源](https://specs.frictionlessdata.io/data-package/#resources)及 [CSV Dialect](https://specs.frictionlessdata.io/csv-dialect/) | [三个实际写入端](../scripts/exchange_writers.py)各写四列四行，校验原文件和导出副本中的前导零、换行、组合字符、闰日和整数，再给每个文件分别注入无效日期 | 原始 CSV 由 Python 严格解析，类型值由两代读入端核对。导出副本必须逐字节相同。扩展分隔符另见 [CSV 方言](DIALECT-TOKENS.md) |
+| [Data Package profile](https://specs.frictionlessdata.io/data-package/#profile) | [内置与注册规则](COMPATIBILITY.md#data-package-v1)和 [JSON Schema 对照](CONFORMANCE.md) | 自定义规则由调用方提供，不自动下载任意 URL |
+
+## 七个保留差异
+
+这里列出这批样本已复核的差异。其余限制包括日期推断、数值扩展、远程加载和自定义 profile，见[兼容性记录](COMPATIBILITY.md)。这些实验没有覆盖 v1 的所有输入。
+
+| 输入 | Frictionless 5.21.0 | MoonFriction | 依据 |
+| --- | --- | --- | --- |
+| 默认日期 `2024-1-1` | 接受 | 拒绝 | v1 要求默认日期为 `YYYY-MM-DD` |
+| 默认日期时间 `2024-01-01T12:00:00` | 接受 | 拒绝 | v1 默认格式要求 UTC，示例没有时区 |
+| 推断日期 `01/02/2024` | 接受 | 拒绝 | 项目选择避免月日歧义，可显式指定格式 |
+| `year` 字段 `20241` | 拒绝 | 接受 | 对照 xmllint 的 XSD gYear 扩展年份 |
+| 引号未闭合 | 接受 | 拒绝 | 采用严格 CSV 读取策略，与 Python strict 一致 |
+| 结束引号后紧跟普通字母 | 接受 | 拒绝 | 同上 |
+| `.hidden/data.csv` | 接受 | 拒绝 | 路径包含隐藏目录。包内的隐藏文件 `data/.hidden.csv` 可读取 |
+
+## 复跑独立工具和旧版
+
+在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](../.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，安装依赖后运行 `python3 scripts/interop_matrix.py --reference`。
+
+```sh
+python3 -m venv work/interop-env
+work/interop-env/bin/python -m pip install -r scripts/requirements-exchange.txt
+git worktree add --detach work/baseline-018 b2f5e1534883ca317d0a9ec5519853f921a5d31a
+git worktree add --detach work/baseline-0444 3a301c39e782d920e654608dd2ce4771e4187e00
+(cd work/baseline-018 && sh scripts/build.sh)
+(cd work/baseline-0444 && sh scripts/build.sh)
+work/interop-env/bin/python scripts/interop_matrix.py --reference --check \
+  --baseline-cli work/baseline-018/scripts/cli.mjs \
+  --previous-cli work/baseline-0444/scripts/cli.mjs \
+  --output work/interop-v1.json
+```
+
+再次执行时可沿用两个已构建的工作树。各版本的日历诊断如有差异，程序依次删除成组的数据行、单行和单个字符，保留判定方向与错误种类，再用参考工具和修复版重放缩减值。这里只保证单步删除无法继续缩小，不保证全局最短。程序异常、超时或缺少诊断直接失败。
+
+本次在两个历史版本中得到 17 条可重放的日期时间差异，包含跨版本重复项。另有五个包内路径被 11 月版本误拒。可把 `--cli work/baseline-0444/scripts/cli.mjs` 作为待测程序并去掉 `--check` 和两个历史参数，保留 `--reference --output work/old-failure.json`。预期退出非零，两个模式合计拦下 16 条日历差异。CI 对照单独保存的记录，发现变化后需检查原始输入、参考值和缩减值再决定是否接受。

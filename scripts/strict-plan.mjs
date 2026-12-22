@@ -1,3 +1,5 @@
+import {is_plan_integer} from '../_build/js/release/build/src/api/api.js';
+
 // Check the original tokens: JSON.parse discards earlier duplicate members
 // before a reviver can inspect them. Syntax is validated by the native parser.
 export function parsePlan(text) {
@@ -10,6 +12,12 @@ export function parsePlan(text) {
       stack.push(c === '{' ? new Set() : null);
     } else if (c === '}' || c === ']') {
       stack.pop();
+    } else if (c === '-' || (c >= '0' && c <= '9')) {
+      const start = i;
+      while (i+1 < text.length && /[0-9.+eE-]/.test(text[i+1])) i++;
+      if (!is_plan_integer(text.slice(start, i+1))) {
+        throw Error('Expected an exact nonnegative control integer');
+      }
     } else if (c === '"') {
       const start = i++;
       let escaped = false;

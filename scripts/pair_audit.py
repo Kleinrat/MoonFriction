@@ -85,8 +85,9 @@ def fetch(cut, cache, download):
     return result
 
 
-def inspect(master, detail, rule):
-    cmd = ["node", ROOT / "scripts/cli.mjs", "csv", "events", master, detail, DATA / (rule + ".json")]
+def inspect(master, detail, rule, native=None):
+    host = [native] if native else ["node", ROOT / "scripts/cli.mjs"]
+    cmd = [*host, "csv", "events", master, detail, DATA / (rule + ".json")]
     run = subprocess.run(cmd, capture_output=True, timeout=150)
     if run.returncode not in (0, 1):
         raise RuntimeError(run.stderr[:650])
@@ -249,6 +250,7 @@ def main():
     ap.add_argument("--cache", type=Path, default=ROOT / "work/football-cache")
     ap.add_argument("--download", action="store_true")
     ap.add_argument("--decisions", type=Path)
+    ap.add_argument("--native", type=Path, help="Use a standalone executable for all 66 event reports")
     ap.add_argument("--duckdb", action="store_true")
     ap.add_argument("--output", type=Path)
     args = ap.parse_args()
@@ -256,7 +258,7 @@ def main():
 
     def read(c):
         m, g, s = fetch(c, args.cache, args.download)
-        return inspect(m, g, "goalscorers"), inspect(m, s, "shootouts")
+        return inspect(m, g, "goalscorers", args.native), inspect(m, s, "shootouts", args.native)
 
     result = evaluate(cuts, read, args.decisions)
     archived = json.loads((ROOT / "docs/benchmarks/event-calendar-2024-2026.json").read_bytes())

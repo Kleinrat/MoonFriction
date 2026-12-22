@@ -5,7 +5,11 @@ pub fn audit_event_totals_json(
   detail : LookupCsv,
   options : String,
 ) -> String {
-  let rule : @core.EventAuditRule = @json.from_json(@json.parse(options)) catch {
+  let json = match parse_control_json(options) {
+    Ok(value) => value
+    Err(reason) => return lookup_error(reason)
+  }
+  let rule : @core.EventAuditRule = @json.from_json(json) catch {
     _ => return lookup_error("Invalid event audit rule")
   }
   let (tables, _) = match comparison_inputs([master, detail], []) {

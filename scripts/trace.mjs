@@ -160,7 +160,7 @@ async function runGraph(args, lineage) {
   const manifest = await realpath(args[0]);
   const base = path.dirname(manifest);
   const text = decode(await readRegular(manifest, MAX_PLAN, 'Plan'));
-  const plan = lineage ? parsePlan(text) : JSON.parse(text);
+  const plan = parsePlan(text);
   if (lineage) validateLineage(plan);
   else validatePlan(plan);
   if (external) {

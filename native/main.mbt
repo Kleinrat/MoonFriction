@@ -1,0 +1,91 @@
+///|
+priv suberror HostError {
+  Invalid(String)
+}
+
+///|
+fn ensure(ok : Bool, message : String) -> Unit raise HostError {
+  if !ok {
+    raise Invalid(message)
+  }
+}
+
+///|
+fn parse_strict(text : String, source : String) -> Json raise HostError {
+  match @api.parse_control_json(text) {
+    Ok(value) => value
+    Err(message) => raise Invalid(source + ": " + message)
+  }
+}
+
+///|
+fn shape(
+  value : Json,
+  fields : Array[String],
+  label : String,
+) -> Unit raise HostError {
+  guard value is Object(props) &&
+    props.length() == fields.length() &&
+    fields.iter().all(k => props.contains(k)) else {
+    raise Invalid(label + ": expected exactly " + fields.join(", "))
+  }
+}
+
+///|
+fn command_help() -> String {
+  [
+    "moonfriction csv diff OLD NEW --key ID [--key ...]", "moonfriction csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key K --child-key K --ref FK",
+    "moonfriction csv trace PLAN.json", "moonfriction csv lineage PLAN.json", "moonfriction csv events MASTER DETAILS RULE.json",
+    "moonfriction shards build DIR STATE.json", "moonfriction shards verify DIR STATE.json --expect RECEIPT [--paths LIST.json]",
+    "moonfriction shards update DIR STATE.json --trusted-changes CHANGES.json --out NEXT.json",
+    "moonfriction shards prove DIR STATE.json --expect RECEIPT --path FILE", "moonfriction shards check-proof FILE PROOF.json --expect RECEIPT --path NAME",
+  ].join("\n")
+}
+
+///|
+async fn dispatch(args : ArrayView[String]) -> Json {
+  match args {
+    ["csv", "diff", .. rest] => compare_files(rest, false)
+    ["csv", "impact", .. rest] => compare_files(rest, true)
+    ["csv", "trace", plan] => graph_report(plan, false)
+    ["csv", "lineage", plan] => graph_report(plan, true)
+    ["csv", "events", master, details, rule] => audit(master, details, rule)
+    ["shards", .. rest] => shards(rest)
+    _ => raise Invalid(command_help())
+  }
+}
+
+///|
+async fn main {
+  try {
+    let args = @env.args()[1:]
+    if args is ["--help"] || args is ["-h"] {
+      @stdio.stdout.text.write(command_help() + "\n")
+    } else if args is ["--version"] {
+      @stdio.stdout.text.write("moonfriction 0.44.6\n")
+    } else {
+      let output = dispatch(args)
+      guard output is Object(fields) && fields.get("ok") is Some(ok) else {
+        raise Invalid("Invalid response from the MoonBit API")
+      }
+      if fields.get("complete") is Some(False) {
+        @stdio.stderr.text.write(output.stringify() + "\n")
+        @env.exit(2)
+      }
+      @stdio.stdout.text.write(output.stringify() + "\n")
+      @env.exit(if ok is True { 0 } else { 1 })
+    }
+  } catch {
+    error => {
+      let message = match error {
+        Invalid(text) => text
+        _ => error.to_string()
+      }
+      let result : Json = { "ok": false, "complete": false, "message": message }
+      @stdio.stderr.text.write(result.stringify() + "\n") catch {
+        _ => ()
+      }
+      @env.exit(2)
+    }
+  }
+}

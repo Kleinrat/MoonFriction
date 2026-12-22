@@ -28,7 +28,7 @@ def read_rows(path):
         return list(csv.DictReader(source))
 
 
-def replay(cli, work):
+def replay(cli, work, run=run):
     old, new, orders, current = [EXAMPLE / f"{name}.csv" for name in
                                  ("old-products", "new-products", "old-orders", "new-orders")]
     shuffled = work / "shuffled.csv"

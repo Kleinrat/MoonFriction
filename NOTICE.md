@@ -36,3 +36,7 @@ license on the software.
 ## Iris correction example
 
 [examples/iris-correction](examples/iris-correction/README.md) uses Fisher, R. (1936). [Iris](https://doi.org/10.24432/C56C76). UCI Machine Learning Repository, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The example preserves the archive and two scikit-learn snapshots, adds stable sample numbers for these ordered files, and expands the class labels in the comparison inputs. The snapshots include the original [BSD 3-Clause notice](examples/iris-correction/COPYING). See the [input manifest](examples/iris-correction/case.json) for source revisions, hashes and the upstream correction.
+
+## Standalone executable
+
+Only the native executable module uses [gmlewis/sha256 0.18.3](https://github.com/gmlewis/moonbit-sha256) with [gmlewis/base64 0.16.15](https://github.com/gmlewis/moonbit-base64). Both dependencies are Apache-2.0. The SHA-256 package credits the Go implementation. [Go copyright and license](third_party/go-LICENSE) from [Go 1.23.0](https://github.com/golang/go/blob/go1.23.0/LICENSE). The standalone archives include third-party license texts and the MoonBit core notices under `notices/`. Library users do not need these two extra packages.

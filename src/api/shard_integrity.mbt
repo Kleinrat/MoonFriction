@@ -41,7 +41,11 @@ pub fn verify_shard_proof(
   expected : String,
   sha256 : (String) -> String,
 ) -> Bool {
-  let proof : @core.ShardProof = @json.from_json(@json.parse(text)) catch {
+  let json = match parse_control_json(text) {
+    Ok(value) => value
+    Err(_) => return false
+  }
+  let proof : @core.ShardProof = @json.from_json(json) catch {
     _ => return false
   }
   proof.verify(path, digest, expected, sha256)

@@ -5,13 +5,14 @@ from pathlib import Path
 import shutil
 import sqlite3
 import tempfile
+import subprocess
 
 import holdout
 from benchmark_lineage import load
-from test_lineage_external import CLI, compare
+from test_lineage_external import CLI, compare, signature
 
 
-def verify(cache, download, cli):
+def verify(cache, download, cli, native=None):
     cache.mkdir(parents=True,exist_ok=True)
     sources=holdout.locked((holdout.HERE/'sources.json').read_bytes(),holdout.SOURCES)
     with tempfile.TemporaryDirectory(prefix='mf-field-airports-') as tmp:
@@ -43,6 +44,16 @@ def verify(cache, download, cli):
         finally:
             db.close()
         report=compare(plan,0,cli,check_oracle=False)
+        if native:
+            run = subprocess.run([native, 'csv', 'lineage', plan], capture_output=True, timeout=120)
+            if run.returncode:
+                raise RuntimeError((run.returncode,run.stderr[:500]))
+            observed_native = json.loads(run.stdout)
+            if not observed_native['complete'] or not observed_native['ok'] or (
+                    signature(observed_native['report']) != signature(report)):
+                raise ValueError("The standalone result disagrees with the full airport replay")
+            # Compare the native paths and physical source lines directly with SQL below.
+            report = observed_native['report']
         cells=report['cells']
         def spans(c):
             return c['record']['old_lines']+c['record']['new_lines']
@@ -59,9 +70,10 @@ def verify(cache, download, cli):
                 observed.append((a['record']['key'][0],b['record']['key'][0],a['before'],a['after'],
                                  b['before'],b['after'],*spans(a),*spans(b)))
         assert sorted(roots)==changed and sorted(observed)==paths and len(paths)==5
-        assert report['mappings'][0]['mismatch_count']==mismatch==0
+        copies = report['mappings'][0]
+        assert (len(copies['mismatches']) if native else copies['mismatch_count']) == mismatch == 0
         return dict(pins=pins,changed_airports=[x[0] for x in changed],matched=report['mappings'][0]['current_links'],
-                    copy_mismatches=mismatch,paths=paths,checks=['MoonBit projected','external','Python csv + SQLite'])
+                    copy_mismatches=mismatch,paths=paths,checks=['MoonBit projected','external','Python csv + SQLite'] + (['standalone'] if native else []))
 
 
 if __name__=='__main__':
@@ -69,5 +81,6 @@ if __name__=='__main__':
     ap.add_argument('--cache',type=Path,default=Path('work/airports'))
     ap.add_argument('--download',action='store_true')
     ap.add_argument('--cli',type=Path,default=CLI)
+    ap.add_argument('--native',type=Path,help='Check the same input with the standalone program')
     args=ap.parse_args()
-    print(json.dumps(verify(args.cache,args.download,args.cli.resolve()),indent=2))
+    print(json.dumps(verify(args.cache,args.download,args.cli.resolve(),args.native),indent=2))

@@ -1225,6 +1225,28 @@ pub(all) struct ShardProof {
 }
 pub fn ShardProof::verify(Self, String, String, String, (String) -> String) -> Bool
 
+pub struct ShardTree {
+  // private fields
+}
+pub fn ShardTree::apply(Self, String, Array[(String, String)]) -> Result[ShardUpdate, String]
+pub fn ShardTree::count(Self) -> Int32
+pub fn ShardTree::digest(Self, String) -> String?
+pub fn ShardTree::entries(Self) -> Array[(String, String)]
+pub fn ShardTree::new(Array[(String, String)], (String) -> String, revision? : Int32) -> Result[Self, String]
+pub fn ShardTree::proof(Self, String) -> ShardProof?
+pub fn ShardTree::receipt(Self) -> String
+pub fn ShardTree::revision(Self) -> Int32
+pub fn ShardTree::root(Self) -> String
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ShardUpdate {
+  changed : Int32
+  branches : Int32
+  revision : Int32
+  root : String
+  receipt : String
+}
+
 pub struct SnapshotPlan {
   resources : Array[Resource]
   target : Int32

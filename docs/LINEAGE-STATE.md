@@ -7,7 +7,7 @@ node scripts/cli.mjs csv lineage examples/csv-lineage/plan.json --external --sta
 node scripts/cli.mjs csv lineage examples/csv-lineage/plan.json --external --state-dir work/price-index
 ```
 
-需 Node.js 24。从源码使用时先执行 `moon update` 和 `sh scripts/build.sh`。也可以在[离线包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.44.5/MoonFriction-0.44.5-transit-replay.zip)解压目录运行。Windows 便携版用 `moonfriction.cmd` 替换 `node scripts/cli.mjs`。查看[映射含义](CSV-LINEAGE.md)和[外存上限与 JSONL 导出](LINEAGE-SCALE.md)。
+需 Node.js 24。从源码使用时先执行 `moon update` 和 `sh scripts/build.sh`。也可以在[离线包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.44.6/MoonFriction-0.44.6-transit-replay.zip)解压目录运行。Windows 便携版用 `moonfriction.cmd` 替换 `node scripts/cli.mjs`。查看[映射含义](CSV-LINEAGE.md)和[外存上限与 JSONL 导出](LINEAGE-SCALE.md)。
 
 ## 复验修订与撤回
 

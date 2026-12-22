@@ -1,0 +1,21 @@
+import {
+  "Kleinrat/frictionless/src/api",
+  "Kleinrat/frictionless/src/core",
+  "gmlewis/sha256",
+  "moonbitlang/core/json",
+  "moonbitlang/core/env",
+  "moonbitlang/core/path",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/types",
+  "moonbitlang/core/async/stdio",
+}
+
+supported_targets = "-all+native"
+
+pkgtype(kind: "executable")
+
+options(
+  "native-stub": [ "links.c" ],
+)

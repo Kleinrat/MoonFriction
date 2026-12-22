@@ -167,7 +167,7 @@ def oracle(plan_path, report):
     return report
 
 
-def replay(cli, work):
+def replay(cli, work, run=run):
     path = work / "plan.json"
     shutil.copytree(ROOT / "examples/csv-lineage", work, dirs_exist_ok=True)
     sample = oracle(path, run(cli, path, 1))
@@ -231,7 +231,8 @@ def replay(cli, work):
 
     # Conflicted parent/child in either snapshot, optional and missing
     # references, and deletion-only edges must not generate field paths.
-    save({**single, "mappings": [{**mapping, "mode": "copy"}]})
+    copying = {**single, "mappings": [{**mapping, "mode": "copy"}]}
+    save(copying)
     write("id,p,v\n1,,a\n1,,b\n2,1,c\n3,,d\n4,3,e\n5,,f\n6,5,g\n7,2,h\n7,2,i\n",
           "id,p,v\n1,,d\n2,1,x\n3,,d\n3,,x\n4,3,e\n6,5,g\n7,2,j\n,1,a\n")
     invalid = oracle(path, run(cli, path, 1))
@@ -249,7 +250,16 @@ def replay(cli, work):
     assert "relative" in run(cli, path, 2)
     duplicate = json.dumps(single).replace('"mode":', r'"m\u006fde":"copy", "mode":')
     path.write_text(duplicate, encoding="utf-8")
-    assert "Duplicate JSON member: mode" in run(cli, path, 2)
+    failure = run(cli, path, 2)
+    assert "Duplicate" in failure and "mode" in failure
+    # JSON permits integral exponents. Test the original spelling rather than
+    # the rounded result of a binary64 conversion.
+    for text in ("1e-1000", "-1e-1000", "0.00001", "0.9999999999999999999999"):
+        path.write_text(json.dumps(copying).replace('"relationship_index": 0', '"relationship_index": ' + text))
+        run(cli, path, 2)
+    for text in ("0.0", "-0", "0e-3"):
+        path.write_text(json.dumps(copying).replace('"relationship_index": 0', '"relationship_index": ' + text))
+        assert run(cli, path, 1) == invalid
     save(single)
     write("id,p,x\n1,,a", "id,p,v\n1,,a")
     assert "Unknown column: v" in run(cli, path, 2)

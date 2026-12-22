@@ -4,7 +4,7 @@
 python3 scripts/replay_score_correction.py
 ```
 
-在[离线包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.44.5/MoonFriction-0.44.5-transit-replay.zip)解压目录执行，需 Python 3.9+ 和 Node.js 24。从源码使用时先执行 `moon update` 和 `sh scripts/build.sh`。命令用 MoonBit 核对主表和明细，再用 Python CSV 和 SQLite 分别读取并联结原始记录。
+在[离线包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.44.6/MoonFriction-0.44.6-transit-replay.zip)解压目录执行，需 Python 3.9+ 和 Node.js 24。从源码使用时先执行 `moon update` 和 `sh scripts/build.sh`。命令用 MoonBit 核对主表和明细，再用 Python CSV 和 SQLite 分别读取并联结原始记录。
 
 | 2024-06-27 乌拉圭对玻利维亚 | 赛果表 | 进球明细合计 | 复核结果 |
 |---|---|---|---|

@@ -131,7 +131,7 @@ def write(path, text):
     path.write_bytes(text.encode("utf-8"))
 
 
-def replay(cli, work):
+def replay(cli, work, run=run):
     plan = work / "plan.json"
     shutil.copytree(EXAMPLE, work, dirs_exist_ok=True)
     first = oracle(plan, run(cli, plan, 1))
@@ -142,6 +142,13 @@ def replay(cli, work):
         ("events", ["E3"], 2), ("audits", ["T1"], 3),
     ]
     assert first["relationships"][0]["findings"][0]["reason"] == "target_removed"
+
+    original = plan.read_text(encoding="utf-8")
+    for key in ('"tables"', r'"t\u0061bles"'):
+        write(plan, '{' + key + ':[],' + original.lstrip()[1:])
+        failure = run(cli, plan, 2)
+        assert "Duplicate" in failure["message"] and "tables" in failure["message"]
+    write(plan, original)
 
     # Ambiguity, missing references for newly added and changed rows, older
     # missing reference, composite-empty key, CRLF and multiline attribution.

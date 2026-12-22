@@ -1,5 +1,13 @@
 # 更新记录
 
+## 0.44.6 — 2026-12-22
+
+- Check paired CSVs, event totals, references and field dependencies using standalone MoonBit executables for Windows x64, Linux x64 and Apple silicon. No Node installation is needed at runtime.
+- Add a reusable fixed-inventory `ShardTree` with staged updates and shared-ancestor reuse. Verify whole deliveries, selected paths and single-file proofs. The JSON state and the Node SQLite cache exchange receipts and proofs only.
+- Reject duplicate keys and fractional indexes before rounding in trace plans, event rules and file proofs across the native and Node tools. Integral decimal and exponent spellings remain valid.
+- Build each test mutation in a temporary directory outside the report tree. A concurrent `moon test` no longer discovers incomplete copies under `work/mutation`.
+- Test the actual ZIPs without command lookup on PATH. Compare against separate CSV and SQL readers, historical data and the existing host. Publish [measured gains, regressions and limits](docs/NATIVE-CLI.md).
+
 ## 0.44.5 — 2026-12-20
 
 - Match Python strptime for standalone or leading fractional seconds and for day 366 of an ordinary year under explicit ordinal formats. Keep invalid calendar dates and out-of-range ordinals rejected.

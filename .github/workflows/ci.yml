@@ -3,6 +3,84 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  standalone:
+    name: standalone (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            label: windows-x64
+          - runner: ubuntu-24.04
+            label: linux-x64
+          - runner: macos-15
+            label: macos-arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install MoonBit for macOS and Linux
+        if: runner.os != 'Windows'
+        run: |
+          curl -fsSL --retry 3 https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/moon.sh"
+          bash "$RUNNER_TEMP/moon.sh"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Install MoonBit for Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'moon.ps1'
+          $env:MOON_HOME = Join-Path $HOME '.moon'
+          Invoke-WebRequest 'https://cli.moonbitlang.com/install/powershell.ps1' -OutFile $installer
+          Unblock-File -LiteralPath $installer
+          & $installer
+          "MOON_HOME=$env:MOON_HOME" >> $env:GITHUB_ENV
+          (Join-Path $env:MOON_HOME 'bin') >> $env:GITHUB_PATH
+      - name: Build with the local library and run the unpacked program with an empty PATH
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($IsWindows) {
+            $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+            $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+            if (!$vs) { throw 'Visual C++ tools not found' }
+            Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+            Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+            Get-Command cl.exe
+          }
+          moon version --all
+          moon update
+          moon build src/api --release --target js
+          python scripts/build_native.py work/native-release
+          $archive = Get-ChildItem 'work/native-release/*.zip'
+          $release = (Get-Content moon.mod | Select-String '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          if ($archive.Name -ne "MoonFriction-$release-native-${{ matrix.label }}.zip") { throw 'Wrong target' }
+          python scripts/test_native.py --archive $archive.FullName --version $release --out work/native-release/verified.json
+      - name: Compare the Linux binary and Node on identical inputs
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          unzip -q work/native-release/*.zip -d "$RUNNER_TEMP/native"
+          bin="$RUNNER_TEMP/native/MoonFriction/moonfriction"
+          python scripts/benchmark_native.py --binary "$bin" --rounds 1 > work/native-release/same-input.json
+          python scripts/replay_lineage.py --native "$bin" --download > work/native-release/airport.json
+          cmp work/native-release/airport.json docs/benchmarks/native-airports-0.44.6.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone-${{ matrix.label }}
+          path: work/native-release/
+          if-no-files-found: error
+
   import-replay:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -209,7 +287,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.40.0
           python scripts/test_embedding.py --upgrade-from 0.41.0
           python scripts/test_embedding.py --upgrade-from 0.44.0
-          python scripts/test_embedding.py --upgrade-from 0.44.4
+          python scripts/test_embedding.py --upgrade-from 0.44.5
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl
           python scripts/test_monitor_series.py > monitor-series.json
@@ -601,7 +679,7 @@ jobs:
           if-no-files-found: error
   pages:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'Kleinrat/MoonFriction'
-    needs: [verify, windows, action-bundle, native-monitor, browser-engines, import-replay]
+    needs: [verify, windows, action-bundle, native-monitor, browser-engines, import-replay, standalone]
     runs-on: ubuntu-latest
     permissions:
       pages: write

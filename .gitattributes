@@ -30,3 +30,12 @@ examples/holdout/*.json text eol=lf
 examples/holdout/*.gz binary
 # Source lock and excerpts use the same bytes on every platform.
 examples/pair-audit/** -text
+
+# The standalone package ships the same sample and notice bytes on every host.
+native/** text eol=lf
+examples/csv-versions/*.csv text eol=lf
+examples/csv-lineage/**/*.csv text eol=lf
+examples/csv-lineage/plan.json text eol=lf
+third_party/go-LICENSE text eol=lf
+NOTICE.md text eol=lf
+LICENSE text eol=lf

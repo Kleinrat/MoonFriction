@@ -3,6 +3,7 @@ package "Kleinrat/frictionless/src/api"
 
 import {
   "Kleinrat/frictionless/src/core",
+  "moonbitlang/core/json",
 }
 
 // Values
@@ -45,6 +46,8 @@ pub fn infer_json(String) -> String
 pub fn inspect_data_package_json(String) -> String
 
 pub fn inspect_json(String) -> String
+
+pub fn is_plan_integer(String) -> Bool
 
 pub fn lineage_copy_status(Bool, Bool, Bool, Bool) -> Int32
 
@@ -115,6 +118,8 @@ pub fn open_schema_impact_csv(String, String, String, String, Int32) -> CsvSessi
 pub fn open_snapshot_csv(SnapshotHandle, Int32, Bool, Int32, String, (String, String, Int32, Int32, Int32) -> Unit, (String, Int32, Int32) -> Unit) -> CsvSession
 
 pub fn open_snapshot_plan(String, String, String) -> SnapshotHandle
+
+pub fn parse_control_json(String) -> Result[@json.Json, String]
 
 pub fn project_manifest_external_row(@core.ManifestExternalProjection, FixedArray[String], Bool, (FixedArray[String], FixedArray[String], FixedArray[String], Bool) -> Unit) -> Bool
 

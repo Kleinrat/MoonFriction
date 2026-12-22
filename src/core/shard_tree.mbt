@@ -1,0 +1,238 @@
+///|
+/// A fixed MFD1 inventory in canonical path order. Levels include the leaves.
+/// The callback must return lowercase SHA-256 of its UTF-8 input.
+pub struct ShardTree {
+  priv hashes : Array[String]
+  priv names : Array[String]
+  priv positions : Map[String, Int32]
+  priv levels : Array[Array[String]]
+  priv sha : (String) -> String
+  priv mut version : Int32
+  priv mut token : String
+  priv mut busy : Bool
+}
+
+///|
+/// Branches count distinct parents recalculated, excluding leaves and receipt.
+#derive(Eq, Debug, ToJson)
+pub(all) struct ShardUpdate {
+  changed : Int32
+  branches : Int32
+  revision : Int32
+  root : String
+  receipt : String
+}
+
+///|
+/// Verify the receipt against a separate trusted source after reopening a
+/// saved inventory. Files are (relative POSIX path, lowercase digest) pairs.
+pub fn ShardTree::new(
+  files : Array[(String, String)],
+  sha : (String) -> String,
+  revision~ : Int32 = 1,
+) -> Result[ShardTree, String] {
+  guard revision > 0 && !files.is_empty() else {
+    return Err("Empty inventory or invalid revision")
+  }
+  let order = files.map(entry => (@utf8.encode(entry.0), entry))
+  order.sort_by((a, b) => shard_order(a.0, b.0))
+  let positions = Map([])
+  let names = []
+  let hashes = []
+  let leaves = []
+  for slot, pair in order {
+    let (name, digest) = pair.1
+    if positions.contains(name) {
+      return Err("Duplicate path: " + name)
+    }
+    guard shard_leaf(name, digest, sha) is Some(leaf) &&
+      valid_manifest_digest(leaf) else {
+      return Err("Invalid leaf: " + name)
+    }
+    positions[name] = slot
+    names.push(name)
+    hashes.push(digest)
+    leaves.push(leaf)
+  }
+  let levels = [leaves]
+  for level in 1..<=8 {
+    let previous = levels[level - 1]
+    let next = []
+    for i = 0; i < previous.length(); i = i + 16 {
+      let children = previous[i:(i + 16).min(previous.length())].to_owned()
+      guard shard_parent(level, next.length(), children, sha) is Some(parent) &&
+        valid_manifest_digest(parent) else {
+        return Err("Invalid parent digest")
+      }
+      next.push(parent)
+    }
+    levels.push(next)
+    if next.length() == 1 {
+      guard shard_receipt(names.length(), revision, next[0], sha) is Some(token) &&
+        valid_manifest_digest(token) else {
+        return Err("Invalid receipt digest")
+      }
+      return Ok({
+        hashes,
+        names,
+        positions,
+        levels,
+        sha,
+        token,
+        version: revision,
+        busy: false,
+      })
+    }
+  }
+  Err("MFD1 inventory is too large")
+}
+
+///|
+/// Return a detached snapshot. No mutable internal tree arrays are exposed.
+pub fn ShardTree::entries(self : ShardTree) -> Array[(String, String)] {
+  Array::makei(self.names.length(), i => (self.names[i], self.hashes[i]))
+}
+
+///|
+pub fn ShardTree::count(self : ShardTree) -> Int32 {
+  self.names.length()
+}
+
+///|
+pub fn ShardTree::root(self : ShardTree) -> String {
+  self.levels[self.levels.length() - 1][0]
+}
+
+///|
+pub fn ShardTree::receipt(self : ShardTree) -> String {
+  self.token
+}
+
+///|
+pub fn ShardTree::revision(self : ShardTree) -> Int32 {
+  self.version
+}
+
+///|
+pub fn ShardTree::digest(self : ShardTree, path : String) -> String? {
+  self.positions.get(path).map(i => self.hashes[i])
+}
+
+///|
+pub fn ShardTree::proof(self : ShardTree, path : String) -> ShardProof? {
+  guard self.positions.get(path) is Some(index) else { return None }
+  let siblings = []
+  let mut cursor = index
+  for level in 0..<(self.levels.length() - 1) {
+    let values = self.levels[level]
+    let start = cursor / 16 * 16
+    let layer = []
+    for i in start..<(start + 16).min(values.length()) {
+      if i != cursor {
+        layer.push(values[i])
+      }
+    }
+    siblings.push(layer)
+    cursor /= 16
+  }
+  Some({ index, revision: self.version, count: self.names.length(), siblings, })
+}
+
+///|
+/// Apply a trusted change list to the fixed inventory. Only the caller can
+/// establish whether this list is complete and the bytes match its hashes.
+/// No visible state changes until all affected ancestors have been computed.
+pub fn ShardTree::apply(
+  self : ShardTree,
+  base : String,
+  changes : Array[(String, String)],
+) -> Result[ShardUpdate, String] {
+  if self.busy {
+    return Err("Cannot re-enter ShardTree.apply")
+  }
+  if self.token != base {
+    return Err("Stale or untrusted shard receipt")
+  }
+  if changes.is_empty() {
+    return Err("Expected a nonempty change list")
+  }
+  self.busy = true
+  defer {
+    self.busy = false
+  }
+  let requested : Map[Int32, String] = Map([])
+  for item in changes {
+    let (name, digest) = item
+    guard self.positions.get(name) is Some(index) else {
+      return Err("Unknown shard: " + name)
+    }
+    if requested.contains(index) || !valid_manifest_digest(digest) {
+      return Err("Duplicate path or invalid digest: " + name)
+    }
+    requested[index] = digest
+  }
+  let leaves : Map[Int32, String] = Map([])
+  for index, digest in requested {
+    if self.hashes[index] == digest {
+      continue
+    }
+    guard shard_leaf(self.names[index], digest, self.sha) is Some(leaf) &&
+      valid_manifest_digest(leaf) else {
+      return Err("Invalid leaf digest")
+    }
+    leaves[index] = leaf
+  }
+  if leaves.is_empty() {
+    return Ok({
+      changed: 0,
+      branches: 0,
+      revision: self.version,
+      root: self.root(),
+      receipt: self.token,
+    })
+  }
+  guard self.version < 2147483647 else { return Err("Revision exhausted") }
+  let mut branches = 0
+  let patch = [leaves]
+  for level in 1..<self.levels.length() {
+    let previous = self.levels[level - 1]
+    let replacements = patch[level - 1]
+    let parents : Map[Int32, String] = Map([])
+    for index, _ in replacements {
+      let slot = index / 16
+      if parents.contains(slot) {
+        continue
+      }
+      let children = []
+      let start = slot * 16
+      for i in start..<(start + 16).min(previous.length()) {
+        children.push(replacements.get(i).unwrap_or(previous[i]))
+      }
+      guard shard_parent(level, slot, children, self.sha) is Some(parent) &&
+        valid_manifest_digest(parent) else {
+        return Err("Invalid updated parent")
+      }
+      parents[slot] = parent
+      branches += 1
+    }
+    patch.push(parents)
+  }
+  let root = patch[patch.length() - 1][0]
+  let revision = self.version + 1
+  guard shard_receipt(self.names.length(), revision, root, self.sha)
+    is Some(receipt) &&
+    valid_manifest_digest(receipt) else {
+    return Err("Invalid updated receipt")
+  }
+  for index, digest in requested {
+    self.hashes[index] = digest
+  }
+  for level, replacements in patch {
+    for index, digest in replacements {
+      self.levels[level][index] = digest
+    }
+  }
+  self.version = revision
+  self.token = receipt
+  Ok({ changed: leaves.length(), branches, revision, root, receipt, })
+}

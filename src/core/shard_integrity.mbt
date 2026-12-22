@@ -119,17 +119,7 @@ pub fn shard_inventory_root(
     }
     entries.push((@utf8.encode(name), digest))
   }
-  // Bytes.compare can order by length first. MFD1 compares unsigned UTF-8
-  // octets up to the first difference, then breaks prefix ties by length.
-  fn order(left : Bytes, right : Bytes) -> Int32 {
-    for i in 0..<left.length().min(right.length()) {
-      if left[i] != right[i] {
-        return left[i].compare(right[i])
-      }
-    }
-    left.length().compare(right.length())
-  }
-  entries.sort_by((x, y) => order(x.0, y.0))
+  entries.sort_by((x, y) => shard_order(x.0, y.0))
   for i in 1..<entries.length() {
     if entries[i - 1].0 == entries[i].0 {
       return None
@@ -154,4 +144,16 @@ pub fn shard_inventory_root(
     layer = next
   }
   None
+}
+
+///|
+// Bytes.compare can order by length first. MFD1 compares unsigned UTF-8
+// octets up to the first difference, then breaks prefix ties by length.
+fn shard_order(left : Bytes, right : Bytes) -> Int32 {
+  for i in 0..<left.length().min(right.length()) {
+    if left[i] != right[i] {
+      return left[i].compare(right[i])
+    }
+  }
+  left.length().compare(right.length())
 }

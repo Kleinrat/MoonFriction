@@ -4,7 +4,7 @@
 
 ## 运行
 
-下载 [0.44.5 离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.44.5/MoonFriction-0.44.5-transit-replay.zip) 并解压，使用包含 `node:sqlite` 的 Node.js 24。源码用户先运行 `moon update` 和 `sh scripts/build.sh`。Windows 用户也可使用 [x64 命令包](zh/windows.md)。
+下载 [0.44.6 离线复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.44.6/MoonFriction-0.44.6-transit-replay.zip) 并解压，使用包含 `node:sqlite` 的 Node.js 24。源码用户先运行 `moon update` 和 `sh scripts/build.sh`。Windows 用户也可使用 [x64 命令包](zh/windows.md)。
 
 ```sh
 node scripts/cli.mjs csv monitor examples/csv-monitor/plan.json --external --memory-mib 16 --history receipts > report.json

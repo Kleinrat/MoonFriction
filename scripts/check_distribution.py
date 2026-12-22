@@ -11,6 +11,13 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {
+    "src/api/control_json.mbt", "src/api/control_json_wbtest.mbt",
+    "src/core/shard_tree.mbt", "src/core/shard_tree_wbtest.mbt", "native/moon.mod",
+    "native/moon.pkg", "native/links.c", "native/main.mbt", "native/delivery.mbt",
+    "native/files.mbt", "native/compare.mbt", "native/graph.mbt", "native/shards.mbt",
+    "scripts/build_native.py", "scripts/test_native.py", "scripts/benchmark_native.py",
+    "third_party/go-LICENSE", "native/README.md", "docs/NATIVE-CLI.md",
+    "docs/benchmarks/native-airports-0.44.6.json", "docs/benchmarks/native-csv-0.44.6.json",
     "scripts/interop_matrix.py", "scripts/exchange_writers.py", "scripts/requirements-exchange.txt",
     "docs/INTEROP.md", "docs/benchmarks/interop-v1.json",
     "scripts/events.mjs", "scripts/pair_audit.py", "scripts/pair_oracle.py", "scripts/replay_score_correction.py",

@@ -1,0 +1,57 @@
+# MoonFriction 单文件工具
+
+从压缩包解压后打开终端，进入含有 `moonfriction` 和 `examples` 的目录。运行示例无需安装 MoonBit、Node.js、Python 或联网。Windows 在 PowerShell 中将下面的 `./moonfriction` 换成 `.\moonfriction.exe`。Linux 和 macOS 如果解压工具没有保留执行权限，可运行 `chmod +x ./moonfriction`。
+
+## 先对照两份赛果
+
+```sh
+./moonfriction --version
+./moonfriction csv events examples/pair-audit/prior.csv examples/pair-audit/goals.csv examples/pair-audit/goalscorers.json
+./moonfriction csv events examples/pair-audit/fixed.csv examples/pair-audit/goals.csv examples/pair-audit/goalscorers.json
+```
+
+第一份赛果写了 4 比 0，明细有五个进球，输出中的 `status` 为 `excess`，退出码为 1。第二条核对命令只更换赛果表，结果为 5 比 0，退出码为 0。输入节选自 [Mart Jürisoo 的国际比赛记录](https://github.com/martj42/international_results)，适用 [CC0](https://creativecommons.org/publicdomain/zero/1.0/)。来源、修订和原始行号见 `examples/pair-audit/change.json`。
+
+## 追踪订单
+
+```sh
+./moonfriction csv diff examples/csv-versions/old-products.csv examples/csv-versions/new-products.csv --key sku
+./moonfriction csv impact examples/csv-versions/old-products.csv examples/csv-versions/new-products.csv examples/csv-versions/old-orders.csv examples/csv-versions/new-orders.csv --parent-key sku --child-key order_id --ref product
+./moonfriction csv trace examples/csv-trace/plan.json
+./moonfriction csv lineage examples/csv-lineage/plan.json
+```
+
+- `diff` 按编号对照两期。商品 `001` 消失，商品 `1` 的名称跨了两行，保留了行号。普通差异退出 0，空键或重复键阻止唯一配对时退出 1。组合键可按顺序重复 `--key`。
+- `impact` 解释哪些引用失效。订单 A 引用的商品被删除，B 换了编号，D 是新增订单。
+- `trace` 沿多张表追到五条受影响的记录。记录的关联只说明可能受到影响。
+- `lineage` 按字段映射检查价格。只有 `copy` 规则要求值相同，`dependency` 用于提示下游复核，不能推断业务公式。修改 `plan.json` 时请用相对于计划所在目录的文件名。
+- 后三条演示命令都刻意包含待复核项，退出 1。命令错误、输入无效、超限或无法核验时退出 2，错误 JSON 在标准错误流。禁止把没有读到结果当成通过。
+
+## 只核对一部分文件
+
+在有写权限的目录执行。下列命令会创建 `base.json`，不会覆盖已有文件。先从可信基线保留独立的 `receipt`。将后面命令中的 `RECEIPT` 替换成该值。
+
+```sh
+./moonfriction shards build examples/csv-versions base.json
+./moonfriction shards verify examples/csv-versions base.json --expect RECEIPT
+./moonfriction shards prove examples/csv-versions base.json --expect RECEIPT --path old-products.csv
+```
+
+将第三条命令的 JSON 原样保存为 UTF-8 的 `proof.json`，即可在另一台电脑上仅凭文件、证明和独立取得的回执复核。建议先检查命令的退出码再保存输出。
+
+```sh
+./moonfriction shards check-proof examples/csv-versions/old-products.csv proof.json --expect RECEIPT --path old-products.csv
+```
+
+`verify` 可追加 `--paths paths.json`，例如 `["old-products.csv"]`。更新时，生产者应通过可信渠道提供完整清单，格式为 `{"base":"原回执","files":[["old-products.csv","批准的新文件 SHA-256 小写十六进制"]]}`。先改文件，再执行以下命令。
+
+```sh
+./moonfriction shards update examples/csv-versions base.json --trusted-changes changes.json --out next.json
+./moonfriction shards verify examples/csv-versions next.json --expect NEW_RECEIPT
+```
+
+`NEW_RECEIPT` 指更新成功返回且已独立保存的新回执。更新和抽查只读取指定的文件内容，`coverage=selected` 时不能证明其余文件没有变化。最终交付必须省略 `--paths` 做全量检查。文件增删改名后重新审定并建立新基线。清单、回执和证明应放在交付目录之外。工具不提供身份认证或回执保管。
+
+## 适用范围
+
+CSV 采用 UTF-8 和逗号分隔。内存模式每文件最多 16 MiB，每次最多 64 MiB，计划最多 1 MiB。分片内容按块读取，清单使用内存。完整数据包校验、大表外存模式及 SQLite 持久化请用 [完整项目](https://github.com/Kleinrat/MoonFriction)。更多限制及编译说明见 [原生工具指南](https://github.com/Kleinrat/MoonFriction/blob/v0.44.6/docs/NATIVE-CLI.md)。

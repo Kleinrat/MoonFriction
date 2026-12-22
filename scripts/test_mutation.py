@@ -117,8 +117,10 @@ def corpus(kind, seed):
 
 
 @contextmanager
-def engine(source, out, change=None):
-    with tempfile.TemporaryDirectory(dir=out, prefix="module-") as folder:
+def engine(source, change=None):
+    # Reports may live inside the checkout. During a copy, a concurrent
+    # moon test can discover the partial source tree before moon.mod exists.
+    with tempfile.TemporaryDirectory(prefix="moonfriction-mutant-") as folder:
         root = Path(folder)
         for name in ("src", ".mooncakes"):
             shutil.copytree(source / name, root / name)
@@ -236,7 +238,7 @@ def suite(args, baseline):
     for label, change in [("row-index-control", CONTROL), *CHANGES.items()]:
         kind = change.kind
         jobs, truth = inputs[kind]
-        with engine(args.source, args.out, change) as run:
+        with engine(args.source, change) as run:
             observed = run(kind, jobs)
             hits = []
             for i, actual in enumerate(observed):
@@ -277,7 +279,7 @@ def main():
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
     self_test()
-    with engine(args.source, args.out) as baseline:
+    with engine(args.source) as baseline:
         if args.replay:
             saved = json.loads(args.replay.read_text(encoding="utf8"))
             label = saved["mutant"]
@@ -285,7 +287,7 @@ def main():
                 result = replay(saved, baseline, None)
                 print("baseline", result)
                 return int(result != "agrees")
-            with engine(args.source, args.out, CHANGES[label]) as run:
+            with engine(args.source, CHANGES[label]) as run:
                 result = replay(saved, run, baseline)
                 print(label, result)
                 return int(result != "reproduced")

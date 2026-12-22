@@ -32,7 +32,11 @@ pub fn add_trace_csv(session : CsvTraceInput, csv : LookupCsv) -> Unit {
 ///|
 #export_name("trace_csv_json")
 pub fn trace_csv_json(session : CsvTraceInput, options : String) -> String {
-  let config : TraceOptions = @json.from_json(@json.parse(options)) catch {
+  let json = match parse_control_json(options) {
+    Ok(value) => value
+    Err(reason) => return lookup_error(reason)
+  }
+  let config : TraceOptions = @json.from_json(json) catch {
     _ => return lookup_error("Invalid CSV trace options")
   }
   let input = match session.trace_inputs(config.tables) {
@@ -80,7 +84,11 @@ priv struct LineageOptions {
 ///|
 #export_name("lineage_csv_json")
 pub fn lineage_csv_json(session : CsvTraceInput, options : String) -> String {
-  let config : LineageOptions = @json.from_json(@json.parse(options)) catch {
+  let json = match parse_control_json(options) {
+    Ok(value) => value
+    Err(reason) => return lookup_error(reason)
+  }
+  let config : LineageOptions = @json.from_json(json) catch {
     _ => return lookup_error("Invalid CSV lineage options")
   }
   let input = match session.trace_inputs(config.tables) {

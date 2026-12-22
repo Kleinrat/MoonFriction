@@ -192,10 +192,16 @@ async fn verify_inventory(
       cursor += 1
     }
   }
-  let others = found.keys().filter(name => tree.digest(name) is None).collect()
-  others.sort()
-  for name in others {
-    mismatch(name, "unexpected")
+  // Keep the same UTF-8 byte order as the MFD1 inventory before
+  // truncating the diagnostic sample. String order differs for non-BMP names.
+  let others = [
+    for name in found.keys() if tree.digest(name) is None => {
+      (@utf8.encode(name), name)
+    }
+  ]
+  others.sort_by((a, b) => a.0.lexical_compare(b.0))
+  for entry in others {
+    mismatch(entry.1, "unexpected")
   }
   delivery.finish()
   report(

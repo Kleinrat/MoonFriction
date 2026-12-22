@@ -298,11 +298,20 @@ def shard_checks(exe, tmp):
         host("check-proof", physical, put(proof, got), "--expect", receipt, "--path", name, code=2)
         host("check-proof", physical, proof, "--expect", token, "--path", "other", code=2)
     (inventory / "a.csv").unlink()
-    for i in range(35):
-        (inventory / ("other-" + str(i))).write_text("extra")
-    mismatch = host("verify", inventory, updated, "--expect", token, code=1)
-    assert mismatch["errors"] == 36 and len(mismatch["mismatches"]) == 32
-    assert mismatch["mismatches"][0]["reason"] == "missing"
+    # Put a private-use character on the 32-entry boundary. UTF-16 code
+    # units would place the supplementary characters before it.
+    extras = []
+    mixed = ["a", "aa", "杭州", "\ue001-report", "🪂", "𠮷", "𠮷-1", "𠮷-2"]
+    for additions in (mixed, [f"new-{i:02d}" for i in range(27)]):
+        for filename in reversed(additions):
+            (inventory / filename).write_bytes(b"extra")
+        extras.extend(additions)
+        mismatch = host("verify", inventory, updated, "--expect", token, code=1)
+        peer = node("verify", inventory, sqlite, "--expect", token, code=1)
+        expected = [{"path": "a.csv", "reason": "missing"}]
+        expected.extend({"path": x, "reason": "unexpected"} for x in sorted(extras, key=str.encode))
+        assert mismatch["errors"] == peer["errors"] == len(expected)
+        assert mismatch["mismatches"] == peer["mismatches"] == expected[:32]
     links = tmp / "links"
     links.mkdir()
     os.link(state, links / "linked")
@@ -356,7 +365,7 @@ def shard_checks(exe, tmp):
     values["a.csv"] = checksum.hexdigest()
     assert retry["checkedBytes"] == 24*1024*1024 and retry["receipt"] == reference(values, 3)[1]
     return {"files": len(values), "updated": len(approved), "branches": revised["branches"],
-            "root": root, "receipt": token, "omitted_detected": True, "exclusive_write": True, "interrupted_retry": True, "symlink": symlink}
+            "root": root, "receipt": token, "utf8_mismatch_windows": [9, 36], "omitted_detected": True, "exclusive_write": True, "interrupted_retry": True, "symlink": symlink}
 
 
 def check(exe, home, version):

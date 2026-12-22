@@ -6,6 +6,7 @@
 - Add a reusable fixed-inventory `ShardTree` with staged updates and shared-ancestor reuse. Verify whole deliveries, selected paths and single-file proofs. The JSON state and the Node SQLite cache exchange receipts and proofs only.
 - Reject duplicate keys and fractional indexes before rounding in trace plans, event rules and file proofs across the native and Node tools. Integral decimal and exponent spellings remain valid.
 - Build each test mutation in a temporary directory outside the report tree. A concurrent `moon test` no longer discovers incomplete copies under `work/mutation`.
+- Apply the same UTF-8 order in both tools before selecting the first 32 file mismatches. A diagnostic containing supplementary characters now includes the same filenames.
 - Test the actual ZIPs without command lookup on PATH. Compare against separate CSV and SQL readers, historical data and the existing host. Publish [measured gains, regressions and limits](docs/NATIVE-CLI.md).
 
 ## 0.44.5 — 2026-12-20

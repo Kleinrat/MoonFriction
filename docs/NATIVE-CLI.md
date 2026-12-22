@@ -10,7 +10,7 @@
 | 在程序内维护并更新一棵分片树 | 在已安装的 MoonBit 库中导入 `Kleinrat/frictionless/src/core`。参见下方示例。|
 | 校验完整数据包和 Table Schema、磁盘归并、千万行或常驻增量索引 | 使用[完整 CLI](../README.md#运行) 和[大表指南](LINEAGE-STATE.md)。Windows 还可用带 Node 的 `windows-x64.zip`。|
 
-原生包由对应系统分别编译、解压并运行。测试环境见 [CI](../.github/workflows/ci.yml)，覆盖 Windows Server 2025 x64、Ubuntu 24.04 x64、macOS 15 arm64。二进制依赖目标系统运行库。没有针对 musl、较旧 glibc、Intel Mac、Windows ARM 或其他系统做兼容性保证。文件未做代码签名或公证。下载后请从可信渠道核对 SHA-256。遇到系统策略阻止运行时可按组织要求从源码构建。
+原生包由对应系统分别编译、解压并运行。测试环境见 [CI](../.github/workflows/ci.yml)，覆盖 Windows Server 2025 x64、Ubuntu 24.04 x64、macOS 26 arm64。macOS 包的最低部署目标设为 15.0，CI 还会检查压缩包内程序的 Mach-O 版本信息。该设置不代表已在所有旧系统上实测。二进制依赖目标系统运行库。没有针对 musl、较旧 glibc、Intel Mac、Windows ARM 或其他系统做兼容性保证。文件未做代码签名或公证。下载后请从可信渠道核对 SHA-256。遇到系统策略阻止运行时可按组织要求从源码构建。
 
 ## 怎样读结论
 

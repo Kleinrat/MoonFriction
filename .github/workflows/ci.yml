@@ -13,7 +13,7 @@ jobs:
             label: windows-x64
           - runner: ubuntu-24.04
             label: linux-x64
-          - runner: macos-15
+          - runner: macos-26
             label: macos-arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
@@ -46,6 +46,9 @@ jobs:
           & $installer
           "MOON_HOME=$env:MOON_HOME" >> $env:GITHUB_ENV
           (Join-Path $env:MOON_HOME 'bin') >> $env:GITHUB_PATH
+      - name: Pin the Apple Silicon deployment target
+        if: runner.os == 'macOS'
+        run: echo 'MACOSX_DEPLOYMENT_TARGET=15.0' >> "$GITHUB_ENV"
       - name: Build with the local library and run the unpacked program with an empty PATH
         shell: pwsh
         run: |
@@ -66,6 +69,14 @@ jobs:
           $release = (Get-Content moon.mod | Select-String '^version = "([^"]+)"').Matches[0].Groups[1].Value
           if ($archive.Name -ne "MoonFriction-$release-native-${{ matrix.label }}.zip") { throw 'Wrong target' }
           python scripts/test_native.py --archive $archive.FullName --version $release --out work/native-release/verified.json
+      - name: Verify the packaged macOS target
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          unzip -q work/native-release/*.zip -d "$RUNNER_TEMP/native"
+          otool -l "$RUNNER_TEMP/native/MoonFriction/moonfriction" | awk '
+            $1 == "minos" {print $0; if ($2 == "15.0") ok=1}
+            END {exit !ok}'
       - name: Compare the Linux binary and Node on identical inputs
         if: runner.os == 'Linux'
         shell: bash

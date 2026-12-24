@@ -11,11 +11,18 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {
+    "scripts/replay_delivery.py", "scripts/benchmark_native_delivery.py", "scripts/replay_airport_delivery.py", "scripts/test_replay_airport_delivery.py",
+    "docs/DELIVERY-REPLAY.md", "docs/benchmarks/airport-delivery-2026-11.json",
+    "examples/holdout/delivery/extracts.json",
+    *(f"examples/holdout/delivery/{period}-{table}.csv"
+      for period in ("before", "after") for table in ("airports", "runways")),
+    "examples/delivery-consumer/main.mbt", "examples/delivery-consumer/moon.pkg",
     "src/api/control_json.mbt", "src/api/control_json_wbtest.mbt",
     "src/core/shard_tree.mbt", "src/core/shard_tree_wbtest.mbt", "native/moon.mod",
     "native/moon.pkg", "native/links.c", "native/main.mbt", "native/delivery.mbt",
     "native/files.mbt", "native/compare.mbt", "native/graph.mbt", "native/shards.mbt",
     "scripts/build_native.py", "scripts/test_native.py", "scripts/benchmark_native.py",
+    "scripts/test_native_state_limit.py", "docs/benchmarks/native-delivery-0.44.7.json",
     "third_party/go-LICENSE", "native/README.md", "docs/NATIVE-CLI.md",
     "docs/benchmarks/native-airports-0.44.6.json", "docs/benchmarks/native-csv-0.44.6.json",
     "scripts/interop_matrix.py", "scripts/exchange_writers.py", "scripts/requirements-exchange.txt",
@@ -121,6 +128,7 @@ def verify_unpacked(unpacked):
         [sys.executable, "scripts/check_clock_exchange.py"],
         [sys.executable, "examples/iana-gate/run.py", "--local", "."],
         ["moon", "build", "--release", "--target", "js", "src/api"],
+        ["moon", "run", "examples/delivery-consumer", "--target", "js"],
         ["moon", "run", "examples/lineage-consumer", "--target", "native"],
         [sys.executable, "scripts/test_csv_lineage.py"],
         [sys.executable, "scripts/test_lineage_external.py"],
@@ -133,6 +141,8 @@ def verify_unpacked(unpacked):
         (["node", "scripts/benchmark_shard_integrity.mjs", "--shards", "17", "--changes", "2"]
          if sys.platform == "win32" else ["node", "scripts/test_shard_integrity.mjs"]),
         [sys.executable, "scripts/holdout.py"],
+        [sys.executable, "scripts/replay_delivery.py"],
+        [sys.executable, "scripts/test_replay_airport_delivery.py"],
         [sys.executable, "examples/iris-correction/run.py", "--check"],
         ["node", "scripts/cli.mjs", "validate", "examples/iana-tzdb/datapackage.json"],
         [sys.executable, "scripts/test_numeric_boundaries.py"],

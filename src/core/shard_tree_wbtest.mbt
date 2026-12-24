@@ -140,3 +140,50 @@ test "MFD1 hashing callbacks cannot partially commit a nested revision" {
   )
   handle = None
 }
+
+///|
+test "MFD1 single-entry reads follow UTF-8 order across committed updates" {
+  let hash = shard_labels()
+  let a = ("a", hash("a"))
+  let b = ("\uE000", hash("b"))
+  let c = ("🌱", hash("c"))
+  let tree = ShardTree::new([c, b, a], hash).unwrap()
+  assert_true(tree.entry_at(-1) == None)
+  assert_true(tree.entry_at(0) == Some(a))
+  assert_true(tree.entry_at(1) == Some(b))
+  assert_true(tree.entry_at(2) == Some(c))
+  assert_true(tree.entry_at(3) == None)
+  let first = tree.entries()
+  let edit = (b.0, hash("edit"))
+  ignore(tree.apply(tree.receipt(), [edit]).unwrap())
+  assert_true(tree.entry_at(1) == Some(edit))
+  assert_true(first[1] == b)
+}
+
+///|
+test "MFD1 canonical and unsorted snapshots survive mutation by a hash callback" {
+  let hash = shard_labels()
+  let a = ("A", hash("0"))
+  let b = ("\uE000", hash("1"))
+  let c = ("💡", hash("2"))
+  let expected = ShardTree::new([a, b, c], hash).unwrap()
+  for input in [[a, b, c], [a, c, b]] {
+    let tree = ShardTree::new(input, text => {
+      input.clear()
+      hash(text)
+    }).unwrap()
+    assert_true(input.is_empty())
+    assert_true(tree.receipt() == expected.receipt())
+    assert_true(tree.index_of("a") == None)
+    for i, entry in [a, b, c] {
+      assert_true(tree.index_of(entry.0) == Some(i))
+      assert_true(tree.entry_at(i) == Some(entry))
+    }
+    ignore(tree.apply(tree.receipt(), [(b.0, hash("edit"))]).unwrap())
+    assert_true(tree.index_of(b.0) == Some(1))
+    assert_true(tree.digest(b.0) == Some(hash("edit")))
+  }
+  for input in [[a, b, b], [b, a, b]] {
+    assert_true(ShardTree::new(input, hash) is Err(_))
+  }
+}

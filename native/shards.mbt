@@ -1,5 +1,5 @@
 ///|
-#derive(@json.FromJson, ToJson)
+#derive(@json.FromJson)
 priv struct State {
   format : String
   revision : Int32
@@ -40,18 +40,10 @@ async fn read_tree(
   ensure(state.format == "MFD1-json-v1", "Unexpected inventory format")
   let tree = load_tree(state.files, state.revision)
   ensure(tree.receipt() == expected, "Stale or untrusted receipt")
-  ensure(tree.entries() == state.files, "Noncanonical path order")
-  tree
-}
-
-///|
-async fn save_tree(tree : @core.ShardTree, path : String) -> Unit {
-  let state : State = {
-    format: "MFD1-json-v1",
-    revision: tree.revision(),
-    files: tree.entries(),
+  for i, entry in state.files {
+    ensure(tree.entry_at(i) == Some(entry), "Noncanonical path order")
   }
-  install(@json.to_json(state).stringify() + "\n", path)
+  tree
 }
 
 ///|
@@ -113,10 +105,14 @@ fn report(
 async fn build_inventory(dir : String, path : String) -> Json {
   let delivery = Delivery::open(dir)
   let target = delivery.state_path(path)
-  let files = delivery.full_scan(delivery.inventory())
+  let files = []
+  delivery.inventory(name => files.push((name, "")))
+  delivery.full_scan(files.length(), i => Some(files[i].0), (i, name, hash) => {
+    files[i] = (name, hash)
+  })
   let tree = load_tree(files, 1)
   delivery.finish()
-  save_tree(tree, target)
+  install(tree, target)
   report(
     "build",
     delivery,
@@ -135,32 +131,7 @@ async fn verify_inventory(
 ) -> Json {
   let delivery = Delivery::open(dir)
   let tree = read_tree(delivery, path, expected)
-  let found = Map([])
   let selected = paths is Some(_)
-  let items = if paths is Some(file) {
-    let names : Array[String] = @json.from_json(
-      read_json(file, maximum=16777216),
-    )
-    ensure(
-      !names.is_empty() && names.length() <= tree.count(),
-      "Expected a nonempty selection",
-    )
-    let targets = []
-    for name in names {
-      guard tree.digest(name) is Some(expected) else {
-        raise Invalid("Unknown shard: " + name)
-      }
-      ensure(!found.contains(name), "Duplicate selection: " + name)
-      found[name] = true
-      targets.push((name, expected))
-    }
-    targets
-  } else {
-    for name in delivery.inventory() {
-      found[name] = true
-    }
-    tree.entries()
-  }
   let mut errors = 0
   let mismatches = []
   fn mismatch(name : String, reason : String) -> Unit {
@@ -170,38 +141,74 @@ async fn verify_inventory(
       mismatches.push(value)
     }
   }
-  let present = [ for item in items if found.contains(item.0) => item.0 ]
-  let actual = if selected {
-    // Selected directories are lazily indexed on first use.
-    let results = []
-    for name in present {
-      results.push((name, delivery.hash(name)))
+  if paths is Some(file) {
+    // Verify caller order without indexing unrelated directories. Reject an
+    // invalid selection in full before reading the first file.
+    let names : Array[String] = @json.from_json(
+      read_json(file, maximum=16777216),
+    )
+    ensure(
+      !names.is_empty() && names.length() <= tree.count(),
+      "Expected a nonempty selection",
+    )
+    let seen = Map([], capacity=names.length())
+    for name in names {
+      ensure(tree.index_of(name) is Some(_), "Unknown shard: " + name)
+      ensure(!seen.contains(name), "Duplicate selection: " + name)
+      seen[name] = true
     }
-    results
-  } else {
-    delivery.full_scan(present)
-  }
-  let mut cursor = 0
-  for item in items {
-    if !found.contains(item.0) {
-      mismatch(item.0, "missing")
-    } else {
-      if actual[cursor] != item {
-        mismatch(item.0, "checksum")
+    for name in names {
+      if tree.digest(name) != Some(delivery.hash(name)) {
+        mismatch(name, "checksum")
       }
-      cursor += 1
     }
-  }
-  // Keep the same UTF-8 byte order as the MFD1 inventory before
-  // truncating the diagnostic sample. String order differs for non-BMP names.
-  let others = [
-    for name in found.keys() if tree.digest(name) is None => {
-      (@utf8.encode(name), name)
+  } else {
+    // One byte per *expected* path. No second path map or retained copy of
+    // every digest. Report only after the workers join, in canonical order.
+    let flags = FixedArray::make(tree.count(), b'\x00')
+    let mut unexpected = 0
+    let extras : Array[(Bytes, String)] = []
+    delivery.inventory(name => {
+      if tree.index_of(name) is Some(slot) {
+        flags[slot] = b'\x01'
+      } else {
+        unexpected += 1
+        // Retain the first 32 extras in byte order regardless of discovery order.
+        let key = @utf8.encode(name)
+        let pos = extras.binary_search_by(entry => entry.0.lexical_compare(key))
+        if pos is Err(i) && i < 32 {
+          extras.insert(i, (key, name))
+          if extras.length() > 32 {
+            ignore(extras.pop())
+          }
+        }
+      }
+    })
+    delivery.full_scan(
+      tree.count(),
+      i => {
+        if flags[i] == b'\x00' {
+          None
+        } else {
+          Some(tree.entry_at(i).unwrap().0)
+        }
+      },
+      (i, _, hash) => {
+        if tree.entry_at(i).unwrap().1 != hash {
+          flags[i] = b'\x02'
+        }
+      },
+    )
+    for i in 0..<tree.count() {
+      if flags[i] != b'\x01' {
+        let reason = if flags[i] == b'\x00' { "missing" } else { "checksum" }
+        mismatch(tree.entry_at(i).unwrap().0, reason)
+      }
     }
-  ]
-  others.sort_by((a, b) => a.0.lexical_compare(b.0))
-  for entry in others {
-    mismatch(entry.1, "unexpected")
+    for entry in extras {
+      mismatch(entry.1, "unexpected")
+    }
+    errors += unexpected - extras.length()
   }
   delivery.finish()
   report(
@@ -241,7 +248,7 @@ async fn update_inventory(
     )
   }
   delivery.finish()
-  save_tree(tree, target)
+  install(tree, target)
   report(
     "update",
     delivery,

@@ -1,0 +1,23 @@
+"id","ident","type","name","latitude_deg","longitude_deg","elevation_ft","continent","iso_country","iso_region","municipality","scheduled_service","icao_code","iata_code","gps_code","local_code","home_link","wikipedia_link","keywords"
+329038,"BR-0353","small_airport","Fazenda Dois Irmãos Airport",-22.792222,-54.179444,1381,"SA","BR","BR-MS","Naviraí","no",,,"SNDI","MS0203",,,
+4931,"MYAT","medium_airport","Treasure Cay Airport",26.7453,-77.391296,8,"NA","BS","BS-CO","Treasure Cay","yes","MYAT","TCB","MYAT",,,"https://en.wikipedia.org/wiki/Treasure_Cay_Airport",
+4949,"MYLS","medium_airport","Stella Maris Airport",23.58303,-75.268873,10,"NA","BS","BS-LI","Stella Maris","yes","MYLS","SML","MYLS",,,"https://en.wikipedia.org/wiki/Stella_Maris_Airport",
+323609,"SNCH","heliport","UTGCA Heliport",-23.657624,-45.498115,26,"SA","BR","BR-SP","Caraguatatuba","no",,,"SNCH","SP0693",,,
+290,"SNCI","small_airport","Cibrasa Airport",-1.230539,-47.200671,124,"SA","BR","BR-PA","Capanema","no",,,"SNCI","PA0085",,,
+37049,"SNCJ","small_airport","Piquiatuba Airport",-2.543816,-54.710878,453,"SA","BR","BR-PA","Santarém","no",,,"SNCJ","PA0086",,,
+29752,"SNCV","closed","Campina Verde Airport",-19.551478,-49.497425,1805,"SA","BR","BR-MG","Campina Verde","no",,,,,,"http://wikimapia.org/5696165/pt/SNCV-Aeródromo-de-Campina-Verde","SNCV, MG0062"
+295,"SNCZ","small_airport","Ponte Nova Airport",-20.403299,-42.9165,1877,"SA","BR","BR-MG","Ponte Nova","no",,,"SNCZ","MG0059",,,
+323601,"SNDE","heliport","BNDES Heliport",-22.908535,-43.179995,440,"SA","BR","BR-RJ","Rio de Janeiro","no",,,"SNDE","RJ0124",,,
+37059,"SNDH","small_airport","Aba Airport",-12.162858,-45.033695,1526,"SA","BR","BR-BA","Barreiras","no",,,"SNDH","BA0132",,,
+309759,"SNDK","heliport","C.T.O Itaú Helistops",-23.557754,-46.615478,2595,"SA","BR","BR-SP","São Paulo","no",,,"SNDK","SP0694",,,
+309758,"SNDM","heliport","Karina Helistop",-23.440312,-46.435259,2533,"SA","BR","BR-SP","Guarulhos","no",,,"SNDM","SP0695",,,
+329040,"SNDN","heliport","Cemaden - CIGE Helistop",-12.943993,-38.425782,256,"SA","BR","BR-BA","Salvador","no","SNDN",,"SNDN","BA0212",,,
+37064,"SNDQ","small_airport","Fazenda Soya Airport",-12.922283,-45.569558,2549,"SA","BR","BR-BA","São Desidério","no",,,"SNDQ","BA0133",,,
+298,"SNDR","small_airport","Domingos Rego Airport",-5.07979,-42.873699,302,"SA","BR","BR-MA","Timon","no",,,"SNDR","MA0035",,"https://pt.wikipedia.org/wiki/Aeroporto_de_Timon",
+299,"SNDT","small_airport","Juscelino Kubitschek Airport",-18.232,-43.650398,4446,"SA","BR","BR-MG","Diamantina","no","SNDT","DTI","SNDT","MG0030",,"https://en.wikipedia.org/wiki/Diamantina_Airport","Diamantina Airport"
+46361,"SNDU","small_airport","Ponta do Sol Airport",-20.638863,-45.99868,2608,"SA","BR","BR-MG","Capitólio","no",,,"SNDU","MG0141",,,
+300,"SNDV","small_airport","Brigadeiro Antônio Cabral Airport",-20.180574,-44.870977,2623,"SA","BR","BR-MG","Divinópolis","no","SNDV","DIQ","SNDV","MG0015",,"https://pt.wikipedia.org/wiki/Aeroporto_de_Divin%C3%B3polis",
+37317,"SNWJ","small_airport","Fazenda Rancho Grande Airport",-15.206831,-58.627024,1455,"SA","BR","BR-MT","Indiavaí","no",,,"SNWJ","MT0274",,,"Rancho Alegre, Araputanga"
+37318,"SNWK","small_airport","Fazenda Santa Terezinha Airport",-16.673233,-54.269994,1037,"SA","BR","BR-MT","Pedra Preta","no",,,"SNWK","MT0275",,,
+37322,"SNWO","small_airport","Fazenda Vera Cruz Airport",-23.018847,-54.630268,1227,"SA","BR","BR-MS","Amambaí","no",,,"SNWO","MS0236",,,
+44449,"SWLD","small_airport","Porto Cajueiro Airport",-14.884428,-45.339,2503,"SA","BR","BR-MG","Januária","no",,,"SNCK","MG0140",,,"SWLD"

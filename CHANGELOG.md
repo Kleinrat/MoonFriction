@@ -1,5 +1,11 @@
 # 更新记录
 
+## 0.44.7 — 2026-12-25
+
+- Reuse bounded read buffers and stream the JSON inventory into a private staging file. Full checks keep a byte per expected slot and the first 32 unexpected paths in UTF-8 order. The 32 MiB state limit still applies.
+- Add ShardTree::entry_at and ShardTree::index_of to inspect the committed inventory without copying it. Ordered inputs avoid sorting. Unordered inputs retain canonical receipt order.
+- Replay a simulated size-only handoff over 14 actual OurAirports snapshots. Check receipt recovery, seven same-size runway edits and physical lines with independent Python and SQLite calculations. The five-table replay keeps its original command.
+
 ## 0.44.6 — 2026-12-22
 
 - Check paired CSVs, event totals, references and field dependencies using standalone MoonBit executables for Windows x64, Linux x64 and Apple silicon. No Node installation is needed at runtime.

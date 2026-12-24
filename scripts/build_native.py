@@ -92,6 +92,9 @@ def package(work, dest, registry):
                 files[item.relative_to(ROOT).as_posix()] = item
     for file in ("prior.csv", "fixed.csv", "goals.csv", "goalscorers.json", "change.json"):
         files["examples/pair-audit/" + file] = ROOT / "examples/pair-audit" / file
+    for example in ("before-runways.csv", "after-runways.csv", "extracts.json"):
+        key = "examples/holdout/delivery/" + example
+        files[key] = ROOT / key
     dest.mkdir(exist_ok=True, parents=True)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as out:
         for key, source in sorted(files.items()):

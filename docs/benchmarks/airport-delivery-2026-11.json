@@ -1,0 +1,730 @@
+{
+  "data": "full",
+  "scenario": "simulated size-only manifest",
+  "compared_files": 26,
+  "changed_files": 25,
+  "missed_files": 1,
+  "windows": [
+    {
+      "changed": [
+        "airports",
+        "runways"
+      ],
+      "missed_by_size": [
+        "runways"
+      ],
+      "checks": [
+        {
+          "reported": [
+            "airports"
+          ],
+          "full_ok": false,
+          "mismatches": [
+            {
+              "path": "runways.csv",
+              "reason": "checksum"
+            }
+          ]
+        },
+        {
+          "reported": [
+            "runways"
+          ],
+          "full_ok": true,
+          "mismatches": []
+        }
+      ],
+      "final_receipt": "e37fbabbd4c0c85ff71fc101e7fb7367a96c517f7fbae36b8b75647626f81876",
+      "runway_bytes": [
+        3975604,
+        3975604
+      ],
+      "runway_rows": [
+        48433,
+        48433
+      ],
+      "added": 0,
+      "removed": 0,
+      "modified": 7,
+      "cells": 21,
+      "records": [
+        {
+          "key": [
+            "237197"
+          ],
+          "old_lines": [
+            32532,
+            32532
+          ],
+          "new_lines": [
+            32532,
+            32532
+          ],
+          "fields": [
+            {
+              "field": "he_elevation_ft",
+              "before": "20",
+              "after": "18"
+            },
+            {
+              "field": "he_latitude_deg",
+              "before": "35.536591",
+              "after": "35.5366"
+            },
+            {
+              "field": "he_longitude_deg",
+              "before": "139.785672",
+              "after": "139.785669"
+            },
+            {
+              "field": "le_displaced_threshold_ft",
+              "before": "1770",
+              "after": "1577"
+            },
+            {
+              "field": "le_latitude_deg",
+              "before": "35.560452",
+              "after": "35.559986"
+            },
+            {
+              "field": "le_longitude_deg",
+              "before": "139.768734",
+              "after": "139.769067"
+            }
+          ],
+          "source_old_lines": [
+            32532,
+            32532
+          ],
+          "source_new_lines": [
+            32532,
+            32532
+          ]
+        },
+        {
+          "key": [
+            "237198"
+          ],
+          "old_lines": [
+            32531,
+            32531
+          ],
+          "new_lines": [
+            32531,
+            32531
+          ],
+          "fields": [
+            {
+              "field": "he_elevation_ft",
+              "before": "20",
+              "after": "28"
+            },
+            {
+              "field": "he_latitude_deg",
+              "before": "35.53969",
+              "after": "35.539694"
+            },
+            {
+              "field": "he_longitude_deg",
+              "before": "139.805142",
+              "after": "139.805136"
+            },
+            {
+              "field": "le_longitude_deg",
+              "before": "139.78655",
+              "after": "139.786553"
+            }
+          ],
+          "source_old_lines": [
+            32531,
+            32531
+          ],
+          "source_new_lines": [
+            32531,
+            32531
+          ]
+        },
+        {
+          "key": [
+            "260946"
+          ],
+          "old_lines": [
+            37382,
+            37382
+          ],
+          "new_lines": [
+            37382,
+            37382
+          ],
+          "fields": [
+            {
+              "field": "he_ident",
+              "before": "35",
+              "after": "33"
+            },
+            {
+              "field": "le_ident",
+              "before": "17",
+              "after": "15"
+            },
+            {
+              "field": "length_ft",
+              "before": "2953",
+              "after": "1804"
+            },
+            {
+              "field": "width_ft",
+              "before": "148",
+              "after": "59"
+            }
+          ],
+          "source_old_lines": [
+            37382,
+            37382
+          ],
+          "source_new_lines": [
+            37382,
+            37382
+          ]
+        },
+        {
+          "key": [
+            "261439"
+          ],
+          "old_lines": [
+            38473,
+            38473
+          ],
+          "new_lines": [
+            38473,
+            38473
+          ],
+          "fields": [
+            {
+              "field": "le_ident",
+              "before": "6",
+              "after": "06"
+            }
+          ],
+          "source_old_lines": [
+            38473,
+            38473
+          ],
+          "source_new_lines": [
+            38473,
+            38473
+          ]
+        },
+        {
+          "key": [
+            "261958"
+          ],
+          "old_lines": [
+            36999,
+            36999
+          ],
+          "new_lines": [
+            36999,
+            36999
+          ],
+          "fields": [
+            {
+              "field": "length_ft",
+              "before": "5020",
+              "after": "4921"
+            },
+            {
+              "field": "width_ft",
+              "before": "82",
+              "after": "59"
+            }
+          ],
+          "source_old_lines": [
+            36999,
+            36999
+          ],
+          "source_new_lines": [
+            36999,
+            36999
+          ]
+        },
+        {
+          "key": [
+            "270940"
+          ],
+          "old_lines": [
+            37004,
+            37004
+          ],
+          "new_lines": [
+            37004,
+            37004
+          ],
+          "fields": [
+            {
+              "field": "width_ft",
+              "before": "92",
+              "after": "49"
+            }
+          ],
+          "source_old_lines": [
+            37004,
+            37004
+          ],
+          "source_new_lines": [
+            37004,
+            37004
+          ]
+        },
+        {
+          "key": [
+            "308751"
+          ],
+          "old_lines": [
+            32530,
+            32530
+          ],
+          "new_lines": [
+            32530,
+            32530
+          ],
+          "fields": [
+            {
+              "field": "le_heading_degT",
+              "before": "57",
+              "after": "43"
+            },
+            {
+              "field": "le_latitude_deg",
+              "before": "35.524001",
+              "after": "35.524003"
+            },
+            {
+              "field": "le_longitude_deg",
+              "before": "139.803469",
+              "after": "139.803464"
+            }
+          ],
+          "source_old_lines": [
+            32530,
+            32530
+          ],
+          "source_new_lines": [
+            32530,
+            32530
+          ]
+        }
+      ],
+      "commits": [
+        "845fd124acca9a13d076f3ab957d3eecf46721fc",
+        "13c732d99cd8a0147f3a42533bff671bcb8000cf"
+      ]
+    },
+    {
+      "changed": [
+        "airports",
+        "runways"
+      ],
+      "missed_by_size": [],
+      "checks": [
+        {
+          "reported": [
+            "airports",
+            "runways"
+          ],
+          "full_ok": true,
+          "mismatches": []
+        }
+      ],
+      "final_receipt": "985e37f093fb76393910248faccf6facc58f87e1321d7dce84611eb26952f259",
+      "runway_bytes": [
+        3975604,
+        3975707
+      ],
+      "runway_rows": [
+        48433,
+        48434
+      ],
+      "added": 1,
+      "removed": 0,
+      "modified": 4,
+      "cells": 10,
+      "commits": [
+        "13c732d99cd8a0147f3a42533bff671bcb8000cf",
+        "0232ba97e90a8784258495da8ea7b3b9b9ceeff3"
+      ]
+    },
+    {
+      "changed": [
+        "airports",
+        "runways"
+      ],
+      "missed_by_size": [],
+      "checks": [
+        {
+          "reported": [
+            "airports",
+            "runways"
+          ],
+          "full_ok": true,
+          "mismatches": []
+        }
+      ],
+      "final_receipt": "261c943dd103f0f0a28c6464c572f1c517a7236fa796e921b01a0acf3754218c",
+      "runway_bytes": [
+        3975707,
+        3975764
+      ],
+      "runway_rows": [
+        48434,
+        48435
+      ],
+      "added": 1,
+      "removed": 0,
+      "modified": 4,
+      "cells": 16,
+      "commits": [
+        "0232ba97e90a8784258495da8ea7b3b9b9ceeff3",
+        "c82dbcb02e5143ceaea49e5d657dc3f8efde5f9b"
+      ]
+    },
+    {
+      "changed": [
+        "airports"
+      ],
+      "missed_by_size": [],
+      "checks": [
+        {
+          "reported": [
+            "airports"
+          ],
+          "full_ok": true,
+          "mismatches": []
+        }
+      ],
+      "final_receipt": "fff7000eb6d67dcb9966522cbd74751e17df4572cf137cc420f7e1633c1dcb81",
+      "runway_bytes": [
+        3975764,
+        3975764
+      ],
+      "runway_rows": [
+        48435,
+        48435
+      ],
+      "added": 0,
+      "removed": 0,
+      "modified": 0,
+      "cells": 0,
+      "commits": [
+        "c82dbcb02e5143ceaea49e5d657dc3f8efde5f9b",
+        "e850302d9e66c2209edaa94a3b36bf8baf4312a1"
+      ]
+    },
+    {
+      "changed": [
+        "airports",
+        "runways"
+      ],
+      "missed_by_size": [],
+      "checks": [
+        {
+          "reported": [
+            "airports",
+            "runways"
+          ],
+          "full_ok": true,
+          "mismatches": []
+        }
+      ],
+      "final_receipt": "cc99d144499f3eaa99293a09b6cd0f1e9f90c7eb3ae85962db4e0ccd49a79255",
+      "runway_bytes": [
+        3975764,
+        3975958
+      ],
+      "runway_rows": [
+        48435,
+        48437
+      ],
+      "added": 2,
+      "removed": 0,
+      "modified": 4,
+      "cells": 17,
+      "commits": [
+        "e850302d9e66c2209edaa94a3b36bf8baf4312a1",
+        "aaf2fe210c52ac2ff42e64f75b5f051759c61d50"
+      ]
+    },
+    {
+      "changed": [
+        "airports",
+        "runways"
+      ],
+      "missed_by_size": [],
+      "checks": [
+        {
+          "reported": [
+            "airports",
+            "runways"
+          ],
+          "full_ok": true,
+          "mismatches": []
+        }
+      ],
+      "final_receipt": "08dafaa98edb0dfa257914eaba3f92145b650828108b57cea5f12c02075be4aa",
+      "runway_bytes": [
+        3975958,
+        3976372
+      ],
+      "runway_rows": [
+        48437,
+        48445
+      ],
+      "added": 8,
+      "removed": 0,
+      "modified": 8,
+      "cells": 35,
+      "commits": [
+        "aaf2fe210c52ac2ff42e64f75b5f051759c61d50",
+        "c2c6bb03826504bd062b03f66d109074ab8e2bfd"
+      ]
+    },
+    {
+      "changed": [
+        "airports",
+        "runways"
+      ],
+      "missed_by_size": [],
+      "checks": [
+        {
+          "reported": [
+            "airports",
+            "runways"
+          ],
+          "full_ok": true,
+          "mismatches": []
+        }
+      ],
+      "final_receipt": "09ffe6eafed904f06c2797206ce0b737529bd6f528be1e994e4721747199ab45",
+      "runway_bytes": [
+        3976372,
+        3976264
+      ],
+      "runway_rows": [
+        48445,
+        48448
+      ],
+      "added": 3,
+      "removed": 0,
+      "modified": 17,
+      "cells": 85,
+      "commits": [
+        "c2c6bb03826504bd062b03f66d109074ab8e2bfd",
+        "52f8e87ff0e29bc0f260ac20b261c05ec575a1a8"
+      ]
+    },
+    {
+      "changed": [
+        "airports",
+        "runways"
+      ],
+      "missed_by_size": [],
+      "checks": [
+        {
+          "reported": [
+            "airports",
+            "runways"
+          ],
+          "full_ok": true,
+          "mismatches": []
+        }
+      ],
+      "final_receipt": "ebebd11ec80e95846e83b4f4c323faf53b476acb781b8ba7cbcf85cf31da5e97",
+      "runway_bytes": [
+        3976264,
+        3976294
+      ],
+      "runway_rows": [
+        48448,
+        48449
+      ],
+      "added": 1,
+      "removed": 0,
+      "modified": 2,
+      "cells": 10,
+      "commits": [
+        "52f8e87ff0e29bc0f260ac20b261c05ec575a1a8",
+        "97724873a3f1bc5246b7adcacb0f2bf6d8b21b62"
+      ]
+    },
+    {
+      "changed": [
+        "airports",
+        "runways"
+      ],
+      "missed_by_size": [],
+      "checks": [
+        {
+          "reported": [
+            "airports",
+            "runways"
+          ],
+          "full_ok": true,
+          "mismatches": []
+        }
+      ],
+      "final_receipt": "f19da9d3ba7b3fd567f97a01e6572a1a7e8382411ec973a9965612e0c0bd8116",
+      "runway_bytes": [
+        3976294,
+        4091123
+      ],
+      "runway_rows": [
+        48449,
+        49908
+      ],
+      "added": 1459,
+      "removed": 0,
+      "modified": 5878,
+      "cells": 27573,
+      "commits": [
+        "97724873a3f1bc5246b7adcacb0f2bf6d8b21b62",
+        "a537e082ac8c8fe6ab509df1f128cc6704fe73c1"
+      ]
+    },
+    {
+      "changed": [
+        "airports",
+        "runways"
+      ],
+      "missed_by_size": [],
+      "checks": [
+        {
+          "reported": [
+            "airports",
+            "runways"
+          ],
+          "full_ok": true,
+          "mismatches": []
+        }
+      ],
+      "final_receipt": "187de0571c80706578b105dc19339688dd3ca3bbb45c076635a4885187a8d18e",
+      "runway_bytes": [
+        4091123,
+        4090642
+      ],
+      "runway_rows": [
+        49908,
+        49909
+      ],
+      "added": 1,
+      "removed": 0,
+      "modified": 30,
+      "cells": 121,
+      "commits": [
+        "a537e082ac8c8fe6ab509df1f128cc6704fe73c1",
+        "a9426f7711df70678dfb745ceaa3d8891bf98328"
+      ]
+    },
+    {
+      "changed": [
+        "airports",
+        "runways"
+      ],
+      "missed_by_size": [],
+      "checks": [
+        {
+          "reported": [
+            "airports",
+            "runways"
+          ],
+          "full_ok": true,
+          "mismatches": []
+        }
+      ],
+      "final_receipt": "464073c9e4a37defd7175aa9be1d9d6debae46e5eff3dd14ea1c7f82f86ae2eb",
+      "runway_bytes": [
+        4090642,
+        4090686
+      ],
+      "runway_rows": [
+        49909,
+        49909
+      ],
+      "added": 0,
+      "removed": 0,
+      "modified": 1,
+      "cells": 9,
+      "commits": [
+        "a9426f7711df70678dfb745ceaa3d8891bf98328",
+        "1e084138da34cf3497ced75ab0077dab8bed531b"
+      ]
+    },
+    {
+      "changed": [
+        "airports",
+        "runways"
+      ],
+      "missed_by_size": [],
+      "checks": [
+        {
+          "reported": [
+            "airports",
+            "runways"
+          ],
+          "full_ok": true,
+          "mismatches": []
+        }
+      ],
+      "final_receipt": "8a7a84d7d2857bd79c9694bbcc4d87903bb18747ff58e71394799393674ecfd4",
+      "runway_bytes": [
+        4090686,
+        4091009
+      ],
+      "runway_rows": [
+        49909,
+        49913
+      ],
+      "added": 4,
+      "removed": 0,
+      "modified": 4,
+      "cells": 21,
+      "commits": [
+        "1e084138da34cf3497ced75ab0077dab8bed531b",
+        "6ad5c76c6d890471a65c873b440adfff75befd54"
+      ]
+    },
+    {
+      "changed": [
+        "airports",
+        "runways"
+      ],
+      "missed_by_size": [],
+      "checks": [
+        {
+          "reported": [
+            "airports",
+            "runways"
+          ],
+          "full_ok": true,
+          "mismatches": []
+        }
+      ],
+      "final_receipt": "88b7fe9a401520035974880e7ae6ad918ee30cad6d53bcefeb168cd28f4757f7",
+      "runway_bytes": [
+        4091009,
+        4091067
+      ],
+      "runway_rows": [
+        49913,
+        49914
+      ],
+      "added": 1,
+      "removed": 0,
+      "modified": 0,
+      "cells": 0,
+      "commits": [
+        "6ad5c76c6d890471a65c873b440adfff75befd54",
+        "a72143c0bce3040286c5fef33d944bb083277d21"
+      ]
+    }
+  ]
+}

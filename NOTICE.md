@@ -22,7 +22,7 @@ The eight retrospective examples in [examples/corrections](examples/corrections/
 
 ## Public monitoring exercise
 
-The airport snapshots in [examples/public-watch](examples/public-watch/) come from [OurAirports](https://ourairports.com/data/) (public domain). The bundled regional extracts cover two regions. The separate [time holdout](examples/holdout/) contains changes across 14 OurAirports revisions and airport/runway excerpts for two identifiers from the same public-domain source. Source revisions, digests and attribution are retained alongside the samples. Monitoring runs in this project. No upstream adoption or endorsement is implied.
+The airport snapshots in [examples/public-watch](examples/public-watch/) come from [OurAirports](https://ourairports.com/data/) (public domain). The bundled regional extracts cover two regions. The separate [time holdout](examples/holdout/) contains changes across 14 OurAirports revisions and airport/runway excerpts for two identifiers from the same public-domain source. Source revisions, digests and attribution are retained alongside the samples. The [delivery example](docs/DELIVERY-REPLAY.md) preserves all changed lines from the airport and runway tables on November 17–18, 2026. Its size-based change list is simulated. Monitoring runs in this project. No upstream adoption or endorsement is implied.
 
 ## OpenFlights
 

@@ -1,0 +1,8 @@
+"id","airport_ref","airport_ident","length_ft","width_ft","surface","lighted","closed","le_ident","le_latitude_deg","le_longitude_deg","le_elevation_ft","le_heading_degT","le_displaced_threshold_ft","he_ident","he_latitude_deg","he_longitude_deg","he_elevation_ft","he_heading_degT","he_displaced_threshold_ft"
+308751,5627,"RJTT",8202,200,"ASP",1,0,"05",35.524003,139.803464,46,43,,"23",35.540598,139.822125,55,223,
+237198,5627,"RJTT",11024,200,"ASP",1,0,"16L",35.565897,139.786553,22,150,1280,"34R",35.539694,139.805136,28,330,1180
+237197,5627,"RJTT",9843,200,"ASP",1,0,"16R",35.559986,139.769067,20,150,1577,"34L",35.5366,139.785669,18,330,
+261958,37059,"SNDH",4921,59,"ASP",0,0,"13",,,,,,"31",,,,,
+270940,46361,"SNDU",2231,49,"ASPH",0,0,"03",,,,,,"21",,,,,
+260946,37317,"SNWJ",1804,59,"GRS",0,0,"15",,,,,,"33",,,,,
+261439,44449,"SWLD",3281,66,"ASP",0,0,"06",,,,,,"24",,,,,

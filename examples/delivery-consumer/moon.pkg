@@ -1,0 +1,7 @@
+import {
+  "Kleinrat/frictionless/src/core",
+}
+
+supported_targets = "-all+js"
+
+pkgtype(kind: "executable")

@@ -167,11 +167,11 @@ def load(db, index, path, pinned=None):
     return rows, dict(sorted(counts.items()))
 
 
-def oracle(db, old, new):
+def oracle(db, old, new, columns=COLUMNS):
     def exclusive(left, right):
         sql = f"""SELECT id, first, last, cells FROM t{left}
                   WHERE id NOT IN (SELECT id FROM t{right}) ORDER BY id"""
-        return [dict(key=[key], lines=[a,b], values=dict(zip(COLUMNS, json.loads(cells))))
+        return [dict(key=[key], lines=[a,b], values=dict(zip(columns, json.loads(cells))))
                 for key, a, b, cells in db.execute(sql)]
     join = f"FROM t{old} a JOIN t{new} b USING(id)"
     unchanged = db.execute(f"SELECT count(*) {join} WHERE a.cells=b.cells").fetchone()[0]
@@ -179,7 +179,7 @@ def oracle(db, old, new):
     for key, a, b, left, c, d, right in db.execute(
             f"SELECT id,a.first,a.last,a.cells,b.first,b.last,b.cells {join} WHERE a.cells<>b.cells ORDER BY id"):
         fields = [dict(field=k, before=x, after=y)
-                  for k, x, y in zip(COLUMNS, json.loads(left), json.loads(right)) if x != y]
+                  for k, x, y in zip(columns, json.loads(left), json.loads(right)) if x != y]
         changes.append(dict(key=[key], old_lines=[a,b], new_lines=[c,d],
                             fields=sorted(fields, key=lambda field: field["field"])))
     return dict(added=exclusive(new,old), removed=exclusive(old,new), changed=changes, unchanged=unchanged)

@@ -94,9 +94,15 @@ CASES_043 = {**CASES_042, "examples/volume-scale": []}
 
 # 0.44.0 shipped the same consumer set as 0.43.0. Replay these exact
 # programs from the registry before adding the candidate-only example.
-CURRENT_CASES = {**CASES_043, "examples/lineage-consumer": [
+CASES_0441 = {**CASES_043, "examples/lineage-consumer": [
     "catalog.price -> orders.quote (1): direct_mismatch",
     "catalog.price -> invoices.total (2): potential_downstream",
+]}
+
+
+CURRENT_CASES = {**CASES_0441, "examples/delivery-consumer": [
+    "revised files: 2", "verified: true", "old receipt accepted: false",
+    "c3268bc31728157aeeacce7795ede550646a3b7d8f839ca55bd6aeb77244b141",
 ]}
 
 
@@ -143,7 +149,7 @@ def exercise(work, version, cases, *, local=False, historical_sources=None):
     for case, consumer in consumers.items():
         source = (historical_sources or {}).get(case, package / case / "main.mbt")
         shutil.copyfile(source, consumer / "main.mbt")
-        if case in ("examples/native-monitor", "examples/monitor-store", "examples/indexed-monitor", "examples/volume-scale"):
+        if case in ("examples/delivery-consumer", "examples/native-monitor", "examples/monitor-store", "examples/indexed-monitor", "examples/volume-scale"):
             shutil.copyfile(source.with_name("moon.pkg"), consumer / "moon.pkg")
             stub = source.with_name("stdio_chunks.c")
             if case == "examples/indexed-monitor" and stub.is_file():
@@ -199,11 +205,12 @@ def main():
                 "0.42.0": CASES_042,
                 "0.43.0": CASES_043,
                 "0.44.0": CASES_043,
-                "0.44.1": CURRENT_CASES,
-                "0.44.2": CURRENT_CASES,
-                "0.44.3": CURRENT_CASES,
-                "0.44.4": CURRENT_CASES,
-                "0.44.5": CURRENT_CASES,
+                "0.44.1": CASES_0441,
+                "0.44.2": CASES_0441,
+                "0.44.3": CASES_0441,
+                "0.44.4": CASES_0441,
+                "0.44.5": CASES_0441,
+                "0.44.6": CASES_0441,
             }.get(args.upgrade_from, CASES_028)
             baseline = exercise(work / "baseline", args.upgrade_from, cases)
             historical_sources = {case: baseline / case / "main.mbt" for case in cases}

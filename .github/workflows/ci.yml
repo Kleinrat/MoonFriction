@@ -86,6 +86,10 @@ jobs:
           python scripts/benchmark_native.py --binary "$bin" --rounds 1 > work/native-release/same-input.json
           python scripts/replay_lineage.py --native "$bin" --download > work/native-release/airport.json
           cmp work/native-release/airport.json docs/benchmarks/native-airports-0.44.6.json
+          python scripts/test_native_state_limit.py --binary "$bin" > work/native-release/native-limits.json
+          python scripts/replay_airport_delivery.py --native "$bin" > work/native-release/native-delivery.json
+          python scripts/replay_airport_delivery.py > work/native-release/js-delivery.json
+          cmp work/native-release/native-delivery.json work/native-release/js-delivery.json
       - uses: actions/upload-artifact@v4
         with:
           name: standalone-${{ matrix.label }}
@@ -232,6 +236,7 @@ jobs:
           python scripts/benchmark_lineage.py --burst
           python scripts/benchmark_lineage_state.py
           python scripts/test_holdout.py
+          python scripts/test_replay_airport_delivery.py
           python scripts/holdout.py > holdout.json
           cat holdout.json
           python scripts/test_csv_escape.py
@@ -298,7 +303,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.40.0
           python scripts/test_embedding.py --upgrade-from 0.41.0
           python scripts/test_embedding.py --upgrade-from 0.44.0
-          python scripts/test_embedding.py --upgrade-from 0.44.5
+          python scripts/test_embedding.py --upgrade-from 0.44.6
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl
           python scripts/test_monitor_series.py > monitor-series.json

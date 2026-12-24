@@ -19,7 +19,7 @@ def package(destination):
             "docs/EXPORT-MEMORY.md", "docs/benchmarks/export-memory-0.41.0.json",
             "docs/SAME-TASK.md", "docs/benchmarks/lookup-memory-0.39.0.json",
             "docs/benchmarks/same-task-0.38.0.json", "docs/benchmarks/same-task-0.39.0.json",
-            "docs/HOLDOUT.md", "docs/benchmarks/holdout-2026-11.json", "docs/PUBLIC-WATCH.md", "docs/benchmarks/public-watch-0.38.0.json",
+            "docs/HOLDOUT.md", "docs/DELIVERY-REPLAY.md", "docs/benchmarks/airport-delivery-2026-11.json", "docs/benchmarks/holdout-2026-11.json", "docs/PUBLIC-WATCH.md", "docs/benchmarks/public-watch-0.38.0.json",
             "docs/benchmarks/grand-prix.json", "docs/CORRECTIONS.md", "docs/benchmarks/corrections-0.37.0.json",
             "docs/PUBLIC-BENCHMARK.md", "docs/benchmarks/public-0.33.0.json",
             "examples/austria-correction/before.csv.gz", "examples/austria-correction/after.csv.gz",
@@ -33,7 +33,7 @@ def package(destination):
     }
     for name in (*HOST, "interop_matrix.py", "exchange_writers.py", "conformance.py", "requirements-exchange.txt",
                  "check_grand_prix.py", "pair_audit.py", "pair_oracle.py", "replay_score_correction.py", "test_pair_audit.py", "benchmark_lineage_state.py", "test_lineage_state.py", "test_lineage_external.py", "benchmark_lineage.py", "replay_lineage.py", "test_csv_lineage.py", "test_shard_integrity.mjs", "benchmark_shard_integrity.mjs",
-                 "test_csv_parity.mjs", "test_dialect_tokens.py", "test_normalize_oracle.mjs", "holdout.py", "test_holdout.py",
+                 "test_csv_parity.mjs", "test_dialect_tokens.py", "test_normalize_oracle.mjs", "holdout.py", "test_holdout.py", "replay_airport_delivery.py", "test_replay_airport_delivery.py",
                  "check_spill_evidence.py", "test_spill_order.mjs", "benchmark_spill_memory.py", "test_external_transit.py", "test_stream_exports.py", "benchmark_export_memory.py", "test_code_drift.py", "test_projected_scan.mjs", "benchmark_lookup_memory.py", "check_lookup_evidence.py", "benchmark_same_task.py",
                  "requirements-same-task.txt", "same_task_worker.py", "test_lookup_parity.mjs",
                  "test_same_task.py", "public_watch.py", "test_public_watch.py", "replay_corrections.py", "test_row_delta.py", "test_row_blocks.mjs", "test_evidence.py", "benchmark_row_delta.py",
@@ -61,6 +61,7 @@ def package(destination):
                             "python3 scripts/replay_score_correction.py 和 python3 scripts/check_grand_prix.py 核对主表、明细和积分表。见 docs/EVENT-AUDIT.md。\n"
                             "python3 scripts/test_csv_lineage.py 核对字段变化、复制差异与下游路径。用法见 docs/CSV-LINEAGE.md。\n"
                             "python3 scripts/holdout.py 复查留出样本。数据与规则见 examples/holdout。\n"
+                            "python3 scripts/replay_airport_delivery.py 复验同样大小的跑道表如何漏报。见 docs/DELIVERY-REPLAY.md。\n"
                             "node scripts/test_csv_parity.mjs 核对多字符分隔符和终止符。用法见 docs/DIALECT-TOKENS.md。\n"
                             "node scripts/benchmark_shard_integrity.mjs 检查分片更新与全量重建。用法见 docs/SHARD-INTEGRITY.md。\n"
                             "以上命令使用随包提供的 JS 构建，无需再次编译 MoonBit。\n"
@@ -96,6 +97,7 @@ def package(destination):
         subprocess.run([sys.executable, "scripts/check_grand_prix.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_csv_lineage.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/holdout.py"], cwd=extracted, check=True)
+        subprocess.run([sys.executable, "scripts/test_replay_airport_delivery.py"], cwd=extracted, check=True)
         subprocess.run(["node", "scripts/test_csv_parity.mjs"], cwd=extracted, check=True)
         if sys.platform == "win32":
             subprocess.run(["node", "scripts/benchmark_shard_integrity.mjs", "--shards", "17", "--changes", "2"],

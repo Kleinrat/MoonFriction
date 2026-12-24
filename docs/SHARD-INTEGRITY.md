@@ -1,6 +1,6 @@
 # 一批文件只改了几片，怎样交接和复核
 
-另有[单文件工具与内存分片树](https://github.com/Kleinrat/MoonFriction/blob/v0.44.6/docs/NATIVE-CLI.md)，可与本页的 Node 工具交换 MFD1 回执与证明。数据库和 JSON 清单各有格式。
+另有[单文件工具与内存分片树](https://github.com/Kleinrat/MoonFriction/blob/v0.44.7/docs/NATIVE-CLI.md)，可与本页的 Node 工具交换 MFD1 回执与证明。数据库和 JSON 清单各有格式。
 
 适用于文件名固定、按期替换部分文件的本地交付。例如商品目录、订单、描述文件与字段规则一起分发，发货方这一轮只改了商品。MFD1 用 SHA-256 将相对路径和原始字节绑定到一棵树。接收方可以核对整个目录，也可以仅取某个文件和它的证明进行复查。
 

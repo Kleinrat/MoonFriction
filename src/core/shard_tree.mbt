@@ -24,6 +24,24 @@ pub(all) struct ShardUpdate {
 }
 
 ///|
+/// Readback is already ordered. Compare adjacent UTF-8 paths while retaining
+/// only one previous key. Copy the list before calling user-supplied hashing
+/// code, which may change the caller's array. Unordered input still sorts.
+fn ordered_entries(files : Array[(String, String)]) -> Array[(String, String)] {
+  let mut previous = b""
+  for entry in files {
+    let key = @utf8.encode(entry.0)
+    if shard_order(previous, key) > 0 {
+      let order = files.map(item => (@utf8.encode(item.0), item))
+      order.sort_by((a, b) => shard_order(a.0, b.0))
+      return order.map(item => item.1)
+    }
+    previous = key
+  }
+  files.copy()
+}
+
+///|
 /// Verify the receipt against a separate trusted source after reopening a
 /// saved inventory. Files are (relative POSIX path, lowercase digest) pairs.
 pub fn ShardTree::new(
@@ -34,14 +52,13 @@ pub fn ShardTree::new(
   guard revision > 0 && !files.is_empty() else {
     return Err("Empty inventory or invalid revision")
   }
-  let order = files.map(entry => (@utf8.encode(entry.0), entry))
-  order.sort_by((a, b) => shard_order(a.0, b.0))
-  let positions = Map([])
-  let names = []
-  let hashes = []
-  let leaves = []
+  let order = ordered_entries(files)
+  let positions = Map([], capacity=files.length())
+  let names = Array(capacity=files.length())
+  let hashes = Array(capacity=files.length())
+  let leaves = Array(capacity=files.length())
   for slot, pair in order {
-    let (name, digest) = pair.1
+    let (name, digest) = pair
     if positions.contains(name) {
       return Err("Duplicate path: " + name)
     }
@@ -88,6 +105,17 @@ pub fn ShardTree::new(
 }
 
 ///|
+/// Read one canonical entry without allocating the whole inventory.
+/// This is a live lookup. Do not apply changes while serializing a revision.
+pub fn ShardTree::entry_at(
+  self : ShardTree,
+  index : Int32,
+) -> (String, String)? {
+  guard index >= 0 && index < self.names.length() else { return None }
+  Some((self.names[index], self.hashes[index]))
+}
+
+///|
 /// Return a detached snapshot. No mutable internal tree arrays are exposed.
 pub fn ShardTree::entries(self : ShardTree) -> Array[(String, String)] {
   Array::makei(self.names.length(), i => (self.names[i], self.hashes[i]))
@@ -111,6 +139,13 @@ pub fn ShardTree::receipt(self : ShardTree) -> String {
 ///|
 pub fn ShardTree::revision(self : ShardTree) -> Int32 {
   self.version
+}
+
+///|
+/// Find a path's zero-based position in the canonical UTF-8 inventory.
+/// Fixed-path updates never change the positions.
+pub fn ShardTree::index_of(self : ShardTree, path : String) -> Int32? {
+  self.positions.get(path)
 }
 
 ///|

@@ -1232,6 +1232,8 @@ pub fn ShardTree::apply(Self, String, Array[(String, String)]) -> Result[ShardUp
 pub fn ShardTree::count(Self) -> Int32
 pub fn ShardTree::digest(Self, String) -> String?
 pub fn ShardTree::entries(Self) -> Array[(String, String)]
+pub fn ShardTree::entry_at(Self, Int32) -> (String, String)?
+pub fn ShardTree::index_of(Self, String) -> Int32?
 pub fn ShardTree::new(Array[(String, String)], (String) -> String, revision? : Int32) -> Result[Self, String]
 pub fn ShardTree::proof(Self, String) -> ShardProof?
 pub fn ShardTree::receipt(Self) -> String

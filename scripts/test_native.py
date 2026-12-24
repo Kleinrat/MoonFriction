@@ -64,6 +64,12 @@ def reference(entries, revision):
             return leaves[0], digest(f"mfd1/receipt/{len(paths)}/{revision}/{leaves[0]}")
 
 
+def encoded_state(values, revision):
+    rows = sorted(values.items(), key=lambda pair: pair[0].encode())
+    data = dict(format="MFD1-json-v1", revision=revision, files=rows)
+    return (json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+
+
 def csv_checks(exe, home, tmp):
     cli = ROOT / "scripts/cli.mjs"
     calls = 0
@@ -216,6 +222,7 @@ def shard_checks(exe, tmp):
     assert base["checkedBytes"] == other["checkedBytes"] == sum((inventory / k).stat().st_size for k in names)
     assert base["checkedFiles"] == len(values) == 257
     original = state.read_bytes()
+    assert original == encoded_state(values, 1)
     host("build", inventory, state, code=2)
     host("build", inventory, inventory / "child.json", code=2)
     assert not (inventory / "child.json").exists() and state.read_bytes() == original
@@ -259,6 +266,7 @@ def shard_checks(exe, tmp):
     revised = update(updated, plan)
     peer = node("update", inventory, sqlite, "--trusted-changes", changes)
     root, token = reference(values, 2)
+    assert updated.read_bytes() == encoded_state(values, 2)
     assert revised["coverage"] == "selected" and revised["checkedFiles"] == revised["changedFiles"] == 3
     assert revised["receipt"] == peer["receipt"] == token and revised["root"] == root
     assert revised["revision"] == 2 and state.read_bytes() == original
@@ -368,6 +376,72 @@ def shard_checks(exe, tmp):
             "root": root, "receipt": token, "utf8_mismatch_windows": [9, 36], "omitted_detected": True, "exclusive_write": True, "interrupted_retry": True, "symlink": symlink}
 
 
+def chunk_boundaries(exe, tmp):
+    # Force many output batches, including one UTF-8 name that must be JSON-escaped.
+    folder = tmp / "mixed"
+    folder.mkdir()
+    state = tmp / "mixed.json"
+    lengths = [0, 1, 1015, 1016, 1017, 4095, 4096, 4097, 16383, 16384, 16385, 32767,
+               32768, 32769, 65535, 65536, 65537, 131071, 131072, 131073, 2097153]
+    values = {}
+    for i in range(1025):
+        suffix = '💡-' if IS_WIN else '💡"-'
+        name = f"leaf{i:04d}-{suffix}含空格 数据.csv"
+        length = lengths[i] if i < len(lengths) else i % 17
+        block = bytes(range(256))
+        data = (block * (length//256 + 1))[:length]
+        (folder / name).write_bytes(data)
+        values[name] = digest(data)
+    expected, receipt = reference(values, 1)
+    report = execute([exe, "shards", "build", folder, state], 0, native=True)
+    assert report["receipt"] == receipt and report["root"] == expected
+    assert state.read_bytes() == encoded_state(values, 1) and state.stat().st_size > 3*32768
+    check = execute([exe, "shards", "verify", folder, state, "--expect", receipt], 0, native=True)
+    assert check["checkedFiles"] == len(values) and check["checkedBytes"] == sum(p.stat().st_size for p in folder.iterdir())
+    assert not list(tmp.glob(".mfd-*"))
+    names = sorted(values, key=str.encode)
+    selected = [names[1019], names[0], names[24]]
+    for name in selected:
+        (folder / name).write_bytes(b"modified")
+    command = [exe, "shards", "verify", folder, state, "--expect", receipt]
+    partial = execute([*command, "--paths", put(tmp / "pick.json", selected)], 1, native=True)
+    assert partial["mismatches"] == [{"path": x, "reason": "checksum"} for x in selected]
+    missing = [names[1], names[1024]]
+    for name in missing:
+        (folder / name).unlink()
+    extras = [f"extra-{i:03d}-新" for i in reversed(range(70))]
+    for name in extras:
+        (folder / name).write_bytes(b"unlisted")
+    mismatch = execute(command, 1, native=True)
+    errors = [{"path": x, "reason": "missing" if x in missing else "checksum"}
+              for x in sorted(missing + selected, key=str.encode)]
+    errors.extend({"path": x, "reason": "unexpected"} for x in sorted(extras, key=str.encode))
+    assert mismatch["errors"] == len(errors) and mismatch["mismatches"] == errors[:32]
+    assert mismatch["checkedFiles"] == len(values) - len(missing)
+    empty = tmp / "empty-delivery"
+    empty.mkdir()
+    absent = execute([exe, "shards", "verify", empty, state, "--expect", receipt], 1, native=True)
+    assert absent["checkedBytes"] == absent["checkedFiles"] == 0 and absent["errors"] == len(values)
+    assert absent["mismatches"] == [{"path": x, "reason": "missing"} for x in names[:32]]
+    return dict(files=len(values), bytes=state.stat().st_size, boundaries=lengths)
+
+
+def airport_records(exe, home):
+    sample = home / "examples" / "holdout" / "delivery"
+    frozen = read(sample / "extracts.json")
+    paths = [sample / (k + "-runways.csv") for k in ("before", "after")]
+    assert all(digest(path.read_bytes()) == frozen[path.name] for path in paths)
+    result = execute([exe, "csv", "diff", *paths, "--key", "id"], 0, native=True)
+    assert result["complete"]
+    rows = result["report"]["changed"]
+    item = next(r for r in rows if r["key"] == ["308751"])
+    assert item["old_lines"] == item["new_lines"] == [2, 2]
+    assert frozen["runways_lines"][item["old_lines"][0]-2] == 32530
+    assert dict(field="le_heading_degT", before="57", after="43") in item["fields"]
+    assert len(rows) == 7 and sum(len(row["fields"]) for row in rows) == 21
+    return dict(records=len(rows), changed_cells=21, source_line=32530)
+
+
 def check(exe, home, version):
     assert subprocess.check_output([exe, "--version"], env={**os.environ, "PATH": ""}).decode().strip() == "moonfriction " + version
     assert b"check-proof" in subprocess.check_output([exe, "--help"], env={**os.environ, "PATH": ""})
@@ -375,6 +449,7 @@ def check(exe, home, version):
         tmp = Path(directory)
         return {"version": version, "binary_sha256": digest(exe.read_bytes()),
                 "compared_csv_reports": csv_checks(exe, home, tmp), "inventory": shard_checks(exe, tmp),
+                "batched_state": chunk_boundaries(exe, tmp), "airport_records": airport_records(exe, home),
                 **graph_regressions(exe, tmp)}
 
 

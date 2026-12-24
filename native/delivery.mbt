@@ -88,8 +88,8 @@ async fn Delivery::list(self : Delivery, dir : String) -> Map[String, Bool] {
 }
 
 ///|
-async fn Delivery::inventory(self : Delivery) -> Array[String] {
-  let paths = []
+async fn Delivery::inventory(self : Delivery, visit : (String) -> Unit) -> Unit {
+  let mut count = 0
   let todo = [(self.base, "")]
   while todo.pop() is Some((dir, prefix)) {
     for part, _ in self.list(dir) {
@@ -104,19 +104,25 @@ async fn Delivery::inventory(self : Delivery) -> Array[String] {
         todo.push((full, name + "/"))
       } else {
         ensure(kind == Regular, "Rejected link or special file: " + name)
-        paths.push(name)
-        ensure(
-          paths.length() <= 100000,
-          "At most 100000 files per portable state",
-        )
+        count += 1
+        ensure(count <= 100000, "At most 100000 files per portable state")
+        visit(name)
       }
     }
   }
-  paths
 }
 
 ///|
 async fn Delivery::hash(self : Delivery, name : String) -> String {
+  self.hash_into(name, None)
+}
+
+///|
+async fn Delivery::hash_into(
+  self : Delivery,
+  name : String,
+  scratch : FixedArray[Byte]?,
+) -> String {
   let parts = local_parts(name, strict=true)
   let mut full = self.base
   for part in parts {
@@ -140,12 +146,26 @@ async fn Delivery::hash(self : Delivery, name : String) -> String {
     "Input changed while opening: " + name,
   )
   ensure(single_link(file.fd()), "Expected a single-link file: " + name)
+  let buffer = match scratch {
+    Some(buffer) => buffer
+    None => {
+      let size = if status.size < 1L {
+        1L
+      } else if status.size > 65536L {
+        65536L
+      } else {
+        status.size
+      }
+      FixedArray::make(size.to_int(), b'\x00')
+    }
+  }
   let digest = @sha256.Digest::new()
+  let view = buffer.mut_view()
   let mut read = 0L
-  while file.read() is Some(chunk) {
-    read += chunk.length().to_int64()
+  while file.read_into(view) is n && n > 0 {
+    read += n.to_int64()
     ensure(read <= status.size, "Length changed: " + name)
-    for byte in chunk {
+    for byte in buffer[:n] {
       digest.write(byte)
     }
   }
@@ -166,33 +186,45 @@ async fn Delivery::hash(self : Delivery, name : String) -> String {
 /// while preserving input order for deterministic mismatch samples.
 async fn Delivery::full_scan(
   self : Delivery,
-  paths : Array[String],
-) -> Array[(String, String)] {
-  @async.all(
-    [
-      for name in paths => () => (name, self.hash(name))
-    ],
-    max_concurrency=8,
-  )
+  count : Int32,
+  path_at : (Int32) -> String?,
+  accept : (Int32, String, String) -> Unit,
+) -> Unit {
+  // A worker claims its own slot before any await. No worker writes another
+  // slot, and any failure cancels the group before we can return partial data.
+  let mut next = 0
+  @async.with_task_group(group => {
+    for _ in 0..<count.min(8) {
+      group.spawn_bg(() => {
+        let buffer = FixedArray::make(65536, b'\x00')
+        while next < count {
+          let index = next
+          next += 1
+          if path_at(index) is Some(name) {
+            accept(index, name, self.hash_into(name, Some(buffer)))
+          }
+        }
+      })
+    }
+  })
+  self.contents.clear()
 }
 
 ///|
 async fn Delivery::finish(self : Delivery) -> Unit {
-  ignore(
-    @async.all(
-      [
-        for name, original in self.watched => {
-          () => {
-            ensure(
-              original.matches(stamp(name)),
-              "Changed during scan: " + name,
-            )
-          }
+  // All readers have joined. The iterator advances synchronously before each
+  // stamp check and the watched map is read-only for the whole group.
+  let entries = self.watched.iter()
+  @async.with_task_group(group => {
+    for _ in 0..<self.watched.length().min(8) {
+      group.spawn_bg(() => {
+        while entries.next() is Some((name, original)) {
+          ensure(original.matches(stamp(name)), "Changed during scan: " + name)
         }
-      ],
-      max_concurrency=8,
-    ),
-  )
+      })
+    }
+  })
+  self.watched.clear()
 }
 
 ///|
@@ -214,8 +246,7 @@ async fn Delivery::state_path(self : Delivery, path : String) -> String {
 ///|
 /// Install only completed snapshots. Each writer owns a separate temporary
 /// sibling directory. Existing revisions are read-only, even on failure.
-async fn install(state : String, target : String) -> Unit {
-  ensure(@utf8.encode(state).length() <= 33554432, "State exceeds 32 MiB")
+async fn install(tree : @core.ShardTree, target : String) -> Unit {
   let folder = directory(target)
   guard @env.rand(16) is Some(random) else {
     raise Invalid("Cannot allocate temporary name")
@@ -225,12 +256,55 @@ async fn install(state : String, target : String) -> Unit {
   @fs.mkdir(temporary, permission=0o700, allow_existing=false)
   defer @fs.remove(temporary, recursive=true, allow_missing=true)
   let file = joined(temporary, "sealed.json")
-  @fs.write_text(
-    file,
-    state,
+  write_state(tree, file)
+  @fs.rename(file, target, replace=false)
+}
+
+///|
+/// Sync the private file once after the final batch and close it before rename.
+/// Bound JSON materialization by one batch plus the longest encoded entry.
+async fn write_state(tree : @core.ShardTree, path : String) -> Unit {
+  let file = @fs.open(
+    path,
+    mode=WriteOnly,
     create_mode=CreateNew,
-    sync=Full,
+    sync=NoSync,
     permission=0o600,
   )
-  @fs.rename(file, target, replace=false)
+  defer file.close()
+  let pending = StringBuilder(capacity=33792)
+  let mut size = 0
+  let mut units = 0
+  async fn flush() -> Unit {
+    let chunk = @utf8.encode(pending.to_string())
+    size += chunk.length()
+    ensure(size <= 33554432, "State exceeds 32 MiB")
+    file.write(chunk)
+    pending.reset(keep_capacity=true)
+    units = 0
+  }
+  pending.write_string("{\"format\":\"MFD1-json-v1\",\"revision\":")
+  pending.write_string(tree.revision().to_string())
+  pending.write_string(",\"files\":[")
+  for i in 0..<tree.count() {
+    let (name, digest) = tree.entry_at(i).unwrap()
+    if i != 0 {
+      pending.write_char(',')
+    }
+    // ShardTree already checked every digest is 64 lowercase hex digits.
+    // Only the filename needs JSON escaping.
+    let encoded = Json::string(name).stringify()
+    pending.write_char('[')
+    pending.write_string(encoded)
+    pending.write_string(",\"")
+    pending.write_string(digest)
+    pending.write_string("\"]")
+    units += encoded.length() + digest.length() + 6
+    if units >= 32768 {
+      flush()
+    }
+  }
+  pending.write_string("]}\n")
+  flush()
+  file.sync()
 }

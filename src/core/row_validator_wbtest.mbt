@@ -97,3 +97,30 @@ fn[K] SeenIndex::length(self : SeenIndex[K]) -> Int32 {
     Located(values) => values.length()
   }
 }
+
+///|
+test "live sample preserves bounded access and switches groups without changing snapshots" {
+  let text =
+    #|{"fields":[{"name":"id","type":"integer"}],"primaryKey":"id"}
+  let schema = parse_table_schema(text).unwrap()
+  let v = RowValidator::new("items", schema, ["id"], max_errors=1).unwrap()
+  assert_true(v.error_sample().get(0) == None)
+  v.feed(["1"])
+  v.feed(["01"])
+  let keys = v.error_sample()
+  let snapshot = v.finish()
+  assert_eq(keys.get(0).unwrap().code, "primary-key-duplicate")
+  assert_true(keys.get(-1) == None)
+  v.feed(["1"])
+  assert_eq(keys.total(), 2L)
+  assert_true(keys.get(1) == None)
+  assert_eq(snapshot.error_count, 1L)
+  v.feed(["invalid"])
+  assert_eq(v.error_sample().get(0).unwrap().code, "type")
+  assert_eq(v.error_sample().total(), v.finish().error_count)
+  assert_eq(keys.total(), 2L)
+  let zero = RowValidator::new("items", schema, ["id"], max_errors=0).unwrap()
+  zero.feed(["invalid"])
+  assert_eq(zero.error_sample().total(), 1L)
+  assert_true(zero.error_sample().get(0) == None)
+}

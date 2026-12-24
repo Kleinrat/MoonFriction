@@ -88,24 +88,24 @@ priv struct DeliveryWidths {
 
 ///|
 /// One series of comparable periods with one primary table and one child table.
-pub struct DeliveryMonitor {
-  priv policy : DeliveryPolicy
-  priv mut widths : DeliveryWidths
-  priv rows : Map[Array[String], DeliveryRow]
-  priv counts : Map[Array[String], Int32]
-  priv links : Map[Array[String], Array[String]]
-  priv children : Map[Array[String], Map[Array[String], Bool]]
+struct DeliveryMonitor {
+  policy : DeliveryPolicy
+  mut widths : DeliveryWidths
+  rows : Map[Array[String], DeliveryRow]
+  counts : Map[Array[String], Int32]
+  links : Map[Array[String], Array[String]]
+  children : Map[Array[String], Map[Array[String], Bool]]
   // Only keys touched since the last accepted period need a before image.
-  priv mut original : Map[Array[String], Array[String]?]
-  priv mut active : Map[(String, Array[String]), DeliveryEvidence]
-  priv seen : Map[(String, Array[String]), DeliveryPoint]
-  priv history : Array[(DeliveryPoint, VolumeSample)]
-  priv mut latest : DeliveryPoint?
-  priv mut candidate : VolumeSample?
-  priv frames : Array[String]
-  priv mut tail : Int32
-  priv mut store : DeliveryStore?
-  priv mut writing : Bool
+  mut original : Map[Array[String], Array[String]?]
+  mut active : Map[(String, Array[String]), DeliveryEvidence]
+  seen : Map[(String, Array[String]), DeliveryPoint]
+  history : Array[(DeliveryPoint, VolumeSample)]
+  mut latest : DeliveryPoint?
+  mut candidate : VolumeSample?
+  frames : Array[String]
+  mut tail : Int32
+  mut store : DeliveryStore?
+  mut writing : Bool
 }
 
 ///|

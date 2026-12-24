@@ -3,25 +3,25 @@
 /// before the first detail. Each call borrows its input only until it returns.
 /// The index keeps the first occurrence of each distinct complete master key,
 /// the location of its second occurrence, and a bounded sample per issue group.
-pub struct LookupAccumulator {
-  priv width : Int32
-  priv limit : Int32
-  priv trim : Bool
-  priv mut index : LookupIndex
-  priv normalized : Array[String]
-  priv mut masters : Int32
-  priv mut details : Int32
-  priv mut matched : Int32
-  priv missing : LookupGroup
-  priv ambiguous : LookupGroup
-  priv empty : LookupGroup
-  priv duplicate : LookupGroup
-  priv blank : LookupGroup
-  priv unused : LookupGroup
-  priv mut visit : ((LookupFinding, LookupExample) -> Unit)?
-  priv mut close_output : (() -> Unit)?
-  priv mut failure : String?
-  priv mut finished : Bool
+struct LookupAccumulator {
+  width : Int32
+  limit : Int32
+  trim : Bool
+  mut index : LookupIndex
+  normalized : Array[String]
+  mut masters : Int32
+  mut details : Int32
+  mut matched : Int32
+  missing : LookupGroup
+  ambiguous : LookupGroup
+  empty : LookupGroup
+  duplicate : LookupGroup
+  blank : LookupGroup
+  unused : LookupGroup
+  mut visit : ((LookupFinding, LookupExample) -> Unit)?
+  mut close_output : (() -> Unit)?
+  mut failure : String?
+  mut finished : Bool
 }
 
 ///|

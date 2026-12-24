@@ -1,15 +1,15 @@
 ///|
 /// A fixed MFD1 inventory in canonical path order. Levels include the leaves.
 /// The callback must return lowercase SHA-256 of its UTF-8 input.
-pub struct ShardTree {
-  priv hashes : Array[String]
-  priv names : Array[String]
-  priv positions : Map[String, Int32]
-  priv levels : Array[Array[String]]
-  priv sha : (String) -> String
-  priv mut version : Int32
-  priv mut token : String
-  priv mut busy : Bool
+struct ShardTree {
+  hashes : Array[String]
+  names : Array[String]
+  positions : Map[String, Int32]
+  levels : Array[Array[String]]
+  sha : (String) -> String
+  mut version : Int32
+  mut token : String
+  mut busy : Bool
 }
 
 ///|

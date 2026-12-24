@@ -1,15 +1,15 @@
 ///|
 /// Retain named columns and the physical spans of an already parsed CSV.
 /// Input rows may be reused by a scanner. The projection owns its copies.
-pub struct LookupProjection {
-  priv name : String
-  priv columns : Array[String]
-  priv positions : Array[Int32]
-  priv rows : Array[Array[String]]
-  priv spans : Array[(Int32, Int32)]
-  priv mut width : Int32
-  priv mut error : String?
-  priv mut finished : Bool
+struct LookupProjection {
+  name : String
+  columns : Array[String]
+  positions : Array[Int32]
+  rows : Array[Array[String]]
+  spans : Array[(Int32, Int32)]
+  mut width : Int32
+  mut error : String?
+  mut finished : Bool
 }
 
 ///|

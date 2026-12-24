@@ -45,19 +45,19 @@ pub fn CodeDriftReport::is_clean(self : CodeDriftReport) -> Bool {
 /// Supply unique code-to-owner assignments in two batches, then references.
 /// Only the old dictionary is indexed in full. During the second batch the
 /// sign of the first line marks shared codes. Keep details only for changes.
-pub struct CodeAudit {
-  priv mut codes : LookupIndex
-  priv owners : Array[String]
-  priv new_only : Map[String, Int32]
-  priv changed : Map[Int32, CodeReassignment]
-  priv probe : Array[String]
-  priv limit : Int32
-  priv mut after_rows : Int32
-  priv mut references : Int32
-  priv mut unresolved : Int32
-  priv mut affected : Int32
-  priv mut error : String?
-  priv mut result : CodeDriftReport?
+struct CodeAudit {
+  mut codes : LookupIndex
+  owners : Array[String]
+  new_only : Map[String, Int32]
+  changed : Map[Int32, CodeReassignment]
+  probe : Array[String]
+  limit : Int32
+  mut after_rows : Int32
+  mut references : Int32
+  mut unresolved : Int32
+  mut affected : Int32
+  mut error : String?
+  mut result : CodeDriftReport?
 }
 
 ///|

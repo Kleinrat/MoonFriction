@@ -42,12 +42,12 @@ priv struct PlanTable {
 ///|
 /// A schema-only relationship schedule. It can be reused for new batches.
 /// All target indexes are scoped to one execution.
-pub struct ValidationPlan {
-  priv tables : Array[PlanTable]
-  priv stages : Array[Array[Int32]]
-  priv cyclic : Array[Bool]
-  priv tasks : Array[IndexTask]
-  priv rule_count : Int32
+struct ValidationPlan {
+  tables : Array[PlanTable]
+  stages : Array[Array[Int32]]
+  cyclic : Array[Bool]
+  tasks : Array[IndexTask]
+  rule_count : Int32
 }
 
 ///|

@@ -294,8 +294,8 @@ pub fn ExternalPlan::feed(
 }
 
 ///|
-pub struct ExternalRun {
-  priv lines : Array[String]
+struct ExternalRun {
+  lines : Array[String]
 }
 
 ///|
@@ -340,10 +340,10 @@ pub fn merge_external_runs(
 }
 
 ///|
-pub struct ExternalKeyCursor {
-  priv mut key : String
-  priv mut reference : Bool
-  priv mut first : String
+struct ExternalKeyCursor {
+  mut key : String
+  mut reference : Bool
+  mut first : String
 }
 
 ///|

@@ -1,8 +1,8 @@
 ///|
 /// Opaque JS handle keeps the resolved descriptor and projection plan together.
-pub struct DiskPlan {
-  priv plan : @core.ExternalPlan?
-  priv errors : Array[@core.Diagnostic]
+struct DiskPlan {
+  plan : @core.ExternalPlan?
+  errors : Array[@core.Diagnostic]
 }
 
 ///|

@@ -9,37 +9,37 @@ priv enum CsvPosition {
 
 ///|
 /// Opaque JS-host session. Only a partial record and RowValidator state survive a chunk.
-pub struct CsvSession {
-  priv scan_header : ((Array[String], Int32) -> Unit)?
-  priv scan_columns : Array[String]?
-  priv record_limit : Int32
-  priv mut record_size : Int32
-  priv visit : ((Array[String], Int32, Int32, Int32) -> Unit)?
-  priv impact : @core.SchemaImpact?
-  priv validator : @core.RowValidator?
-  priv normalizer : CsvNormalizer?
-  priv projection : DiskProjection?
-  priv group_counts : CsvGroupCounts?
-  priv mut projected : ProjectedColumns?
-  priv lookup : LookupInput?
-  priv header : Array[String]
-  priv name : String
-  priv settings : @core.TabularCsvSettings
-  priv token_reader : @core.CsvRecordReader?
-  priv mut in_comment : Bool
-  priv mut position : CsvPosition
-  priv mut field : StringBuilder
-  priv mut record : Array[String]
-  priv mut saw_header : Bool
-  priv mut first_line : Int32
-  priv mut line : Int32
-  priv mut escaped : Bool
-  priv mut after_escape_pair : Bool
-  priv mut content_break : Char?
-  priv samples : Map[Int32, (Int32, Int32)]
-  priv mut after_cr : Bool
-  priv mut rows : Int32
-  priv mut fatal : Array[@core.Diagnostic]
+struct CsvSession {
+  scan_header : ((Array[String], Int32) -> Unit)?
+  scan_columns : Array[String]?
+  record_limit : Int32
+  mut record_size : Int32
+  visit : ((Array[String], Int32, Int32, Int32) -> Unit)?
+  impact : @core.SchemaImpact?
+  validator : @core.RowValidator?
+  normalizer : CsvNormalizer?
+  projection : DiskProjection?
+  group_counts : CsvGroupCounts?
+  mut projected : ProjectedColumns?
+  lookup : LookupInput?
+  header : Array[String]
+  name : String
+  settings : @core.TabularCsvSettings
+  token_reader : @core.CsvRecordReader?
+  mut in_comment : Bool
+  mut position : CsvPosition
+  mut field : StringBuilder
+  mut record : Array[String]
+  mut saw_header : Bool
+  mut first_line : Int32
+  mut line : Int32
+  mut escaped : Bool
+  mut after_escape_pair : Bool
+  mut content_break : Char?
+  samples : Map[Int32, (Int32, Int32)]
+  mut after_cr : Bool
+  mut rows : Int32
+  mut fatal : Array[@core.Diagnostic]
 }
 
 ///|

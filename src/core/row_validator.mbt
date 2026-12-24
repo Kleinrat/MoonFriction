@@ -59,21 +59,21 @@ fn[K : Eq + Hash] SeenIndex::observe(
 }
 
 ///|
-pub struct RowValidator {
-  priv name : String
-  priv fields : Array[Field]
-  priv header : Array[String]
-  priv row_rules : Array[BoundRowRule]
-  priv missing : Array[String]
-  priv positions : Array[Int32]
-  priv unique_seen : Array[SeenIndex[Cell]?]
-  priv keys : SeenIndex[Array[Cell]]
-  priv mut unique_origin : (Int32, Int32)?
-  priv mut key_origin : (Int32, Int32)?
-  priv field_errors : ErrorSample
-  priv key_errors : ErrorSample
-  priv mut rows : Int32
-  priv mut json_mode : JsonRowMode?
+struct RowValidator {
+  name : String
+  fields : Array[Field]
+  header : Array[String]
+  row_rules : Array[BoundRowRule]
+  missing : Array[String]
+  positions : Array[Int32]
+  unique_seen : Array[SeenIndex[Cell]?]
+  keys : SeenIndex[Array[Cell]]
+  mut unique_origin : (Int32, Int32)?
+  mut key_origin : (Int32, Int32)?
+  field_errors : ErrorSample
+  key_errors : ErrorSample
+  mut rows : Int32
+  mut json_mode : JsonRowMode?
 }
 
 ///|
@@ -305,13 +305,33 @@ fn RowValidator::consume(
 }
 
 ///|
-/// A detached snapshot. Repeated calls do not consume or reset validation state.
-pub fn RowValidator::finish(self : RowValidator) -> RowSummary {
-  let sample = if self.field_errors.count > 0 {
+/// A read-only view of the currently reported diagnostic group. This borrows
+/// the group without copying its array. Fetch a new view after each feed:
+/// field errors take priority and can replace the primary-key group.
+pub fn RowValidator::error_sample(self : RowValidator) -> ErrorSample {
+  if self.field_errors.count > 0 {
     self.field_errors
   } else {
     self.key_errors
   }
+}
+
+///|
+/// Count all issues in this group, including those beyond max_errors.
+pub fn ErrorSample::total(self : ErrorSample) -> Int64 {
+  self.count
+}
+
+///|
+/// Read one retained diagnostic by zero-based index without copying the sample.
+pub fn ErrorSample::get(self : ErrorSample, index : Int32) -> Diagnostic? {
+  self.errors.get(index)
+}
+
+///|
+/// A detached snapshot. Repeated calls do not consume or reset validation state.
+pub fn RowValidator::finish(self : RowValidator) -> RowSummary {
+  let sample = self.error_sample()
   { rows: self.rows, error_count: sample.count, errors: sample.errors.copy(), }
 }
 

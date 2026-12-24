@@ -30,11 +30,11 @@ priv struct ImpactTally {
 }
 
 ///|
-pub struct SchemaImpact {
-  priv before : RowValidator
-  priv after : RowValidator
-  priv limit : Int32
-  priv tallies : Array[ImpactTally]
+struct SchemaImpact {
+  before : RowValidator
+  after : RowValidator
+  limit : Int32
+  tallies : Array[ImpactTally]
 }
 
 ///|

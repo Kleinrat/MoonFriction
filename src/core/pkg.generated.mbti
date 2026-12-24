@@ -156,9 +156,7 @@ pub(all) enum Cell {
   TemporalValue(String)
 }
 
-pub struct CodeAudit {
-  // private fields
-}
+type CodeAudit
 pub fn CodeAudit::assign(Self, String, String, after~ : Bool, start_line~ : Int32, end_line~ : Int32) -> Result[Unit, String]
 pub fn CodeAudit::finish(Self) -> Result[CodeDriftReport, String]
 pub fn CodeAudit::new(max_examples? : Int32) -> Result[Self, String]
@@ -366,9 +364,7 @@ pub(all) struct CsvLineageReport {
 }
 pub fn CsvLineageReport::is_clean(Self) -> Bool
 
-pub struct CsvMergeCursor {
-  // private fields
-}
+type CsvMergeCursor
 pub fn CsvMergeCursor::feed(Self, String, Bool, Bool, String, String) -> Unit
 pub fn CsvMergeCursor::finish(Self) -> Unit
 pub fn CsvMergeCursor::new((String, String) -> Unit, (String, String, String, String, String, String) -> Unit) -> Self
@@ -484,9 +480,7 @@ pub(all) struct DeliveryEvidence {
   previous : DeliveryPoint?
 }
 
-pub struct DeliveryMonitor {
-  // private fields
-}
+type DeliveryMonitor
 pub fn DeliveryMonitor::apply(Self, DeliveryBatch) -> Result[DeliveryReport, String]
 pub fn DeliveryMonitor::apply_many(Self, Array[DeliveryBatch]) -> Result[Array[DeliveryReport], String]
 pub fn DeliveryMonitor::checkpoint(Self) -> String
@@ -573,6 +567,8 @@ pub(all) struct Diagnostic {
 }
 
 type ErrorSample
+pub fn ErrorSample::get(Self, Int32) -> Diagnostic?
+pub fn ErrorSample::total(Self) -> Int64
 
 #derive(@json.ToJson)
 pub(all) struct EventAudit {
@@ -615,9 +611,7 @@ pub(all) struct ExactDecimal {
   exponent : @bigint.BigInt
 }
 
-pub struct ExternalKeyCursor {
-  // private fields
-}
+type ExternalKeyCursor
 pub fn ExternalKeyCursor::feed(Self, String, (Int32, ExternalLocation, ExternalLocation?) -> Unit) -> Unit
 pub fn ExternalKeyCursor::new() -> Self
 
@@ -645,9 +639,7 @@ pub(all) struct ExternalRule {
   field : String
 }
 
-pub struct ExternalRun {
-  // private fields
-}
+type ExternalRun
 pub fn ExternalRun::add(Self, String) -> Unit
 pub fn ExternalRun::flush(Self, (String) -> Unit) -> Unit
 pub fn ExternalRun::new() -> Self
@@ -707,15 +699,11 @@ pub(all) struct ForeignKey {
   reference_fields : Array[String]
 }
 
-pub struct ForeignKeyIndex {
-  // private fields
-}
+type ForeignKeyIndex
 pub fn ForeignKeyIndex::new(Table, Array[String]) -> Result[Self, Diagnostic]
 pub fn ForeignKeyIndex::validate(Self, Table, Array[String]) -> Array[Diagnostic]
 
-pub struct GroupCountAccumulator {
-  // private fields
-}
+type GroupCountAccumulator
 pub fn GroupCountAccumulator::feed(Self, Array[String], start_line? : Int32, end_line? : Int32) -> Result[Unit, String]
 pub fn GroupCountAccumulator::new(String, Array[String], Array[String]) -> Result[Self, String]
 
@@ -841,9 +829,7 @@ pub(all) struct LineageStep {
   stable_reference : Bool?
 }
 
-pub struct LookupAccumulator {
-  // private fields
-}
+type LookupAccumulator
 pub fn LookupAccumulator::csv_writer(Int32, (String) -> Unit, trim_keys? : Bool) -> Result[Self, String]
 pub fn LookupAccumulator::feed(Self, Array[String], master~ : Bool, start_line~ : Int32, end_line~ : Int32) -> Result[Unit, String]
 pub fn LookupAccumulator::finish(Self) -> Result[LookupReport, String]
@@ -869,9 +855,7 @@ pub(all) struct LookupPreview {
   whitespace_rows : Int32
 }
 
-pub struct LookupProjection {
-  // private fields
-}
+type LookupProjection
 pub fn LookupProjection::finish(Self) -> Result[LookupTable, String]
 pub fn LookupProjection::new(String, Array[String]) -> Self
 pub fn LookupProjection::push(Self, Array[String], Int32, Int32) -> Bool
@@ -890,9 +874,7 @@ pub(all) struct LookupReport {
 }
 pub fn LookupReport::is_clean(Self) -> Bool
 
-pub struct LookupTable {
-  // private fields
-}
+type LookupTable
 pub fn LookupTable::columns(Self) -> Array[String]
 pub fn LookupTable::from_csv(String, String) -> Result[Self, String]
 pub fn LookupTable::preview_keys(Self, Array[String]) -> Result[LookupPreview, String]
@@ -1181,10 +1163,9 @@ pub(all) struct RowSummary {
   errors : Array[Diagnostic]
 }
 
-pub struct RowValidator {
-  // private fields
-}
+type RowValidator
 pub fn RowValidator::current_row_sampled(Self) -> Bool
+pub fn RowValidator::error_sample(Self) -> ErrorSample
 pub fn RowValidator::feed(Self, Array[String]) -> Unit
 pub fn RowValidator::feed_json(Self, @json.Json) -> Unit
 pub fn RowValidator::finish(Self) -> RowSummary
@@ -1200,9 +1181,7 @@ pub(all) struct SchemaChange {
   members : Array[@json.Json]?
 }
 
-pub struct SchemaImpact {
-  // private fields
-}
+type SchemaImpact
 pub fn SchemaImpact::feed(Self, Array[String], lines? : (Int32, Int32)) -> Unit
 pub fn SchemaImpact::finish(Self) -> ImpactSummary
 pub fn SchemaImpact::first_occurrence_lines(Self, Int32) -> (Int32, Int32)?
@@ -1225,9 +1204,7 @@ pub(all) struct ShardProof {
 }
 pub fn ShardProof::verify(Self, String, String, String, (String) -> String) -> Bool
 
-pub struct ShardTree {
-  // private fields
-}
+type ShardTree
 pub fn ShardTree::apply(Self, String, Array[(String, String)]) -> Result[ShardUpdate, String]
 pub fn ShardTree::count(Self) -> Int32
 pub fn ShardTree::digest(Self, String) -> String?
@@ -1379,9 +1356,7 @@ pub(all) struct UnverifiedReference {
   reason : String
 }
 
-pub struct ValidationPlan {
-  // private fields
-}
+type ValidationPlan
 pub fn ValidationPlan::estimate(Self, Map[String, Int32]) -> Result[RelationshipWork, String]
 pub fn ValidationPlan::explain(Self) -> @json.Json
 pub fn ValidationPlan::new(Descriptor) -> Result[Self, Array[Diagnostic]]

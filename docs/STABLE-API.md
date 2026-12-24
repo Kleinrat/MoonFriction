@@ -17,6 +17,10 @@ moon add Kleinrat/frictionless@0.44.7
 
 0.44.6 的清单、回执和证明可继续使用，无需转换。新增 `ShardTree::index_of` 与 `entry_at`，未知路径和越界位置都返回 `None`。只校验部分路径时，未选文件的内容仍然未经核实。参考[两份文件交接示例](DELIVERY-REPLAY.md)和[原生程序的内存实验](NATIVE-CLI.md#交付清单的内存开销)。
 
+RC3 将所有字段都设为私有的公开结构体列为警告。现在这 19 个类型在接口文件中显示为抽象类型，调用方仍能使用原类型名、构造方法和公开方法。原本可读的字段保持可读。
+
+流式校验可以用 `validator.error_sample().total()` 查看当前类别的错误总数，用 `validator.error_sample().get(0)` 读取一条留存的诊断。编号从 0 开始，超过保留数量或为负数时返回 `None`。即使 `max_errors=0`，总数仍会增加。这个视图随同一类错误的累计而变化，出现字段错误后会优先报告字段问题。每次处理新行后重新取视图。需要留存独立副本时调用 `finish()`。
+
 ## 0.44.6 升级提示
 
 新增可选的原生程序和 `Kleinrat/frictionless/src/core` 中的 `ShardTree`。原有 JavaScript 和 SQLite 用法保持不变。两种程序可交换 MFD1 回执及单文件证明，各自的 JSON 与 SQLite 状态文件不能互换。跨工具迁移请从可信原件重建清单并核对内容根，保留原修订历史。[原生工具指南](NATIVE-CLI.md)

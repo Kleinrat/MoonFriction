@@ -86,9 +86,9 @@ pub fn validate_primary_key(
 ///|
 /// A snapshot of a validated reference table, keyed by ordered, typed cells.
 /// Build again after changing reference rows. Source tables can be checked in batches.
-pub struct ForeignKeyIndex {
-  priv kinds : Array[FieldType]
-  priv keys : @hashset.HashSet[Array[Cell]]
+struct ForeignKeyIndex {
+  kinds : Array[FieldType]
+  keys : @hashset.HashSet[Array[Cell]]
 }
 
 ///|

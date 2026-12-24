@@ -1,6 +1,6 @@
 ///|
-pub struct LookupCsv {
-  priv value : Result[@core.LookupTable, String]
+struct LookupCsv {
+  value : Result[@core.LookupTable, String]
 }
 
 ///|

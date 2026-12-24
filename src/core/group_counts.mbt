@@ -1,13 +1,13 @@
 ///|
 /// One pass over a snapshot. Only exact text keys and their counts survive a feed.
-pub struct GroupCountAccumulator {
-  priv resource : String
-  priv group_by : Array[String]
-  priv positions : Array[Int32]
-  priv width : Int32
-  priv counts : Map[Array[String], Int32]
-  priv mut rows : Int32
-  priv mut error : String?
+struct GroupCountAccumulator {
+  resource : String
+  group_by : Array[String]
+  positions : Array[Int32]
+  width : Int32
+  counts : Map[Array[String], Int32]
+  mut rows : Int32
+  mut error : String?
 }
 
 ///|

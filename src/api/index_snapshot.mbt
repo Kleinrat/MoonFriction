@@ -1,7 +1,7 @@
 ///|
-pub struct SnapshotHandle {
-  priv plan : @core.SnapshotPlan?
-  priv errors : Array[@core.Diagnostic]
+struct SnapshotHandle {
+  plan : @core.SnapshotPlan?
+  errors : Array[@core.Diagnostic]
 }
 
 ///|

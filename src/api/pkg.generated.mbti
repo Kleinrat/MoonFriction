@@ -184,25 +184,15 @@ pub fn write_reconcile_csv_sarif(LookupCsv, LookupCsv, String, String, Bool, Str
 // Errors
 
 // Types and methods
-pub struct CsvSession {
-  // private fields
-}
+type CsvSession
 
-pub struct CsvTraceInput {
-  // private fields
-}
+type CsvTraceInput
 
-pub struct DiskPlan {
-  // private fields
-}
+type DiskPlan
 
-pub struct LookupCsv {
-  // private fields
-}
+type LookupCsv
 
-pub struct SnapshotHandle {
-  // private fields
-}
+type SnapshotHandle
 
 // Type aliases
 

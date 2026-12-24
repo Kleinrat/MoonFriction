@@ -1,8 +1,8 @@
 ///|
 /// In-memory CSV with positions of data records. Header access returns a copy.
-pub struct LookupTable {
-  priv table : InputTable
-  priv spans : Array[(Int32, Int32)]
+struct LookupTable {
+  table : InputTable
+  spans : Array[(Int32, Int32)]
 }
 
 ///|

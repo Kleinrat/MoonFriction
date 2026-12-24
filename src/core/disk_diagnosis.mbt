@@ -2,15 +2,15 @@
 /// Consume two externally sorted projections. The key and group are opaque,
 /// injective tokens supplied by the host, never delimiter-joined field values.
 /// Keep at most one candidate per side, even for a million identical keys.
-pub struct CsvMergeCursor {
-  priv mut current : String?
-  priv mut empty : Bool
-  priv mut prior : (String, String)?
-  priv mut now : (String, String)?
-  priv mut n0 : Int32
-  priv mut n1 : Int32
-  priv count : (String, String) -> Unit
-  priv event : (String, String, String, String, String, String) -> Unit
+struct CsvMergeCursor {
+  mut current : String?
+  mut empty : Bool
+  mut prior : (String, String)?
+  mut now : (String, String)?
+  mut n0 : Int32
+  mut n1 : Int32
+  count : (String, String) -> Unit
+  event : (String, String, String, String, String, String) -> Unit
 }
 
 ///|

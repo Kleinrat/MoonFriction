@@ -13,8 +13,8 @@ priv struct TraceOptions {
 }
 
 ///|
-pub struct CsvTraceInput {
-  priv handles : Array[LookupCsv]
+struct CsvTraceInput {
+  handles : Array[LookupCsv]
 }
 
 ///|

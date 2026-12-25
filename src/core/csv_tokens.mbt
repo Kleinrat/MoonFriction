@@ -3,6 +3,7 @@
 /// directly in the source, without reserving a replacement character.
 pub struct CsvRecordReader {
   priv settings : TabularCsvSettings
+  priv recovery : ((String, Int32, Int32, Int32) -> Unit)?
   priv mut state : CsvFieldState
   priv mut pending : String
   priv mut cells : Array[String]
@@ -21,8 +22,32 @@ pub struct CsvRecordReader {
 
 ///|
 pub fn CsvRecordReader::new(settings : TabularCsvSettings) -> CsvRecordReader {
+  CsvRecordReader::make(settings, None)
+}
+
+///|
+/// Explicitly salvage a default comma CSV. Keep ordinary readers strict.
+/// A trailing suffix after a closing quote is literal text. At EOF an open
+/// quoted field includes the entire remaining input, including line breaks.
+/// The caller must review each repair before accepting the normalized table.
+/// The callback reports reason, start line, last physical line and field (1-based).
+pub fn CsvRecordReader::recovering(
+  notify : (String, Int32, Int32, Int32) -> Unit,
+) -> CsvRecordReader {
+  CsvRecordReader::make(
+    parse_tabular_csv_settings(Json::null()).unwrap(),
+    Some(notify),
+  )
+}
+
+///|
+fn CsvRecordReader::make(
+  settings : TabularCsvSettings,
+  recovery : ((String, Int32, Int32, Int32) -> Unit)?,
+) -> CsvRecordReader {
   {
     settings,
+    recovery,
     state: Start,
     pending: "",
     cells: [],
@@ -202,7 +227,18 @@ pub fn CsvRecordReader::read(
       }
     } else if self.state == Closed {
       if c != s.dialect.quote_char || (!s.double_quote && !self.after_pair) {
-        return Err("Unexpected character after closing quote")
+        guard self.recovery is Some(notify) else {
+          return Err("Unexpected character after closing quote")
+        }
+        notify(
+          "trailing-text",
+          self.first_line,
+          self.line,
+          self.cells.length() + 1,
+        )
+        self.state = Unquoted
+        self.field.write_char(c)
+        continue
       }
       self.field.write_char(c)
       // Legacy ESC ESC QUOTE QUOTE closes here, unlike a doubled quote.
@@ -225,7 +261,15 @@ pub fn CsvRecordReader::read(
       return Err("Dangling CSV escape character")
     }
     if self.state == Quoted {
-      return Err("Unterminated quoted field")
+      guard self.recovery is Some(notify) else {
+        return Err("Unterminated quoted field")
+      }
+      notify(
+        "unclosed-quote",
+        self.first_line,
+        self.line,
+        self.cells.length() + 1,
+      )
     }
     if !self.at_boundary && !self.comment && !self.emit_row(emit) {
       return Ok(false)

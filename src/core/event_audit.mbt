@@ -85,6 +85,17 @@ pub fn audit_event_totals(
   detail : LookupTable,
   rule : EventAuditRule,
 ) -> Result[EventAudit, String] {
+  event_audit_indexed(master, detail, rule, Map([]))
+}
+
+///|
+/// A temporal comparison also needs master keys with no observed events.
+fn event_audit_indexed(
+  master : LookupTable,
+  detail : LookupTable,
+  rule : EventAuditRule,
+  parents : Map[Array[String], EventParent],
+) -> Result[EventAudit, String] {
   if rule.keys.is_empty() ||
     rule.keys.length() != rule.references.length() ||
     rule.parties.length() != 2 ||
@@ -113,7 +124,6 @@ pub fn audit_event_totals(
     Ok(v) => v[0]
     Err(e) => return Err(e)
   }
-  let parents : Map[Array[String], EventParent] = Map([])
   let grouped : Map[Array[String], PartyCounts] = Map([])
   let mut unkeyed_masters = 0
   let mut unkeyed_events = 0

@@ -1,4 +1,6 @@
-# MoonFriction 0.44.7 符合性实测报告
+# MoonFriction 0.44.8 符合性实测报告
+
+[七个保留差异与可选导入策略](INTEROP.md)分别记录默认判定和显式处理结果。[时间约定](TEMPORAL-POLICY.md)单独验证键值与诊断。
 
 下表列出实际运行的用例。结果只适用于列出的输入。完整范围及待验证条款见[兼容性记录](COMPATIBILITY.md)。
 
@@ -55,7 +57,7 @@
 
 带时区年月按周期起点比较。对同一周期的 +02:00 下限及 -02:00 上限，MoonFriction 与 Python UTC 起点计算一致，xmllint 的原生年月 facet 返回不同结果。最后两行显示外层正则锚点的差异。任一用例结果发生变化都需要复核。
 
-Frictionless 5.21.0 在自定义日期格式配 ISO 约束值时抛 `TypeError`（`datetime.date` 与 `None` 比较），因此该组合以 Python `datetime.date` 和 MoonFriction 自身的上/下界断言为独立判据，不把 Frictionless 当作该组合的 oracle；隐藏目录是规范 MUST NOT，Frictionless 也接受，属于已知参考工具缺口，不写入“通过”。
+Frictionless 5.21.0 在自定义日期格式配 ISO 约束值时抛 `TypeError`（`datetime.date` 与 `None` 比较），因此该组合以 Python `datetime.date` 和 MoonFriction 自身的上/下界断言为独立判据，不把 Frictionless 当作该组合的 oracle；隐藏目录按[新版路径规则](https://datapackage.org/standard/glossary/)默认拒绝。Frictionless 5.21.0 接受该 v1 样例，使用显式授权时另行核对。
 
 从仓库根目录构建后运行 `python scripts/conformance.py` 可重新生成；`--check` 校验仓库中的报告。运行需要 xmllint 和参考测试的 Python 依赖。 [用例生成器](../scripts/conformance.py) · [交换测试](../scripts/test_reference.py)
 

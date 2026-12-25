@@ -13,9 +13,13 @@ pub fn add_trace_csv(CsvTraceInput, LookupCsv) -> Unit
 
 pub fn audit_event_totals_json(LookupCsv, LookupCsv, String) -> String
 
+pub fn bind_hidden_files_json(String, String) -> String
+
 pub fn check_mixed_descriptor_json(String) -> String
 
 pub fn classify_manifest_external(Bool, Int32, Bool, String, String, String, String, Bool) -> Int32
+
+pub fn compare_event_audits_json(LookupCsv, LookupCsv, LookupCsv, LookupCsv, String, Bool) -> String
 
 pub fn compare_group_count_streams(CsvSession, CsvSession, Int32, Int32) -> String
 
@@ -84,6 +88,8 @@ pub fn new_disk_run() -> @core.ExternalRun
 pub fn new_manifest_external_projection(FixedArray[String], FixedArray[String], FixedArray[String]) -> @core.ManifestExternalProjection
 
 pub fn open_csv_normalizer(String, String, (String) -> Unit) -> CsvSession
+
+pub fn open_csv_recovery(String, (String) -> Unit) -> CsvSession
 
 pub fn open_csv_stream(String, String, String, String, Int32) -> CsvSession
 

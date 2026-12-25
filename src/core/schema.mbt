@@ -191,6 +191,14 @@ fn parse_schema_value(
     "",
     errors,
   )
+  if schema is Object(properties) &&
+    properties.get("x-moonfriction-temporal") is Some(_) {
+    errors.push(
+      issue(
+        "descriptor", resource, 0, "", "x-moonfriction-temporal belongs on individual fields",
+      ),
+    )
+  }
   let entries = match prop(schema, "fields") {
     Array(a) => a
     _ => {
@@ -263,13 +271,17 @@ fn parse_schema_value(
       )
     }
     let declared_format = prop(entry, "format")
-    let format = json_text(declared_format).unwrap_or("default")
+    let wire_format = json_text(declared_format).unwrap_or("default")
     if (!(declared_format is Null) && !(declared_format is String(_))) ||
-      !supported_field_format(kind, format) {
+      !supported_field_format(kind, wire_format) ||
+      temporal_policy_base(kind_label(kind), wire_format) is Some(_) {
       errors.push(
         issue("unsupported", resource, 0, fname, "Unsupported field format"),
       )
     }
+    let format = resolve_temporal_policy(
+      entry, kind, wire_format, resource, fname, errors,
+    )
     let boolean_tokens = boolean_tokens(entry, kind, resource, fname, errors)
     let numeric_format = numeric_format(entry, kind, resource, fname, errors)
     let constraints = prop(entry, "constraints")

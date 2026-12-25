@@ -1,0 +1,37 @@
+# 导入日期前，先约定字段的含义
+
+同一列里混有 `2024-01-02` 和 `01/02/2024` 时，先确认提供方的月日顺序。只有确认后才在该字段加上 `x-moonfriction-temporal`。这是 MoonFriction 的字段扩展，其他读入端可能忽略它。省略时沿用[原有规则](COMPATIBILITY.md)，包括对歧义日期和无时区时间戳的拒绝。
+
+| 字段类型 | 原有 format | 扩展值 | 如何解释 |
+| --- | --- | --- | --- |
+| date | default | `unpadded` | 按 `%Y-%m-%d` 解析，允许 `2024-1-1`。跨工具交换时也可以直接声明该格式 |
+| date | any | `month-first` | 两种顺序都合法时优先月日，`01/02/2024` 表示 1 月 2 日 |
+| date | any | `day-first` | 同样输入优先日月，表示 2 月 1 日 |
+| datetime | default | `assume-utc` | 仅在缺少时区时按 UTC 解释。带偏移的时间照常换算为 UTC，保留小数秒精度 |
+| year | default | `four-digits` | 限制为四位 ASCII 数字，范围 0001 至 9999。拒绝 `20241`、负年份和时区后缀 |
+
+`default` 可以省略。两种日月偏好只处理歧义，都会把 `31/12/2024` 解析成 12 月 31 日。要固定顺序，请直接使用 `%m/%d/%Y` 或 `%d/%m/%Y`。未知选项、冲突的类型或格式、把选项放在 schema 顶层都会导致描述符错误。缺失值先按原规则处理。枚举、范围、唯一性和键匹配都检查转换后的值。MoonBit 调用方可用 `parse_table_schema` 读取同一描述符，解析后的 `Field.format` 记录生效格式，变更会出现在 schema diff 中。
+
+## 在源码目录运行
+
+以下示例的两个时间戳代表同一时刻。去掉 `assume-utc` 后第一行报类型错误，给时间戳列增加唯一约束后第二行报重复。
+
+```sh
+sh scripts/build.sh
+dir=$(mktemp -d)
+cat > "$dir/datapackage.json" <<'JSON'
+{"resources":[{"name":"events","path":"events.csv","schema":{"fields":[
+  {"name":"day","type":"date","format":"any","x-moonfriction-temporal":"month-first"},
+  {"name":"stamp","type":"datetime","x-moonfriction-temporal":"assume-utc"}
+]}}]}
+JSON
+printf 'day,stamp\n01/02/2024,2024-01-02T12:00:00\n2024-01-02,2024-01-02T20:00:00+08:00\n' > "$dir/events.csv"
+node scripts/cli.mjs validate "$dir/datapackage.json"
+node scripts/cli.mjs validate-external "$dir/datapackage.json"
+```
+
+## 独立复验
+
+使用 Node.js 24、Python 3.12 和 [Frictionless 5.21.0 依赖](../scripts/requirements-exchange.txt)，构建后运行 `python3 scripts/test_temporal_policy.py`。[对照脚本](../scripts/test_temporal_policy.py)用参考工具读出日期、时间和年份，按每行的编号关联到标准格式的复合键，再逐行改错一天、一微秒或年份。两个 CLI 各验证 146 组正确键和 146 组错误键，另核对 9 条错误的位置及类型，并检查导出描述符、CSV 和参考工具回读。
+
+参考工具读出的无时区时间本身没有 UTC 含义，脚本按示例的约定显式补上 UTC。参考工具接受年份 `0000`，这里仍然拒绝。其默认月日顺序与 `month-first` 样例一致，`day-first` 则由 [MoonBit 测试](../src/core/temporal_policy_wbtest.mbt)单独验证。以上对照仅覆盖这些样例。

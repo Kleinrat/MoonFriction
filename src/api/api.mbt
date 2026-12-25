@@ -13,6 +13,19 @@ priv struct BundleInput {
 }
 
 ///|
+#export_name("bind_hidden_files_json")
+pub fn bind_hidden_files_json(text : String, grants : String) -> String {
+  let names : Array[String] = @json.from_json(@json.parse(grants)) catch {
+    _ =>
+      return ({ "error": "Expected an array of explicit filenames" } : Json).stringify()
+  }
+  match @core.bind_hidden_files(text, names) {
+    Ok(plan) => @json.to_json(plan).stringify()
+    Err(message) => ({ "error": message } : Json).stringify()
+  }
+}
+
+///|
 #export_name("safe_resource_path")
 pub fn safe_resource_path(path : String) -> Bool {
   @core.safe_resource_path(path)

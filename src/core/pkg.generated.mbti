@@ -13,11 +13,15 @@ pub fn analyze_csv_evidence(LookupTable, LookupTable, Array[String], Array[Strin
 
 pub fn audit_event_totals(LookupTable, LookupTable, EventAuditRule) -> Result[EventAudit, String]
 
+pub fn bind_hidden_files(String, Array[String]) -> Result[BoundPackage, String]
+
 pub fn cast_cell(String, FieldType, Array[String]) -> Result[Cell, String]
 
 pub fn cast_json_cell(@json.Json, FieldType, Array[String]) -> Result[Cell, String]
 
 pub fn compare_csv_versions(LookupTable, LookupTable, Array[String]) -> Result[CsvVersionDiff, String]
+
+pub fn compare_event_audits(LookupTable, LookupTable, LookupTable, LookupTable, EventAuditRule, require_coverage? : Bool) -> Result[EventComparison, String]
 
 pub fn compare_group_counts(GroupCountAccumulator, GroupCountAccumulator, min_loss? : Int32, min_percent? : Int32) -> Result[GroupCountReport, String]
 
@@ -140,6 +144,12 @@ pub fn write_reconcile_issue_sarif(LookupTable, Array[String], LookupTable, Arra
 pub(all) struct BooleanTokens {
   truthy : Array[String]
   falsy : Array[String]
+}
+
+#derive(@debug.Debug, @json.ToJson)
+pub struct BoundPackage {
+  descriptor : String
+  files : Map[String, String]
 }
 
 #derive(Eq, Hash, @debug.Debug)
@@ -406,6 +416,7 @@ pub struct CsvRecordReader {
 }
 pub fn CsvRecordReader::new(TabularCsvSettings) -> Self
 pub fn CsvRecordReader::read(Self, String, (Array[String], Int32, Int32) -> Bool, eof? : Bool, max_record? : Int32) -> Result[Bool, String]
+pub fn CsvRecordReader::recovering((String, Int32, Int32, Int32) -> Unit) -> Self
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CsvSnapshotRow {
@@ -602,6 +613,49 @@ pub(all) struct EventBalance {
   observed : Array[Int32]
   declared : Array[Int32]
   status : String
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct EventComparison {
+  require_coverage : Bool
+  previous : EventCoverage
+  current : EventCoverage
+  incidents : Array[EventIncident]
+}
+pub fn EventComparison::is_clean(Self) -> Bool
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct EventCoverage {
+  master_rows : Int32
+  event_rows : Int32
+  unkeyed_masters : Int32
+  unkeyed_events : Int32
+  ambiguous_keys : Int32
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct EventIncident {
+  key : Array[String]
+  phase : String
+  action : String
+  evidence : String
+  candidate_key : Array[String]?
+  candidate_lines : (Int32, Int32)?
+  before : EventObservation?
+  after : EventObservation?
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct EventObservation {
+  status : String
+  parents : Int32
+  events : Int32
+  parent_lines : (Int32, Int32)?
+  first_event_lines : (Int32, Int32)?
+  first_unknown_lines : (Int32, Int32)?
+  unassigned : Int32
+  observed : Array[Int32]
+  declared : Array[Int32]
 }
 
 #derive(Eq, Hash, @debug.Debug)

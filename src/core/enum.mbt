@@ -12,7 +12,8 @@ fn enum_contains(values : Array[Cell], cell : Cell, kind : FieldType) -> Bool {
 }
 
 ///|
-fn enum_member_matches(cell : Cell, kind : FieldType) -> Bool {
+fn enum_member_matches(cell : Cell, field : Field) -> Bool {
+  let kind = field.kind
   match (cell, kind) {
     (TextValue(_), Text | Any)
     | (IntegerValue(_) | BigIntegerValue(_), Integer)
@@ -21,6 +22,7 @@ fn enum_member_matches(cell : Cell, kind : FieldType) -> Bool {
     (ExactNumberValue(_), Number) => true
     (SpecialNumber(token), Number) => ["NaN", "INF", "-INF"].contains(token)
     (TemporalValue(raw), Date | Time | DateTime | Year | YearMonth) =>
+      temporal_domain_allows(field.format, raw) &&
       is_canonical_temporal(kind_label(kind), raw)
     (TemporalValue(raw), Duration) => cast_duration(raw) is Ok(_)
     (StructuredValue(raw), GeoPoint) => {
@@ -51,7 +53,7 @@ fn parse_enum(
     let result = []
     for item in items {
       if cast_field_json(item, field, []) is Ok(cell) &&
-        enum_member_matches(cell, field.kind) {
+        enum_member_matches(cell, field) {
         result.push(cell)
         continue
       }

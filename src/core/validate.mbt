@@ -69,7 +69,7 @@ fn check_field_definitions(
     }
     names.push(f.name)
     if f.enum_values is Some(values) &&
-      (values.is_empty() || !values.all(v => enum_member_matches(v, f.kind))) {
+      (values.is_empty() || !values.all(v => enum_member_matches(v, f))) {
       errors.push(
         issue(
           "schema",
@@ -141,6 +141,7 @@ fn check_field_definitions(
       if temporal_bound is Some(raw) &&
         (
           !temporal_kind(f.kind) ||
+          !temporal_domain_allows(f.format, raw) ||
           !is_canonical_temporal(kind_label(f.kind), raw)
         ) {
         errors.push(

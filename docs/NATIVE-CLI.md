@@ -1,6 +1,6 @@
 # 离线核对两次交付
 
-[原生压缩包与 SHA256SUMS](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.44.7) · [解压后照着做](../native/README.md) · [源代码](../native/)
+[原生压缩包与 SHA256SUMS](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.44.8) · [解压后照着做](../native/README.md) · [源代码](../native/)
 
 ## 选哪个入口
 
@@ -60,6 +60,23 @@ fn revise(
 - 清单文件最多 32 MiB、100,000 个文件。路径选择和更新列表各最多 16 MiB。状态和凭据放在交付目录外。只支持本地普通文件，拒绝交付内部的链接和特殊文件。使用稳定、只读的输入快照。并发期间的元数据复核能发现部分变化，无法替代系统快照。新增、删除、改名需要重新建立基线。
 - 局部核验和更新只读取指定文件的内容。`coverage=selected` 不能排除漏报的修改。交付前用独立取得的回执执行全量 `verify`。全量检查按原清单顺序报告缺失或内容不符的文件，再按路径的 UTF-8 字节序列出新增文件。最多展示前 32 项，汇总计数包括未显示项。已存在的目标文件不会被覆盖。异常终止可能留下临时目录，旧清单仍可核验。
 
+## 十万文件的内存变化
+
+同一台 Apple 芯片 Mac，本地用 moonc v1.0.0-rc1+3c0520448 构建两版。十万个 22 字节的合成文件，每个命令独立启动三轮，轮换先后顺序，保留文件系统缓存。表中为中位数，含进程启动。两版状态逐字节相同，另用 Python 核对树根、回执和实际读取范围。
+
+| 操作 | 0.44.7 峰值 MiB | 0.44.8 峰值 MiB | 0.44.7 毫秒 | 0.44.8 毫秒 |
+|---|---:|---:|---:|---:|
+| 创建 | 88.88 | 51.11 | 8663.2 | 8524.8 |
+| 增量更新 | 82.50 | 51.78 | 318.8 | 328.7 |
+| 抽查 | 82.44 | 51.66 | 274.0 | 293.3 |
+| 全量核验 | 94.58 | 51.92 | 8643.2 | 8180.9 |
+
+原生 CLI 逐批解析自身写出的紧凑状态，其他格式回退到通用解析。树节点在内存中保留 32 字节摘要，文件及证明仍用原格式。扫描目录时及时释放已处理的条目。全量复核峰值下降约 45%，增量更新和抽查分别多花约 10 和 19 毫秒。文件索引和树仍随文件数增长。小批量或大文件场景收益不同，不能推算到其他平台。[四种负载的逐轮记录](benchmarks/native-delivery-0.44.8.json)
+
+```sh
+python3 scripts/benchmark_native_delivery.py --before /path/0.44.7/moonfriction --after /path/0.44.8/moonfriction --files 100000 --size 22 --rounds 3
+```
+
 ## 交付清单的内存开销
 
 原生程序在全量扫描时最多并发读取 8 个文件，每个任务复用 64 KiB 缓冲区。核对时用清单位置记录存在和内容匹配状态，每个预期文件占 1 字节，额外路径只保留按 UTF-8 排序的前 32 个名称用于报告。文件时间、大小和链接信息仍会复核。写状态时分批编码，按实际 UTF-8 字节累计，超过 32 MiB 会放弃临时文件。
@@ -118,7 +135,7 @@ moon update
 moon build src/api --release --target js
 python3 scripts/build_native.py work/native
 python3 scripts/build_native.py work/installed --registry
-python3 scripts/test_native.py --version 0.44.7 --archive work/native/*.zip
+python3 scripts/test_native.py --version 0.44.8 --archive work/native/*.zip
 ```
 
 PowerShell 中将最后一个参数替换成具体压缩包路径。解压后，设置 `BIN` 指向可执行文件的绝对路径。下面的计时脚本适用于 macOS / Linux。两项真实数据复验需要联网获取固定版本，足球复验另需 DuckDB 1.3.2。

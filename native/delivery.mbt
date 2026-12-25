@@ -46,9 +46,19 @@ fn Stamp::matches(self : Stamp, other : Stamp) -> Bool {
 }
 
 ///|
+/// Directory watches keep their absolute paths. File watches share the exact
+/// relative names already held by the inventory or the trusted selection.
+#valtype
+priv struct Watch {
+  name : String
+  original : Stamp
+}
+
+///|
 priv struct Delivery {
   base : String
-  watched : Map[String, Stamp]
+  directories : Array[Watch]
+  mut files : Array[Watch]
   contents : Map[String, Map[String, Bool]]
   mut bytes : Int64
   mut reads : Int32
@@ -61,7 +71,7 @@ async fn Delivery::open(root : String) -> Delivery {
     "Expected a delivery directory without symlinks",
   )
   let base = @fs.realpath(root)
-  { base, watched: Map([]), contents: Map([]), bytes: 0L, reads: 0, }
+  { base, directories: [], files: [], contents: Map([]), bytes: 0L, reads: 0, }
 }
 
 ///|
@@ -72,8 +82,8 @@ async fn Delivery::list(self : Delivery, dir : String) -> Map[String, Bool] {
     status.kind == Directory && inside(self.base, @fs.realpath(dir)),
     "Expected a contained directory: " + dir,
   )
-  ensure(self.contents.length() < 100000, "Over 100000 directories")
-  self.watched[dir] = status
+  ensure(self.directories.length() < 100000, "Over 100000 directories")
+  self.directories.push({ name: dir, original: status, })
   let listing = Map([])
   let folder = @fs.opendir(dir)
   defer folder.close()
@@ -109,20 +119,16 @@ async fn Delivery::inventory(self : Delivery, visit : (String) -> Unit) -> Unit 
         visit(name)
       }
     }
+    // A full scan will open only the exact names visited here. Keep the
+    // directory stamp for the final check, but release its entry table.
+    self.contents.remove(dir)
   }
 }
 
 ///|
 async fn Delivery::hash(self : Delivery, name : String) -> String {
-  self.hash_into(name, None)
-}
-
-///|
-async fn Delivery::hash_into(
-  self : Delivery,
-  name : String,
-  scratch : FixedArray[Byte]?,
-) -> String {
+  // A selection does not go through inventory. Check the spelling of
+  // every component against its real directory before opening the file.
   let parts = local_parts(name, strict=true)
   let mut full = self.base
   for part in parts {
@@ -133,12 +139,22 @@ async fn Delivery::hash_into(
     )
     full = joined(full, part)
   }
+  self.hash_into(name, full, None)
+}
+
+///|
+async fn Delivery::hash_into(
+  self : Delivery,
+  name : String,
+  full : String,
+  scratch : FixedArray[Byte]?,
+) -> String {
   let status = stamp(full)
   ensure(
     status.kind == Regular && inside(self.base, @fs.realpath(full)),
     "Expected a contained file: " + name,
   )
-  self.watched[full] = status
+  self.files.push({ name, original: status, })
   let file = @fs.open(full, mode=ReadOnly)
   defer file.close()
   ensure(
@@ -182,8 +198,9 @@ async fn Delivery::hash_into(
 }
 
 ///|
-/// Full scans have already recorded the directories. Bound outstanding I/O
-/// while preserving input order for deterministic mismatch samples.
+/// Each nonempty path must have been visited by inventory on this delivery.
+/// Build passes those paths directly. Full verification passes only exact
+/// matches in the tree. Neither mode needs the directory listings again.
 async fn Delivery::full_scan(
   self : Delivery,
   count : Int32,
@@ -192,6 +209,7 @@ async fn Delivery::full_scan(
 ) -> Unit {
   // A worker claims its own slot before any await. No worker writes another
   // slot, and any failure cancels the group before we can return partial data.
+  self.files = Array(capacity=count)
   let mut next = 0
   @async.with_task_group(group => {
     for _ in 0..<count.min(8) {
@@ -201,30 +219,49 @@ async fn Delivery::full_scan(
           let index = next
           next += 1
           if path_at(index) is Some(name) {
-            accept(index, name, self.hash_into(name, Some(buffer)))
+            let full = joined(self.base, name)
+            accept(index, name, self.hash_into(name, full, Some(buffer)))
           }
         }
       })
     }
   })
-  self.contents.clear()
 }
 
 ///|
 async fn Delivery::finish(self : Delivery) -> Unit {
-  // All readers have joined. The iterator advances synchronously before each
-  // stamp check and the watched map is read-only for the whole group.
-  let entries = self.watched.iter()
+  self.contents.clear()
+  // Workers claim each watch synchronously, after all readers have joined.
+  let mut next = 0
+  let dirs = self.directories.length()
+  let count = dirs + self.files.length()
   @async.with_task_group(group => {
-    for _ in 0..<self.watched.length().min(8) {
+    for _ in 0..<count.min(8) {
       group.spawn_bg(() => {
-        while entries.next() is Some((name, original)) {
-          ensure(original.matches(stamp(name)), "Changed during scan: " + name)
+        while next < count {
+          let index = next
+          next += 1
+          let dir = index < dirs
+          let watch = if dir {
+            self.directories[index]
+          } else {
+            self.files[index - dirs]
+          }
+          let full = if dir {
+            watch.name
+          } else {
+            joined(self.base, watch.name)
+          }
+          ensure(
+            watch.original.matches(stamp(full)),
+            "Changed during scan: " + full,
+          )
         }
       })
     }
   })
-  self.watched.clear()
+  self.files = []
+  self.directories.clear()
 }
 
 ///|

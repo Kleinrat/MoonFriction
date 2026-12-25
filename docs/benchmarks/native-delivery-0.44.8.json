@@ -1,0 +1,794 @@
+{
+  "toolchain": "moonc v1.0.0-rc1+3c0520448",
+  "inputs": "Synthetic files, both versions built locally using scripts/build_native.py",
+  "runs": [
+    {
+      "machine": "arm64",
+      "system": "Darwin",
+      "kernel": "27.0.0",
+      "files": 100000,
+      "bytes_per_file": 22,
+      "rounds": 3,
+      "mode": "rotated order, fresh process per command, filesystem cache not flushed",
+      "executables": {
+        "before": {
+          "version": "moonfriction 0.44.7",
+          "sha256": "d67b3b82306d3e2280bde66fd2f06a220326e177b073fcca875c508783bb7fb1"
+        },
+        "after": {
+          "version": "moonfriction 0.44.8",
+          "sha256": "38f2ac25fa41183a3999ff5c196a5e91f75b07a19e59188243af623a4388f01f"
+        }
+      },
+      "states": {
+        "1": {
+          "root": "9e05953a17d209d3fa7eb1e04b824d7ac56834439500e0cd55e059cc83317272",
+          "receipt": "b02b30266f017413a17924c43f64f76c287b93199b543e00d4e04c9ce2c4d8d0",
+          "bytes": 9290049,
+          "sha256": "101c6eeb15694ee128d428f87804660576cd20a4568ab5b8124eea918cf7d6e8"
+        },
+        "2": {
+          "root": "4bfb19079d2f7221d5a807310f3afdff512f91a6ed168353b06bd3408b945b9a",
+          "receipt": "cbb7e0b2dcaa896b44c9fd94f36cf2592276e175899deb3c99476e938fb91825",
+          "bytes": 9290049,
+          "sha256": "c37f22ecbf6572b3b89e81c7c20f9da18093fdb4135751842ad4586fa512db23"
+        }
+      },
+      "measurements": {
+        "build": {
+          "before": [
+            {
+              "ms": 13647.207,
+              "rss_mib": 87.125
+            },
+            {
+              "ms": 8663.157,
+              "rss_mib": 88.984
+            },
+            {
+              "ms": 8183.818,
+              "rss_mib": 88.875
+            }
+          ],
+          "after": [
+            {
+              "ms": 8524.829,
+              "rss_mib": 51.047
+            },
+            {
+              "ms": 7399.689,
+              "rss_mib": 51.109
+            },
+            {
+              "ms": 11320.477,
+              "rss_mib": 51.109
+            }
+          ]
+        },
+        "update": {
+          "before": [
+            {
+              "ms": 318.822,
+              "rss_mib": 82.484
+            },
+            {
+              "ms": 311.852,
+              "rss_mib": 82.5
+            },
+            {
+              "ms": 358.966,
+              "rss_mib": 82.516
+            }
+          ],
+          "after": [
+            {
+              "ms": 299.33,
+              "rss_mib": 51.797
+            },
+            {
+              "ms": 328.7,
+              "rss_mib": 51.781
+            },
+            {
+              "ms": 354.374,
+              "rss_mib": 51.781
+            }
+          ]
+        },
+        "selected": {
+          "before": [
+            {
+              "ms": 274.021,
+              "rss_mib": 82.438
+            },
+            {
+              "ms": 273.957,
+              "rss_mib": 82.406
+            },
+            {
+              "ms": 360.569,
+              "rss_mib": 82.453
+            }
+          ],
+          "after": [
+            {
+              "ms": 293.336,
+              "rss_mib": 51.656
+            },
+            {
+              "ms": 287.344,
+              "rss_mib": 51.656
+            },
+            {
+              "ms": 642.713,
+              "rss_mib": 46.141
+            }
+          ]
+        },
+        "full": {
+          "before": [
+            {
+              "ms": 8181.984,
+              "rss_mib": 94.578
+            },
+            {
+              "ms": 8643.191,
+              "rss_mib": 95.422
+            },
+            {
+              "ms": 12049.921,
+              "rss_mib": 93.312
+            }
+          ],
+          "after": [
+            {
+              "ms": 8180.903,
+              "rss_mib": 51.984
+            },
+            {
+              "ms": 8180.526,
+              "rss_mib": 51.922
+            },
+            {
+              "ms": 9852.553,
+              "rss_mib": 51.922
+            }
+          ]
+        }
+      },
+      "medians": {
+        "build": {
+          "before": {
+            "ms": 8663.157,
+            "rss_mib": 88.875
+          },
+          "after": {
+            "ms": 8524.829,
+            "rss_mib": 51.109
+          }
+        },
+        "update": {
+          "before": {
+            "ms": 318.822,
+            "rss_mib": 82.5
+          },
+          "after": {
+            "ms": 328.7,
+            "rss_mib": 51.781
+          }
+        },
+        "selected": {
+          "before": {
+            "ms": 274.021,
+            "rss_mib": 82.438
+          },
+          "after": {
+            "ms": 293.336,
+            "rss_mib": 51.656
+          }
+        },
+        "full": {
+          "before": {
+            "ms": 8643.191,
+            "rss_mib": 94.578
+          },
+          "after": {
+            "ms": 8180.903,
+            "rss_mib": 51.922
+          }
+        }
+      }
+    },
+    {
+      "machine": "arm64",
+      "system": "Darwin",
+      "kernel": "27.0.0",
+      "files": 8192,
+      "bytes_per_file": 1024,
+      "rounds": 3,
+      "mode": "rotated order, fresh process per command, filesystem cache not flushed",
+      "executables": {
+        "before": {
+          "version": "moonfriction 0.44.7",
+          "sha256": "d67b3b82306d3e2280bde66fd2f06a220326e177b073fcca875c508783bb7fb1"
+        },
+        "after": {
+          "version": "moonfriction 0.44.8",
+          "sha256": "38f2ac25fa41183a3999ff5c196a5e91f75b07a19e59188243af623a4388f01f"
+        }
+      },
+      "states": {
+        "1": {
+          "root": "7adbea736641d6c8732b27a0f5d420fac41c618b9f5ceeed28109c1636193b87",
+          "receipt": "c8f486c0b1a8e8b7f4f4df4bd49fff4a846b377da2b47000989fe4f415585146",
+          "bytes": 753713,
+          "sha256": "424722c34cb978ccb6079b923f187fd40d63dde26cbf79af9edc7306048a528b"
+        },
+        "2": {
+          "root": "7d53f3f3c7cf3059060d7312a6ebbf42214181f96832bd6a24010a5d34e94d7e",
+          "receipt": "237cd71a28fa760384c5c15d013ae4cc18c2fe0ed9efbfa24e94fd4d8418c01b",
+          "bytes": 753713,
+          "sha256": "81a3181cd09c39e6a9a69a1eef31f235d8d461446971cb366dc4d2aff7d54363"
+        }
+      },
+      "measurements": {
+        "build": {
+          "before": [
+            {
+              "ms": 743.778,
+              "rss_mib": 11.5
+            },
+            {
+              "ms": 694.389,
+              "rss_mib": 11.203
+            },
+            {
+              "ms": 642.448,
+              "rss_mib": 11.531
+            }
+          ],
+          "after": [
+            {
+              "ms": 762.857,
+              "rss_mib": 8.172
+            },
+            {
+              "ms": 668.856,
+              "rss_mib": 8.156
+            },
+            {
+              "ms": 710.345,
+              "rss_mib": 8.141
+            }
+          ]
+        },
+        "update": {
+          "before": [
+            {
+              "ms": 41.17,
+              "rss_mib": 10.203
+            },
+            {
+              "ms": 45.092,
+              "rss_mib": 10.188
+            },
+            {
+              "ms": 40.149,
+              "rss_mib": 10.641
+            }
+          ],
+          "after": [
+            {
+              "ms": 41.531,
+              "rss_mib": 8.672
+            },
+            {
+              "ms": 41.691,
+              "rss_mib": 8.641
+            },
+            {
+              "ms": 40.677,
+              "rss_mib": 8.641
+            }
+          ]
+        },
+        "selected": {
+          "before": [
+            {
+              "ms": 39.194,
+              "rss_mib": 9.953
+            },
+            {
+              "ms": 46.118,
+              "rss_mib": 9.906
+            },
+            {
+              "ms": 37.718,
+              "rss_mib": 9.906
+            }
+          ],
+          "after": [
+            {
+              "ms": 38.246,
+              "rss_mib": 8.328
+            },
+            {
+              "ms": 47.554,
+              "rss_mib": 8.328
+            },
+            {
+              "ms": 39.691,
+              "rss_mib": 8.297
+            }
+          ]
+        },
+        "full": {
+          "before": [
+            {
+              "ms": 655.632,
+              "rss_mib": 12.469
+            },
+            {
+              "ms": 681.048,
+              "rss_mib": 12.438
+            },
+            {
+              "ms": 671.565,
+              "rss_mib": 12.5
+            }
+          ],
+          "after": [
+            {
+              "ms": 629.68,
+              "rss_mib": 8.438
+            },
+            {
+              "ms": 633.442,
+              "rss_mib": 8.469
+            },
+            {
+              "ms": 651.655,
+              "rss_mib": 8.422
+            }
+          ]
+        }
+      },
+      "medians": {
+        "build": {
+          "before": {
+            "ms": 694.389,
+            "rss_mib": 11.5
+          },
+          "after": {
+            "ms": 710.345,
+            "rss_mib": 8.156
+          }
+        },
+        "update": {
+          "before": {
+            "ms": 41.17,
+            "rss_mib": 10.203
+          },
+          "after": {
+            "ms": 41.531,
+            "rss_mib": 8.641
+          }
+        },
+        "selected": {
+          "before": {
+            "ms": 39.194,
+            "rss_mib": 9.906
+          },
+          "after": {
+            "ms": 39.691,
+            "rss_mib": 8.328
+          }
+        },
+        "full": {
+          "before": {
+            "ms": 671.565,
+            "rss_mib": 12.469
+          },
+          "after": {
+            "ms": 633.442,
+            "rss_mib": 8.438
+          }
+        }
+      }
+    },
+    {
+      "machine": "arm64",
+      "system": "Darwin",
+      "kernel": "27.0.0",
+      "files": 2048,
+      "bytes_per_file": 32768,
+      "rounds": 3,
+      "mode": "rotated order, fresh process per command, filesystem cache not flushed",
+      "executables": {
+        "before": {
+          "version": "moonfriction 0.44.7",
+          "sha256": "d67b3b82306d3e2280bde66fd2f06a220326e177b073fcca875c508783bb7fb1"
+        },
+        "after": {
+          "version": "moonfriction 0.44.8",
+          "sha256": "38f2ac25fa41183a3999ff5c196a5e91f75b07a19e59188243af623a4388f01f"
+        }
+      },
+      "states": {
+        "1": {
+          "root": "56cc3730b0c2ab20b76ea18db254ef41351e3d46afb3364775843d9753ef5ff7",
+          "receipt": "2db4c68447860fb9fc9d2f62f5dc1834a4be2ab2fe33bd6a0cb460abce2881f6",
+          "bytes": 188465,
+          "sha256": "815d97a5fe7dff05887e05881d5978d287d467d2bd79b5694a5257487d2e6f47"
+        },
+        "2": {
+          "root": "2ebc05e5645805cd64f142f62319531fdd7d1f7f9f1a3e92a02230d8e23ab5e2",
+          "receipt": "073899094de06ee5bd141986490b5b4f216a0d18b86c20ba1536d4dc9d23a524",
+          "bytes": 188465,
+          "sha256": "5c302242e3d7842a0274c3706245c8f1de152287dac61f7997c49357cbdedfa0"
+        }
+      },
+      "measurements": {
+        "build": {
+          "before": [
+            {
+              "ms": 528.793,
+              "rss_mib": 6.203
+            },
+            {
+              "ms": 514.465,
+              "rss_mib": 6.156
+            },
+            {
+              "ms": 458.667,
+              "rss_mib": 6.109
+            }
+          ],
+          "after": [
+            {
+              "ms": 548.444,
+              "rss_mib": 5.281
+            },
+            {
+              "ms": 510.99,
+              "rss_mib": 5.297
+            },
+            {
+              "ms": 446.705,
+              "rss_mib": 5.344
+            }
+          ]
+        },
+        "update": {
+          "before": [
+            {
+              "ms": 15.75,
+              "rss_mib": 5.812
+            },
+            {
+              "ms": 16.29,
+              "rss_mib": 5.859
+            },
+            {
+              "ms": 16.353,
+              "rss_mib": 5.875
+            }
+          ],
+          "after": [
+            {
+              "ms": 16.902,
+              "rss_mib": 5.531
+            },
+            {
+              "ms": 16.1,
+              "rss_mib": 5.516
+            },
+            {
+              "ms": 15.338,
+              "rss_mib": 5.547
+            }
+          ]
+        },
+        "selected": {
+          "before": [
+            {
+              "ms": 15.078,
+              "rss_mib": 5.312
+            },
+            {
+              "ms": 14.987,
+              "rss_mib": 5.328
+            },
+            {
+              "ms": 14.379,
+              "rss_mib": 5.328
+            }
+          ],
+          "after": [
+            {
+              "ms": 15.294,
+              "rss_mib": 5.25
+            },
+            {
+              "ms": 14.966,
+              "rss_mib": 5.297
+            },
+            {
+              "ms": 14.418,
+              "rss_mib": 5.297
+            }
+          ]
+        },
+        "full": {
+          "before": [
+            {
+              "ms": 440.323,
+              "rss_mib": 6.438
+            },
+            {
+              "ms": 441.385,
+              "rss_mib": 6.469
+            },
+            {
+              "ms": 537.094,
+              "rss_mib": 6.516
+            }
+          ],
+          "after": [
+            {
+              "ms": 499.253,
+              "rss_mib": 5.75
+            },
+            {
+              "ms": 472.437,
+              "rss_mib": 5.719
+            },
+            {
+              "ms": 473.374,
+              "rss_mib": 5.719
+            }
+          ]
+        }
+      },
+      "medians": {
+        "build": {
+          "before": {
+            "ms": 514.465,
+            "rss_mib": 6.156
+          },
+          "after": {
+            "ms": 510.99,
+            "rss_mib": 5.297
+          }
+        },
+        "update": {
+          "before": {
+            "ms": 16.29,
+            "rss_mib": 5.859
+          },
+          "after": {
+            "ms": 16.1,
+            "rss_mib": 5.531
+          }
+        },
+        "selected": {
+          "before": {
+            "ms": 14.987,
+            "rss_mib": 5.328
+          },
+          "after": {
+            "ms": 14.966,
+            "rss_mib": 5.297
+          }
+        },
+        "full": {
+          "before": {
+            "ms": 441.385,
+            "rss_mib": 6.469
+          },
+          "after": {
+            "ms": 473.374,
+            "rss_mib": 5.719
+          }
+        }
+      }
+    },
+    {
+      "machine": "arm64",
+      "system": "Darwin",
+      "kernel": "27.0.0",
+      "files": 16,
+      "bytes_per_file": 4194304,
+      "rounds": 3,
+      "mode": "rotated order, fresh process per command, filesystem cache not flushed",
+      "executables": {
+        "before": {
+          "version": "moonfriction 0.44.7",
+          "sha256": "d67b3b82306d3e2280bde66fd2f06a220326e177b073fcca875c508783bb7fb1"
+        },
+        "after": {
+          "version": "moonfriction 0.44.8",
+          "sha256": "38f2ac25fa41183a3999ff5c196a5e91f75b07a19e59188243af623a4388f01f"
+        }
+      },
+      "states": {
+        "1": {
+          "root": "7715786e5b0aa73271eb7acaf16c7fe5b362dd620aca978bd52096237a0008f5",
+          "receipt": "7ce9cba63d64038e4b97defd76b77a0ef14d9e002cd1cc1b67121726a36bdac0",
+          "bytes": 1521,
+          "sha256": "d5c1403ef136f031d501cc9689147b4be967615b8fe06a04db7983ffd18cbb9f"
+        },
+        "2": {
+          "root": "0bb374fc49bd180fac39a35cc8c7c673aba8db93bda021c1e0220d7fc7c35f1d",
+          "receipt": "979104f798e6721662c846427e73a6ad49aeb91c5d285ce8bfaab337bc13ab22",
+          "bytes": 1521,
+          "sha256": "5eb4d83d00ad7ab589a8a9f6cdb6d41db657721a48a1f1bf74f5d1418556dae7"
+        }
+      },
+      "measurements": {
+        "build": {
+          "before": [
+            {
+              "ms": 344.722,
+              "rss_mib": 4.094
+            },
+            {
+              "ms": 339.046,
+              "rss_mib": 4.094
+            },
+            {
+              "ms": 327.071,
+              "rss_mib": 4.047
+            }
+          ],
+          "after": [
+            {
+              "ms": 332.102,
+              "rss_mib": 4.031
+            },
+            {
+              "ms": 337.866,
+              "rss_mib": 3.906
+            },
+            {
+              "ms": 324.44,
+              "rss_mib": 4.047
+            }
+          ]
+        },
+        "update": {
+          "before": [
+            {
+              "ms": 235.289,
+              "rss_mib": 3.875
+            },
+            {
+              "ms": 229.5,
+              "rss_mib": 3.891
+            },
+            {
+              "ms": 320.151,
+              "rss_mib": 3.844
+            }
+          ],
+          "after": [
+            {
+              "ms": 217.764,
+              "rss_mib": 3.922
+            },
+            {
+              "ms": 214.429,
+              "rss_mib": 3.906
+            },
+            {
+              "ms": 237.634,
+              "rss_mib": 3.922
+            }
+          ]
+        },
+        "selected": {
+          "before": [
+            {
+              "ms": 211.376,
+              "rss_mib": 3.844
+            },
+            {
+              "ms": 216.082,
+              "rss_mib": 3.828
+            },
+            {
+              "ms": 230.511,
+              "rss_mib": 3.828
+            }
+          ],
+          "after": [
+            {
+              "ms": 211.73,
+              "rss_mib": 3.875
+            },
+            {
+              "ms": 215.071,
+              "rss_mib": 3.859
+            },
+            {
+              "ms": 313.022,
+              "rss_mib": 3.875
+            }
+          ]
+        },
+        "full": {
+          "before": [
+            {
+              "ms": 334.171,
+              "rss_mib": 4.156
+            },
+            {
+              "ms": 342.206,
+              "rss_mib": 4.172
+            },
+            {
+              "ms": 504.386,
+              "rss_mib": 4.188
+            }
+          ],
+          "after": [
+            {
+              "ms": 337.987,
+              "rss_mib": 4.234
+            },
+            {
+              "ms": 373.316,
+              "rss_mib": 4.234
+            },
+            {
+              "ms": 454.449,
+              "rss_mib": 4.203
+            }
+          ]
+        }
+      },
+      "medians": {
+        "build": {
+          "before": {
+            "ms": 339.046,
+            "rss_mib": 4.094
+          },
+          "after": {
+            "ms": 332.102,
+            "rss_mib": 4.031
+          }
+        },
+        "update": {
+          "before": {
+            "ms": 235.289,
+            "rss_mib": 3.875
+          },
+          "after": {
+            "ms": 217.764,
+            "rss_mib": 3.922
+          }
+        },
+        "selected": {
+          "before": {
+            "ms": 216.082,
+            "rss_mib": 3.828
+          },
+          "after": {
+            "ms": 215.071,
+            "rss_mib": 3.875
+          }
+        },
+        "full": {
+          "before": {
+            "ms": 342.206,
+            "rss_mib": 4.172
+          },
+          "after": {
+            "ms": 373.316,
+            "rss_mib": 4.234
+          }
+        }
+      }
+    }
+  ]
+}

@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def package(destination):
     files = {
         name: ROOT / name for name in [
+            "docs/TEMPORAL-POLICY.md", "docs/EVENT-COMPARISON.md", "docs/benchmarks/event-comparison-0.44.8.json",
             "docs/INTEROP.md", "docs/benchmarks/interop-v1.json", "docs/COMPATIBILITY.md", "docs/CONFORMANCE.md",
             "docs/SPILL-MEMORY.md", "docs/benchmarks/spill-memory-0.42.0.json",
             "docs/EXPORT-MEMORY.md", "docs/benchmarks/export-memory-0.41.0.json",
@@ -31,7 +32,7 @@ def package(destination):
             "docs/benchmarks/diagnosis-mbta-0.32.0.json", "docs/CSV-DIAGNOSIS.md", *DIAGNOSIS_DOCS, *STORE_EXAMPLES,
         ]
     }
-    for name in (*HOST, "interop_matrix.py", "exchange_writers.py", "conformance.py", "requirements-exchange.txt",
+    for name in (*HOST, "test_import_policy.py", "test_temporal_policy.py", "check_event_comparison.py", "interop_matrix.py", "exchange_writers.py", "conformance.py", "requirements-exchange.txt",
                  "check_grand_prix.py", "pair_audit.py", "pair_oracle.py", "replay_score_correction.py", "test_pair_audit.py", "benchmark_lineage_state.py", "test_lineage_state.py", "test_lineage_external.py", "benchmark_lineage.py", "replay_lineage.py", "test_csv_lineage.py", "test_shard_integrity.mjs", "benchmark_shard_integrity.mjs",
                  "test_csv_parity.mjs", "test_dialect_tokens.py", "test_normalize_oracle.mjs", "holdout.py", "test_holdout.py", "replay_airport_delivery.py", "test_replay_airport_delivery.py",
                  "check_spill_evidence.py", "test_spill_order.mjs", "benchmark_spill_memory.py", "test_external_transit.py", "test_stream_exports.py", "benchmark_export_memory.py", "test_code_drift.py", "test_projected_scan.mjs", "benchmark_lookup_memory.py", "check_lookup_evidence.py", "benchmark_same_task.py",
@@ -90,6 +91,8 @@ def package(destination):
         extracted = working / "extracted"
         with ZipFile(archive) as bundle:
             bundle.extractall(extracted)
+        subprocess.run([sys.executable, "scripts/test_import_policy.py"], cwd=extracted, check=True)
+        subprocess.run([sys.executable, "scripts/check_event_comparison.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/interop_matrix.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_lineage_external.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/test_lineage_state.py"], cwd=extracted, check=True)

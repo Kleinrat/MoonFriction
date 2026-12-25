@@ -58,8 +58,12 @@
 ./moonfriction csv diff examples/holdout/delivery/before-runways.csv examples/holdout/delivery/after-runways.csv --key id
 ```
 
-两份跑道表节选都是 876 字节。按 `id` 比较可找到 7 条修改，合计 21 个字段。比如第 2 行的 `308751`，`le_heading_degT` 从 57 变为 43。节选保留了 OurAirports 2026 年 11 月 17 日、18 日的全部跑道改动，原表行号记录在同目录的 `extracts.json`。可在[完整回放](https://github.com/Kleinrat/MoonFriction/blob/v0.44.7/docs/DELIVERY-REPLAY.md)中验证为何按字节数选择文件会漏掉这次变化。上游数据为公共领域，漏报情境由本项目模拟。
+两份跑道表节选都是 876 字节。按 `id` 比较可找到 7 条修改，合计 21 个字段。比如第 2 行的 `308751`，`le_heading_degT` 从 57 变为 43。节选保留了 OurAirports 2026 年 11 月 17 日、18 日的全部跑道改动，原表行号记录在同目录的 `extracts.json`。可在[完整回放](https://github.com/Kleinrat/MoonFriction/blob/v0.44.8/docs/DELIVERY-REPLAY.md)中验证为何按字节数选择文件会漏掉这次变化。上游数据为公共领域，漏报情境由本项目模拟。
 
 ## 适用范围
 
-CSV 采用 UTF-8 和逗号分隔。内存模式每文件最多 16 MiB，每次最多 64 MiB，计划最多 1 MiB。分片内容按块读取，清单使用内存。完整数据包校验、大表外存模式及 SQLite 持久化请用 [完整项目](https://github.com/Kleinrat/MoonFriction)。更多限制及编译说明见 [原生工具指南](https://github.com/Kleinrat/MoonFriction/blob/v0.44.7/docs/NATIVE-CLI.md)。
+CSV 采用 UTF-8 和逗号分隔。内存模式每文件最多 16 MiB，每次最多 64 MiB，计划最多 1 MiB。分片内容按块读取，清单使用内存。完整数据包校验、大表外存模式及 SQLite 持久化请用 [完整项目](https://github.com/Kleinrat/MoonFriction)。更多限制及编译说明见 [原生工具指南](https://github.com/Kleinrat/MoonFriction/blob/v0.44.8/docs/NATIVE-CLI.md)。
+
+## 比较两次交付
+
+在上面的 `fixed.csv` 事件命令末尾追加 `--previous examples/pair-audit/prior.csv examples/pair-audit/goals.csv`。这场比赛会显示 `restored`，表示两表重新对上。若原键消失或证据不足，`unverifiable` 表示仍要核查。候选提示不能用来自动修改来源数据。

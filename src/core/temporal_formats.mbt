@@ -748,7 +748,8 @@ fn supports_pattern(type_name : String, pattern : String) -> Bool {
 /// Whether a Table Schema temporal type supports a format in this module.
 /// `default` is supported for all five types; `any` and strptime patterns are
 /// supported only for date/time/datetime. year/yearmonth have no format options
-/// in Table Schema v1.
+/// in Table Schema v1. Parsed fields can also carry an effective
+/// x-moonfriction-* format from a per-field temporal policy.
 pub fn supports_temporal_format(type_name : String, format : String) -> Bool {
   if format == "default" {
     match type_name {
@@ -761,15 +762,18 @@ pub fn supports_temporal_format(type_name : String, format : String) -> Bool {
       _ => false
     }
   } else {
+    temporal_policy_base(type_name, format) is Some(_) ||
     supports_pattern(type_name, format)
   }
 }
 
 ///|
-// "any" can try several representations, but a locale guess must not
-// silently change an identifier. Accept year-last only when both orders
-// agree or one order is not a real date.
-fn normalize_any_date(raw : String) -> Result[String, String] {
+// The optional preference only breaks ties. A unique valid reading is
+// independent of locale, as are compact, ISO and month-name forms.
+fn normalize_any_date(
+  raw : String,
+  month_first~ : Bool? = None,
+) -> Result[String, String] {
   if normalize_temporal("date", raw) is Ok(value) {
     return Ok(value)
   }
@@ -792,7 +796,11 @@ fn normalize_any_date(raw : String) -> Result[String, String] {
       let mdy = normalize_pattern("date", text, "%m" + sep + "%d" + sep + "%Y")
       return match (dmy, mdy) {
         (Ok(a), Ok(b)) if a != b =>
-          Err("Ambiguous date: declare an explicit day/month order")
+          match month_first {
+            Some(true) => Ok(b)
+            Some(false) => Ok(a)
+            None => Err("Ambiguous date: declare an explicit day/month order")
+          }
         (Ok(value), _) | (_, Ok(value)) => Ok(value)
         _ => Err("Invalid calendar date")
       }
@@ -857,11 +865,19 @@ pub fn normalize_temporal_format(
   if !supports_temporal_format(type_name, format) {
     return Err("Unsupported temporal format: " + type_name + " / " + format)
   }
-  if format == "default" {
-    normalize_temporal(type_name, raw)
-  } else if format == "any" {
-    normalize_any(type_name, raw)
-  } else {
-    normalize_pattern(type_name, raw, format)
+  if !temporal_domain_allows(format, raw) {
+    return Err("Expected a year from 0001 to 9999")
+  }
+  match format {
+    "default" | "x-moonfriction-four-digits" =>
+      normalize_temporal(type_name, raw)
+    "any" => normalize_any(type_name, raw)
+    "x-moonfriction-unpadded" => normalize_pattern("date", raw, "%Y-%m-%d")
+    "x-moonfriction-month-first" =>
+      normalize_any_date(raw, month_first=Some(true))
+    "x-moonfriction-day-first" =>
+      normalize_any_date(raw, month_first=Some(false))
+    "x-moonfriction-assume-utc" => normalize_iso_datetime(raw, assume_utc=true)
+    _ => normalize_pattern(type_name, raw, format)
   }
 }

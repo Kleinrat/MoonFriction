@@ -48,6 +48,16 @@ python3 scripts/interop_matrix.py
 | 结束引号后紧跟普通字母 | 接受 | 拒绝 | 同上 |
 | `.hidden/data.csv` | 接受 | 拒绝 | 路径包含隐藏目录。包内的隐藏文件 `data/.hidden.csv` 可读取 |
 
+## 处理这七种输入
+
+先按默认设置检查。只有确定数据提供方的意图后，再选择对应的操作。它们不改变上面的默认结果。
+
+- 前四项按列选择[日期时间约定](TEMPORAL-POLICY.md)。缺时区时须有明确 UTC 约定，月日顺序须由数据提供方确认。
+- 两类引号问题可用 `node scripts/cli.mjs csv normalize raw.csv clean.csv --recover-quotes`。只适用于默认方言。闭引号后的文字并入当前字段，未闭合字段一直读到文件尾，可能把多行合成一条记录。输出保存在新文件，核对 `needsReview`、总数 `repairCount` 和 `repairs` 中前 20 处记录的起止物理行、字段序号与原因，编号从 1 开始。逐条核实并复核行数后再导入。列宽错误或未加引号字段中间的引号仍会失败。
+- [v1 相对路径](https://specs.frictionlessdata.io/data-resource/#url-or-path)与[新版路径限制](https://datapackage.org/standard/glossary/)有别。只在信任该本地文件时用 `node scripts/cli.mjs validate datapackage.json --bind-hidden .hidden/data.csv`。每个隐藏目录中的文件分别授权一次，包括外部 schema 和 dialect。仅限本地校验，拒绝未匹配的授权、目录穿越和指向包外的符号链接。不能与远程、profile 映射或导出组合。MoonBit 的 `bind_hidden_files` 生成临时映射，调用方仍须检查真实文件路径，不能持久化虚拟描述符。
+
+构建后运行 `python3 scripts/test_import_policy.py` 可离线检查导入。安装下节依赖后加 `--reference` 逐值比较两类修复前后内容并读取隐藏路径，再运行 `python3 scripts/test_temporal_policy.py`。这些样例只证明列出的行为。
+
 ## 复跑独立工具和旧版
 
 在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](../.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，安装依赖后运行 `python3 scripts/interop_matrix.py --reference`。

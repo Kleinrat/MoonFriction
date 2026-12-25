@@ -1,0 +1,30 @@
+{
+  "sample": {
+    "key": [
+      "2024-06-27",
+      "Uruguay",
+      "Bolivia"
+    ],
+    "repeated": "ongoing",
+    "correction": "restored",
+    "repeated_clean": 0
+  },
+  "calendar": {
+    "months": 33,
+    "comparisons": 64,
+    "phases": {
+      "restored": 14,
+      "ongoing": 140,
+      "new": 14,
+      "unverifiable": 12
+    },
+    "new_evidence": {
+      "excess": 1,
+      "changed_party": 7,
+      "unknown_actor": 1,
+      "no_counterpart": 1,
+      "reversed_parties": 4
+    },
+    "decisions_sha256": "319cee3ef7a7ae433a60221beddefef03c64d9cc8edd7bcdb51c8d350f2eb11c"
+  }
+}

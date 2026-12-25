@@ -187,3 +187,34 @@ test "MFD1 canonical and unsorted snapshots survive mutation by a hash callback"
     assert_true(ShardTree::new(input, hash) is Err(_))
   }
 }
+
+///|
+test "MFD1 packed nodes retain all hex digits and reject uppercase callbacks" {
+  let digest = "0123456789abcdef".repeat(4)
+  let files = Array::makei(17, i => ((100 + i).to_string(), digest))
+  let mut fail = ""
+  fn hash(text : String) -> String {
+    if fail != "" && text.has_prefix(fail) {
+      digest.to_upper()
+    } else {
+      digest
+    }
+  }
+  let tree = ShardTree::new(files, hash).unwrap()
+  assert_true(tree.root() == digest)
+  for level in tree.levels {
+    assert_true(
+      level
+      .iter()
+      .all(node => node.length() == 32 && @hex.encode(node) == digest),
+    )
+  }
+  let proof = tree.proof("100").unwrap()
+  assert_true(proof.siblings == [Array::make(15, digest), [digest]])
+  for prefix in ["mfd1/leaf", "mfd1/node", "mfd1/receipt"] {
+    fail = prefix
+    assert_true(ShardTree::new(files, hash) is Err(_))
+    assert_true(tree.apply(tree.receipt(), [("100", "e".repeat(64))]) is Err(_))
+    assert_true(tree.entries() == files && tree.revision() == 1)
+  }
+}

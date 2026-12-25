@@ -29,15 +29,67 @@ fn load_tree(
 }
 
 ///|
+fn parse_state(text : String, path : String) -> State raise {
+  let input = parse_strict(text, path)
+  shape(input, ["format", "revision", "files"], "Portable inventory")
+  let state : State = @json.from_json(input)
+  ensure(state.format == "MFD1-json-v1", "Unexpected inventory format")
+  state
+}
+
+///|
+/// The writer puts the files array last. For a large snapshot, parse the
+/// metadata with an empty array, then type-check batches of complete pairs.
+/// The only bytes removed between batches are commas: if all parts pass,
+/// their concatenation is a valid array of string pairs. No JSON value or
+/// UTF-8 decoder is shared between batches.
+fn decode_state(bytes : Bytes, path : String) -> State raise {
+  let marker = b",\"files\":["
+  guard bytes.length() > 65536 &&
+    bytes.has_prefix(b"{\"format\":\"MFD1-json-v1\",\"revision\":") &&
+    bytes[:128].find(marker) is Some(offset) &&
+    bytes.strip_suffix(b"]}\n") is Some(body) else {
+    // Accept the same strict JSON, including other key orders and spacing.
+    return parse_state(decode(bytes, path), path)
+  }
+  let mut start = offset + marker.length()
+  let state = parse_state(decode(body[:start].to_owned(), path) + "]}", path)
+  while start < body.length() {
+    let mut end = body.length()
+    let mut search = start + 65536
+    while search < body.length() &&
+          body[search:].find(b"\"],[\"") is Some(delta) {
+      let quote = search + delta
+      // A filename ending in an escaped quote followed by ],[ could also
+      // contain this delimiter. Only split after unescaped closing quotes.
+      if body[quote - 1] != b'\\' {
+        end = quote + 2
+        break
+      }
+      search = quote + 1
+    }
+    let text = decode(body[start:end].to_owned(), path, strip_bom=false)
+    let batch : Array[(String, String)] = @json.from_json(
+      parse_strict("[" + text + "]", path),
+    )
+    ensure(
+      state.files.length() + batch.length() <= 100000,
+      "At most 100000 files per portable state",
+    )
+    state.files.append(batch)
+    start = end + 1
+  }
+  state
+}
+
+///|
 async fn read_tree(
   delivery : Delivery,
   path : String,
   expected : String,
 ) -> @core.ShardTree {
-  let input = read_json(delivery.state_path(path), maximum=33554432)
-  shape(input, ["format", "revision", "files"], "Portable inventory")
-  let state : State = @json.from_json(input)
-  ensure(state.format == "MFD1-json-v1", "Unexpected inventory format")
+  let source = delivery.state_path(path)
+  let state = decode_state(read_bytes(source, 33554432), source)
   let tree = load_tree(state.files, state.revision)
   ensure(tree.receipt() == expected, "Stale or untrusted receipt")
   for i, entry in state.files {

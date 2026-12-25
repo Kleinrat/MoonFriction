@@ -333,6 +333,8 @@ fn cast_field_json(
 ) -> Result[Cell, String] {
   match value {
     String(raw) => cast_field_text(raw, f, missing)
+    Number(_) if f.kind == Year && f.format == "x-moonfriction-four-digits" =>
+      cast_field_text(value.stringify(), f, missing)
     Object(_) if f.kind == GeoJson && f.format == "topojson" =>
       topojson_cell(value)
     Array(_) | Object(_) if f.kind == GeoPoint => geopoint_json(value, f.format)

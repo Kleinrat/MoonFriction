@@ -396,37 +396,54 @@ pub fn normalize_temporal(
       Ok(format_date(year, month, day))
     }
     "time" => normalize_iso_time(raw, for_key=false)
-    "datetime" => {
-      if raw.length() < 20 || !expect_char(raw, 10, 'T') {
-        return Err("Expected datetime as YYYY-MM-DDThh:mm:ssZ or ±HH:MM")
-      }
-      let (year, month, day) = match parse_date_at(raw, 0) {
-        Ok(value) => value
-        Err(message) => return Err(message)
-      }
-      let (hour, minute, second, fraction, time_end) = match
-        parse_time_at(raw, 11, allow_leap_second=true) {
-        Ok(value) => value
-        Err(message) => return Err(message)
-      }
-      let offset = match parse_offset_at(raw, time_end) {
-        Ok(value) => value
-        Err(message) => return Err(message)
-      }
-      let leap_second = second == 60
-      let base_second = if leap_second { 59 } else { second }
-      datetime_to_utc(
-        (year, month, day),
-        hour * 3600 + minute * 60 + base_second,
-        fraction,
-        offset,
-        leap_second~,
-      )
-    }
+    "datetime" => normalize_iso_datetime(raw, assume_utc=false)
     "year" => normalize_calendar_period(raw, false)
     "yearmonth" => normalize_calendar_period(raw, true)
     _ => Err("Unsupported temporal type: " + type_name)
   }
+}
+
+///|
+fn normalize_iso_datetime(
+  raw : String,
+  assume_utc~ : Bool,
+) -> Result[String, String] {
+  if raw.length() < (if assume_utc { 19 } else { 20 }) ||
+    !expect_char(raw, 10, 'T') {
+    return Err(
+      if assume_utc {
+        "Expected datetime as YYYY-MM-DDThh:mm:ss with optional Z or ±HH:MM"
+      } else {
+        "Expected datetime as YYYY-MM-DDThh:mm:ssZ or ±HH:MM"
+      },
+    )
+  }
+  let (year, month, day) = match parse_date_at(raw, 0) {
+    Ok(value) => value
+    Err(message) => return Err(message)
+  }
+  let (hour, minute, second, fraction, time_end) = match
+    parse_time_at(raw, 11, allow_leap_second=true) {
+    Ok(value) => value
+    Err(message) => return Err(message)
+  }
+  let offset = if assume_utc && time_end == raw.length() {
+    0
+  } else {
+    match parse_offset_at(raw, time_end) {
+      Ok(value) => value
+      Err(message) => return Err(message)
+    }
+  }
+  let leap_second = second == 60
+  let base_second = if leap_second { 59 } else { second }
+  datetime_to_utc(
+    (year, month, day),
+    hour * 3600 + minute * 60 + base_second,
+    fraction,
+    offset,
+    leap_second~,
+  )
 }
 
 ///|
@@ -813,7 +830,10 @@ fn temporal_bound(
       }
     _ => cast_json_cell(value, kind, [])
   }
-  if parsed is Ok(TemporalValue(normalized)) {
+  // Canonical fallback and native JSON numbers must still obey a
+  // narrower year domain than the default XSD calendar period.
+  if parsed is Ok(TemporalValue(normalized)) &&
+    temporal_domain_allows(format, normalized) {
     Some(normalized)
   } else {
     errors.push(

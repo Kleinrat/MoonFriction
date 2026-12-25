@@ -153,7 +153,13 @@ async fn compare_files(args : ArrayView[String], impact : Bool) -> Json {
 }
 
 ///|
-async fn audit(master : String, details : String, file : String) -> Json {
+async fn audit(
+  master : String,
+  details : String,
+  file : String,
+  previous~ : (String, String)? = None,
+  require_coverage~ : Bool = false,
+) -> Json {
   let raw = read_json(file)
   shape(raw, ["keys", "references", "parties", "actor", "totals"], file)
   let rule : @core.EventAuditRule = @json.from_json(raw)
@@ -171,15 +177,24 @@ async fn audit(master : String, details : String, file : String) -> Json {
     "Invalid event rule",
   )
   let budget = Budget::new()
-  let p = budget.open(
-    master,
-    master,
-    projection=distinct(rule.keys + rule.parties + rule.totals),
-  )
-  let c = budget.open(
-    details,
-    details,
-    projection=distinct(rule.references + [rule.actor]),
-  )
-  @json.parse(@api.audit_event_totals_json(p, c, raw.stringify()))
+  let p_fields = distinct(rule.keys + rule.parties + rule.totals)
+  let c_fields = distinct(rule.references + [rule.actor])
+  let p = budget.open(master, master, projection=p_fields)
+  let c = budget.open(details, details, projection=c_fields)
+  if previous is Some((pm, pd)) {
+    let old_p = budget.open(pm, pm, projection=p_fields)
+    let old_c = budget.open(pd, pd, projection=c_fields)
+    @json.parse(
+      @api.compare_event_audits_json(
+        old_p,
+        old_c,
+        p,
+        c,
+        raw.stringify(),
+        require_coverage,
+      ),
+    )
+  } else {
+    @json.parse(@api.audit_event_totals_json(p, c, raw.stringify()))
+  }
 }

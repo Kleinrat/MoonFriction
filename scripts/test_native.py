@@ -387,6 +387,8 @@ def chunk_boundaries(exe, tmp):
     for i in range(1025):
         suffix = '💡-' if IS_WIN else '💡"-'
         name = f"leaf{i:04d}-{suffix}含空格 数据.csv"
+        if i == 0 and not IS_WIN:
+            name += '"],['  # a delimiter lookalike following an escaped quote
         length = lengths[i] if i < len(lengths) else i % 17
         block = bytes(range(256))
         data = (block * (length//256 + 1))[:length]
@@ -400,6 +402,28 @@ def chunk_boundaries(exe, tmp):
     assert check["checkedFiles"] == len(values) and check["checkedBytes"] == sum(p.stat().st_size for p in folder.iterdir())
     assert not list(tmp.glob(".mfd-*"))
     names = sorted(values, key=str.encode)
+    # Exercise both the large-state reader and the general strict JSON path.
+    # Whitespace puts the first name at the batch boundary on all systems.
+    wire = state.read_bytes()
+    assert len(wire) > 65536
+    marker = b',"files":['
+    varied = tmp / "varied.json"
+    pick = put(tmp / "first.json", [names[0]])
+    verify = [exe, "shards", "verify", folder, varied, "--expect", receipt, "--paths", pick]
+    for data in (wire.replace(marker, marker + b" "*65536, 1),
+                 wire.replace(b'"revision":1', b'"revision":1e0', 1),
+                 json.dumps(read(state), sort_keys=True).encode()):
+        varied.write_bytes(data)
+        assert execute(verify, 0, native=True)["checkedFiles"] == 1
+    split = wire.index(b'"],["', wire.index(marker) + len(marker) + 65536) + 2
+    for bad in (wire[:split] + b"," + wire[split:],
+                wire[:split+1] + b"\xff" + wire[split+1:],
+                wire.replace(b'"revision":1', b'"revision":1.0000000000000000001', 1),
+                wire.replace(marker, br',"\u0072evision":1,"files":[', 1),
+                wire[:-3] + b'],"extra":1}\n', wire + b'{}'):
+        varied.write_bytes(bad)
+        execute(verify, 2, native=True)
+    assert state.read_bytes() == wire
     selected = [names[1019], names[0], names[24]]
     for name in selected:
         (folder / name).write_bytes(b"modified")

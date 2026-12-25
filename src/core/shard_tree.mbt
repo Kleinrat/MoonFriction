@@ -5,11 +5,20 @@ struct ShardTree {
   hashes : Array[String]
   names : Array[String]
   positions : Map[String, Int32]
-  levels : Array[Array[String]]
+  levels : Array[Array[Bytes]]
   sha : (String) -> String
   mut version : Int32
   mut token : String
   mut busy : Bool
+}
+
+///|
+/// Cache each derived node in 32 bytes. The hash callback, proofs, receipts
+/// and public inventory still use exactly the original lowercase hex text.
+/// Check that contract first because the hex decoder also accepts uppercase.
+fn pack_node(digest : String) -> Bytes? {
+  guard valid_manifest_digest(digest) else { return None }
+  Some(@hex.decode(digest) catch { _ => return None })
 }
 
 ///|
@@ -63,29 +72,32 @@ pub fn ShardTree::new(
       return Err("Duplicate path: " + name)
     }
     guard shard_leaf(name, digest, sha) is Some(leaf) &&
-      valid_manifest_digest(leaf) else {
+      pack_node(leaf) is Some(packed) else {
       return Err("Invalid leaf: " + name)
     }
     positions[name] = slot
     names.push(name)
     hashes.push(digest)
-    leaves.push(leaf)
+    leaves.push(packed)
   }
   let levels = [leaves]
   for level in 1..<=8 {
     let previous = levels[level - 1]
     let next = []
     for i = 0; i < previous.length(); i = i + 16 {
-      let children = previous[i:(i + 16).min(previous.length())].to_owned()
+      let children = previous[i:(i + 16).min(previous.length())].map(b => {
+        @hex.encode(b)
+      })
       guard shard_parent(level, next.length(), children, sha) is Some(parent) &&
-        valid_manifest_digest(parent) else {
+        pack_node(parent) is Some(packed) else {
         return Err("Invalid parent digest")
       }
-      next.push(parent)
+      next.push(packed)
     }
     levels.push(next)
     if next.length() == 1 {
-      guard shard_receipt(names.length(), revision, next[0], sha) is Some(token) &&
+      guard shard_receipt(names.length(), revision, @hex.encode(next[0]), sha)
+        is Some(token) &&
         valid_manifest_digest(token) else {
         return Err("Invalid receipt digest")
       }
@@ -128,7 +140,7 @@ pub fn ShardTree::count(self : ShardTree) -> Int32 {
 
 ///|
 pub fn ShardTree::root(self : ShardTree) -> String {
-  self.levels[self.levels.length() - 1][0]
+  @hex.encode(self.levels[self.levels.length() - 1][0])
 }
 
 ///|
@@ -164,7 +176,7 @@ pub fn ShardTree::proof(self : ShardTree, path : String) -> ShardProof? {
     let layer = []
     for i in start..<(start + 16).min(values.length()) {
       if i != cursor {
-        layer.push(values[i])
+        layer.push(@hex.encode(values[i]))
       }
     }
     siblings.push(layer)
@@ -206,16 +218,16 @@ pub fn ShardTree::apply(
     }
     requested[index] = digest
   }
-  let leaves : Map[Int32, String] = Map([])
+  let leaves : Map[Int32, Bytes] = Map([])
   for index, digest in requested {
     if self.hashes[index] == digest {
       continue
     }
     guard shard_leaf(self.names[index], digest, self.sha) is Some(leaf) &&
-      valid_manifest_digest(leaf) else {
+      pack_node(leaf) is Some(packed) else {
       return Err("Invalid leaf digest")
     }
-    leaves[index] = leaf
+    leaves[index] = packed
   }
   if leaves.is_empty() {
     return Ok({
@@ -232,7 +244,7 @@ pub fn ShardTree::apply(
   for level in 1..<self.levels.length() {
     let previous = self.levels[level - 1]
     let replacements = patch[level - 1]
-    let parents : Map[Int32, String] = Map([])
+    let parents : Map[Int32, Bytes] = Map([])
     for index, _ in replacements {
       let slot = index / 16
       if parents.contains(slot) {
@@ -241,18 +253,18 @@ pub fn ShardTree::apply(
       let children = []
       let start = slot * 16
       for i in start..<(start + 16).min(previous.length()) {
-        children.push(replacements.get(i).unwrap_or(previous[i]))
+        children.push(@hex.encode(replacements.get(i).unwrap_or(previous[i])))
       }
       guard shard_parent(level, slot, children, self.sha) is Some(parent) &&
-        valid_manifest_digest(parent) else {
+        pack_node(parent) is Some(packed) else {
         return Err("Invalid updated parent")
       }
-      parents[slot] = parent
+      parents[slot] = packed
       branches += 1
     }
     patch.push(parents)
   }
-  let root = patch[patch.length() - 1][0]
+  let root = @hex.encode(patch[patch.length() - 1][0])
   let revision = self.version + 1
   guard shard_receipt(self.names.length(), revision, root, self.sha)
     is Some(receipt) &&

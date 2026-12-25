@@ -35,7 +35,7 @@ fn shape(
 fn command_help() -> String {
   [
     "moonfriction csv diff OLD NEW --key ID [--key ...]", "moonfriction csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key K --child-key K --ref FK",
-    "moonfriction csv trace PLAN.json", "moonfriction csv lineage PLAN.json", "moonfriction csv events MASTER DETAILS RULE.json",
+    "moonfriction csv trace PLAN.json", "moonfriction csv lineage PLAN.json", "moonfriction csv events MASTER DETAILS RULE.json [--previous OLD_MASTER OLD_DETAILS [--require-coverage]]",
     "moonfriction shards build DIR STATE.json", "moonfriction shards verify DIR STATE.json --expect RECEIPT [--paths LIST.json]",
     "moonfriction shards update DIR STATE.json --trusted-changes CHANGES.json --out NEXT.json",
     "moonfriction shards prove DIR STATE.json --expect RECEIPT --path FILE", "moonfriction shards check-proof FILE PROOF.json --expect RECEIPT --path NAME",
@@ -50,6 +50,26 @@ async fn dispatch(args : ArrayView[String]) -> Json {
     ["csv", "trace", plan] => graph_report(plan, false)
     ["csv", "lineage", plan] => graph_report(plan, true)
     ["csv", "events", master, details, rule] => audit(master, details, rule)
+    ["csv", "events", master, details, rule, "--previous", pm, pd] =>
+      audit(master, details, rule, previous=Some((pm, pd)))
+    [
+      "csv",
+      "events",
+      master,
+      details,
+      rule,
+      "--previous",
+      pm,
+      pd,
+      "--require-coverage",
+    ] =>
+      audit(
+        master,
+        details,
+        rule,
+        previous=Some((pm, pd)),
+        require_coverage=true,
+      )
     ["shards", .. rest] => shards(rest)
     _ => raise Invalid(command_help())
   }
@@ -62,7 +82,7 @@ async fn main {
     if args is ["--help"] || args is ["-h"] {
       @stdio.stdout.text.write(command_help() + "\n")
     } else if args is ["--version"] {
-      @stdio.stdout.text.write("moonfriction 0.44.7\n")
+      @stdio.stdout.text.write("moonfriction 0.44.8\n")
     } else {
       let output = dispatch(args)
       guard output is Object(fields) && fields.get("ok") is Some(ok) else {

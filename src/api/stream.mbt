@@ -18,6 +18,7 @@ struct CsvSession {
   impact : @core.SchemaImpact?
   validator : @core.RowValidator?
   normalizer : CsvNormalizer?
+  recovery : RecoveryAudit?
   projection : DiskProjection?
   group_counts : CsvGroupCounts?
   mut projected : ProjectedColumns?
@@ -114,6 +115,7 @@ fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
     record_size: 0,
     validator: None,
     normalizer: None,
+    recovery: None,
     projection: None,
     group_counts: None,
     projected: None,
@@ -536,14 +538,19 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
       } : Json).stringify()
   }
   if session.normalizer is Some(writer) {
-    return (
-      {
-        "ok": true,
-        "complete": true,
-        "records": writer.records,
-        "rows": session.rows,
-        "columns": writer.columns,
-      } : Json).stringify()
+    let result : Json = {
+      "ok": true,
+      "complete": true,
+      "records": writer.records,
+      "rows": session.rows,
+      "columns": writer.columns,
+    }
+    if session.recovery is Some(audit) && result is Object(fields) {
+      fields["repairs"] = Json::array(audit.repairs)
+      fields["repairCount"] = Json::number(audit.count.to_double())
+      fields["needsReview"] = Json::boolean(audit.count != 0)
+    }
+    return result.stringify()
   }
   if session.impact is Some(impact) {
     let summary = impact.finish()

@@ -1,5 +1,11 @@
 # 更新记录
 
+## 0.44.8 — 2026-12-25
+
+- 原生文件清单按批读取常规状态，以二进制摘要保存树节点。十万文件全量核验峰值 RSS 中位数从 94.58 降到 51.92 MiB。[对照与局限](docs/NATIVE-CLI.md)
+- 给七个已知互操作差异增加显式处理方法，保留默认校验。按字段约定日期含义，逐文件授权本地隐藏目录，修复两类引号错误并报告位置。[导入规则](docs/INTEROP.md)
+- MoonBit 接口和两种 CLI 支持跨期比较主表与事件明细。区分新增、持续、恢复和无法判断，候选冲突时保留人工复核。[历史回放](docs/EVENT-COMPARISON.md)
+
 ## 0.44.7 — 2026-12-25
 
 - Reuse bounded read buffers and stream the JSON inventory into a private staging file. Full checks keep a byte per expected slot and the first 32 unexpected paths in UTF-8 order. The 32 MiB state limit still applies.

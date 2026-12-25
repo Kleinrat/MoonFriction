@@ -124,6 +124,20 @@ fn has_hidden_folder(parts : Array[StringView]) -> Bool {
 /// Only portable local relative paths. The I/O adapter must also enforce
 /// realpath containment and host-specific filename limits (Windows).
 pub fn safe_resource_path(path : String) -> Bool {
+  local_resource_path(path, false)
+}
+
+///|
+/// Check a single explicit local v1 filename for an import binding. Hidden
+/// directories are allowed here only. The host must require an exact grant
+/// from its caller and enforce realpath containment before opening any file.
+fn bindable_hidden_path(path : String) -> Bool {
+  local_resource_path(path, true) &&
+  has_hidden_folder(path.split("/").collect())
+}
+
+///|
+fn local_resource_path(path : String, allow_hidden : Bool) -> Bool {
   if path == "" ||
     path.has_prefix("/") ||
     path.has_suffix("/") ||
@@ -143,7 +157,7 @@ pub fn safe_resource_path(path : String) -> Bool {
       return false
     }
   }
-  !has_hidden_folder(parts)
+  allow_hidden || !has_hidden_folder(parts)
 }
 
 ///|

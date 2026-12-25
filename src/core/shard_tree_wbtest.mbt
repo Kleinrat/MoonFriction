@@ -218,3 +218,16 @@ test "MFD1 packed nodes retain all hex digits and reject uppercase callbacks" {
     assert_true(tree.entries() == files && tree.revision() == 1)
   }
 }
+
+///|
+test "MFD1 rejects a noncanonical digest at any code unit" {
+  let hex = "0123456789abcdef".repeat(4)
+  assert_true(valid_manifest_digest(hex))
+  for i in 0..<64 {
+    for bad in ["/", ":", "A", "F", "g", "０", "\u0000"] {
+      let text = hex[:i].to_owned() + bad + hex[i + 1:].to_owned()
+      assert_false(valid_manifest_digest(text))
+    }
+  }
+  assert_false(valid_manifest_digest("0".repeat(62) + "🚍"))
+}

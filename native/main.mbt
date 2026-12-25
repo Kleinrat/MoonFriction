@@ -82,7 +82,7 @@ async fn main {
     if args is ["--help"] || args is ["-h"] {
       @stdio.stdout.text.write(command_help() + "\n")
     } else if args is ["--version"] {
-      @stdio.stdout.text.write("moonfriction 0.44.8\n")
+      @stdio.stdout.text.write("moonfriction 0.44.9\n")
     } else {
       let output = dispatch(args)
       guard output is Object(fields) && fields.get("ok") is Some(ok) else {

@@ -53,7 +53,13 @@ def compile_host(work, registry):
         shutil.copyfile(ROOT / "moon.mod", copy / "moon.mod")
         shutil.copytree(ROOT / "src", copy / "src", ignore=shutil.ignore_patterns("_build", ".mooncakes"))
     (work / "moon.work").write_text("members = [\n" + "".join("  " + json.dumps(m) + ",\n" for m in members) + "]\n", encoding="utf-8")
-    for cmd in [["fmt", "--check"], ["check", ".", "--target", "native"], ["build", ".", "--target", "native", "--release"]]:
+    # The executable is a separate module, outside the root library test run.
+    for cmd in [
+        ["fmt", "--check"],
+        ["check", ".", "--target", "native"],
+        ["test", ".", "--target", "native", "--release"],
+        ["build", ".", "--target", "native", "--release"],
+    ]:
         subprocess.run(["moon", *cmd], cwd=host, check=True)
     modules = work / ".mooncakes"
     for name, expected in DEPENDENCIES.items():

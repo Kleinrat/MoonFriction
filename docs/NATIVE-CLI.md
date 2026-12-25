@@ -1,6 +1,6 @@
 # 离线核对两次交付
 
-[原生压缩包与 SHA256SUMS](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.44.8) · [解压后照着做](../native/README.md) · [源代码](../native/)
+[原生压缩包与 SHA256SUMS](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.44.9) · [解压后照着做](../native/README.md) · [源代码](../native/)
 
 ## 选哪个入口
 
@@ -77,6 +77,12 @@ fn revise(
 python3 scripts/benchmark_native_delivery.py --before /path/0.44.7/moonfriction --after /path/0.44.8/moonfriction --files 100000 --size 22 --rounds 3
 ```
 
+## 大清单读取与回归测试
+
+0.44.8 的原生读取器可能把文件名里的 `],[` 当作两个条目的分隔符。当路径的起始引号正好落在分批位置时，刚写出的清单也可能报 `Unexpected end of file`。可用下方构建与解压测试命令复验。测试会把合法文件名放在 64 KiB 边界，独立计算回执，再检查真实文件。修改文件名或手改清单都会影响核验，遇到这个错误应保留原始清单与可信回执。
+
+0.44.9 对紧凑条目直接读取路径和摘要，遇到转义或空白时按字符串边界分批做严格 JSON 解析。前后 4 KiB 内无法定位数组时，仍按完整 JSON 读取。文件路径、摘要、顺序、重复项、清单上限和可信回执的检查保持不变。构建脚本会在打包前运行独立原生模块的测试。下方 0.44.7 和上方 0.44.8 的性能数据均保留其各自的历史版本口径。
+
 ## 交付清单的内存开销
 
 原生程序在全量扫描时最多并发读取 8 个文件，每个任务复用 64 KiB 缓冲区。核对时用清单位置记录存在和内容匹配状态，每个预期文件占 1 字节，额外路径只保留按 UTF-8 排序的前 32 个名称用于报告。文件时间、大小和链接信息仍会复核。写状态时分批编码，按实际 UTF-8 字节累计，超过 32 MiB 会放弃临时文件。
@@ -135,7 +141,7 @@ moon update
 moon build src/api --release --target js
 python3 scripts/build_native.py work/native
 python3 scripts/build_native.py work/installed --registry
-python3 scripts/test_native.py --version 0.44.8 --archive work/native/*.zip
+python3 scripts/test_native.py --version 0.44.9 --archive work/native/*.zip
 ```
 
 PowerShell 中将最后一个参数替换成具体压缩包路径。解压后，设置 `BIN` 指向可执行文件的绝对路径。下面的计时脚本适用于 macOS / Linux。两项真实数据复验需要联网获取固定版本，足球复验另需 DuckDB 1.3.2。

@@ -1,4 +1,4 @@
-# MoonFriction 0.44.8 符合性实测报告
+# MoonFriction 0.44.9 符合性实测报告
 
 [七个保留差异与可选导入策略](INTEROP.md)分别记录默认判定和显式处理结果。[时间约定](TEMPORAL-POLICY.md)单独验证键值与诊断。
 

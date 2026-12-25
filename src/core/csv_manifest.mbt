@@ -129,8 +129,15 @@ pub(all) struct ManifestSnapshot {
 
 ///|
 fn valid_manifest_digest(digest : String) -> Bool {
-  digest.length() == 64 &&
-  digest.iter().all(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))
+  guard digest.length() == 64 else { return false }
+  // Only lowercase ASCII is permitted. Avoid a character iterator per node.
+  for i in 0..<64 {
+    let c = digest.code_unit_at(i).to_int()
+    if !(c is ('0'..<='9' | 'a'..<='f')) {
+      return false
+    }
+  }
+  true
 }
 
 ///|

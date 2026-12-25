@@ -298,6 +298,38 @@ async fn install(tree : @core.ShardTree, target : String) -> Unit {
 }
 
 ///|
+/// True when the JSON string writer adds no escape to `name`: every UTF-16
+/// code unit avoids quote, backslash and the control range. The JSON escaper
+/// with `escape_slash=false` uses the same code-unit test.
+fn plain_state_name(name : String) -> Bool {
+  for i in 0..<name.length() {
+    let code = name.code_unit_at(i)
+    if code == '"' || code == '\\' || code < ' ' {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// Write the quoted JSON form of one path, including both outer quotes, and
+/// return the number of code units written. The common path needs no escape,
+/// so the quoted form is the name itself and no intermediate JSON value or
+/// copied string is allocated. Anything else uses the standard escaper.
+fn write_state_name(pending : StringBuilder, name : String) -> Int32 {
+  if plain_state_name(name) {
+    pending.write_char('"')
+    pending.write_string(name)
+    pending.write_char('"')
+    name.length() + 2
+  } else {
+    let encoded = Json::string(name).stringify()
+    pending.write_string(encoded)
+    encoded.length()
+  }
+}
+
+///|
 /// Sync the private file once after the final batch and close it before rename.
 /// Bound JSON materialization by one batch plus the longest encoded entry.
 async fn write_state(tree : @core.ShardTree, path : String) -> Unit {
@@ -325,18 +357,19 @@ async fn write_state(tree : @core.ShardTree, path : String) -> Unit {
   pending.write_string(",\"files\":[")
   for i in 0..<tree.count() {
     let (name, digest) = tree.entry_at(i).unwrap()
-    if i != 0 {
-      pending.write_char(',')
+    if i == 0 {
+      pending.write_char('[')
+    } else {
+      pending.write_string(",[")
     }
     // ShardTree already checked every digest is 64 lowercase hex digits.
-    // Only the filename needs JSON escaping.
-    let encoded = Json::string(name).stringify()
-    pending.write_char('[')
-    pending.write_string(encoded)
+    // Only the filename needs JSON escaping. The helper emits the
+    // quoted name and reports its code-unit count.
+    let written = write_state_name(pending, name)
     pending.write_string(",\"")
     pending.write_string(digest)
     pending.write_string("\"]")
-    units += encoded.length() + digest.length() + 6
+    units += written + digest.length() + 6
     if units >= 32768 {
       flush()
     }

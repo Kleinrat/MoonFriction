@@ -376,7 +376,68 @@ def shard_checks(exe, tmp):
             "root": root, "receipt": token, "utf8_mismatch_windows": [9, 36], "omitted_detected": True, "exclusive_write": True, "interrupted_retry": True, "symlink": symlink}
 
 
+def separator_filename(exe, tmp):
+    """A legal three-character filename can look exactly like a pair separator."""
+    # 819 eight-byte names plus JSON punctuation and 64 hex digits. Adjust
+    # the first length so the next name opens at exactly 64 KiB.
+    names = [f"{i:08d}" for i in range(819)]
+    name = "],["
+    content = digest("abc")
+    files = {key: content for key in names}
+    marker = b'"files":['
+    head = encoded_state(files, 1).split(marker)[1][:-3]
+    names[0] += "x" * (65536 - len(head) - 2)
+    files = {key: content for key in [*names, name, "z"]}
+    data = tmp / "separators"
+    data.mkdir()
+    # Selection only reads this one file, while the receipt covers all rows.
+    (data / name).write_bytes(b"abc")
+    wire = encoded_state(files, 1)
+    assert wire.split(marker)[1][65536:65541] == b'"],["'
+    receipt = reference(files, 1)[1]
+    state = tmp / "punctuation.json"
+    select = put(tmp / "pick-punctuation.json", [name])
+    verify = [exe, "shards", "verify", data, state, "--expect", receipt, "--paths", select]
+    for raw in (wire, wire.replace(marker, marker + b" " * 65536, 1),
+                json.dumps(json.loads(wire), sort_keys=True).encode(),
+                wire.replace(b'"],["', b'"] , ["', 1)):
+        assert json.loads(raw) == json.loads(wire)
+        state.write_bytes(raw)
+        result = execute(verify, 0, native=True)
+        assert (result["checkedFiles"], result["checkedBytes"], result["receipt"]) == (1, 3, receipt)
+    for bad_name in (b"00000000", b"00000818"):
+        state.write_bytes(wire.replace(bad_name, b"\xff" + bad_name[1:], 1))
+        failure = execute(verify, 2, native=True)
+        assert "UTF-8" in failure["message"] and state.name in failure["message"]
+    for raw in (wire[:-3] + b",]}\n", wire[:-3] + b",  ]}\n",
+                wire[:-3] + b',["z","bad"]]}\n', wire.replace(marker, marker + b",", 1),
+                wire.replace(b'"],["', b'"],,["', 1)):
+        state.write_bytes(raw)
+        execute(verify, 2, native=True)
+
+    # Update only the real file. An escaped first key forces the JSON reader
+    # across the false separator, then the compact output exercises readback.
+    mixed = wire.replace(b'["00000000', br'["\u00300000000', 1)
+    assert json.loads(mixed) == json.loads(wire)
+    state.write_bytes(mixed)
+    (data / name).write_bytes(b"edit")
+    files[name] = digest("edit")
+    plan = put(tmp / "edit.json", {"base": receipt, "files": [[name, files[name]]]})
+    target = tmp / "revised.json"
+    result = execute([exe, "shards", "update", data, state, "--trusted-changes", plan,
+                      "--out", target], 0, native=True)
+    root, token = reference(files, 2)
+    assert (result["checkedFiles"], result["checkedBytes"], result["changedFiles"]) == (1, 4, 1)
+    assert (result["revision"], result["root"], result["receipt"]) == (2, root, token)
+    assert state.read_bytes() == mixed and target.read_bytes() == encoded_state(files, 2)
+    check = [exe, "shards", "verify", data, target, "--expect"]
+    execute([*check, receipt, "--paths", select], 2, native=True)
+    assert execute([*check, token, "--paths", select], 0, native=True)["checkedBytes"] == 4
+    return dict(entries=len(files), revision=result["revision"], changed=result["changedFiles"], receipt=token)
+
+
 def chunk_boundaries(exe, tmp):
+    punctuation = separator_filename(exe, tmp)
     # Force many output batches, including one UTF-8 name that must be JSON-escaped.
     folder = tmp / "mixed"
     folder.mkdir()
@@ -447,7 +508,7 @@ def chunk_boundaries(exe, tmp):
     absent = execute([exe, "shards", "verify", empty, state, "--expect", receipt], 1, native=True)
     assert absent["checkedBytes"] == absent["checkedFiles"] == 0 and absent["errors"] == len(values)
     assert absent["mismatches"] == [{"path": x, "reason": "missing"} for x in names[:32]]
-    return dict(files=len(values), bytes=state.stat().st_size, boundaries=lengths)
+    return dict(files=len(values), bytes=state.stat().st_size, boundaries=lengths, punctuation=punctuation)
 
 
 def airport_records(exe, home):

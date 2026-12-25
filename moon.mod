@@ -1,6 +1,6 @@
 name = "Kleinrat/frictionless"
 
-version = "0.44.8"
+version = "0.44.9"
 
 readme = "README.md"
 

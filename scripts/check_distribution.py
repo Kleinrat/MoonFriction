@@ -21,7 +21,7 @@ REQUIRED = {
     "src/core/shard_tree.mbt", "src/core/shard_tree_wbtest.mbt", "native/moon.mod",
     "native/moon.pkg", "native/links.c", "native/main.mbt", "native/delivery.mbt",
     "native/files.mbt", "native/compare.mbt", "native/graph.mbt", "native/shards.mbt",
-    "scripts/build_native.py", "scripts/test_native.py", "scripts/benchmark_native.py",
+    "native/shards_state_wbtest.mbt", "native/write_state_wbtest.mbt", "scripts/build_native.py", "scripts/test_native.py", "scripts/benchmark_native.py",
     "scripts/test_native_state_limit.py", "docs/benchmarks/native-delivery-0.44.7.json",
     "third_party/go-LICENSE", "native/README.md", "docs/NATIVE-CLI.md",
     "docs/benchmarks/native-airports-0.44.6.json", "docs/benchmarks/native-csv-0.44.6.json",

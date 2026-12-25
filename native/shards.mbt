@@ -20,7 +20,20 @@ fn load_tree(
 ) -> @core.ShardTree raise HostError {
   ensure(files.length() <= 100000, "At most 100000 files per portable state")
   for entry in files {
-    ignore(local_parts(entry.0, strict=true))
+    // ShardTree::new checks every path against the canonical MFD1 rules.
+    // Only host-specific restrictions remain here. On POSIX they reduce
+    // to control characters, so no component arrays need to be built.
+    if @path.sep == '\\' {
+      ignore(local_parts(entry.0, strict=true))
+    } else {
+      let path = entry.0
+      for i in 0..<path.length() {
+        let c = path.code_unit_at(i)
+        if c < 32 || c == 127 {
+          raise Invalid("Invalid filename in " + path)
+        }
+      }
+    }
   }
   match @core.ShardTree::new(files, sha, revision~) {
     Ok(tree) => tree
@@ -38,40 +51,114 @@ fn parse_state(text : String, path : String) -> State raise {
 }
 
 ///|
-/// The writer puts the files array last. For a large snapshot, parse the
-/// metadata with an empty array, then type-check batches of complete pairs.
-/// The only bytes removed between batches are commas: if all parts pass,
-/// their concatenation is a valid array of string pairs. No JSON value or
-/// UTF-8 decoder is shared between batches.
+/// Read a single unescaped pair in the writer's compact syntax. Consume both
+/// JSON delimiters and all 64 digest characters before mutating the batch.
+/// A non-match falls back to strict JSON from the start of this pair.
+fn read_plain_pair(
+  body : BytesView,
+  start : Int32,
+  files : Array[(String, String)],
+) -> Int32? raise {
+  guard body[start:].has_prefix(b"[\"") else { return None }
+  let name = start + 2
+  let mut i = name
+  while i < body.length() && body[i] != b'"' {
+    if body[i] < b' ' || body[i] == b'\\' {
+      return None
+    }
+    i += 1
+  }
+  let digest = i + 3
+  let end = digest + 64
+  guard end + 2 <= body.length() &&
+    body[i:].has_prefix(b"\",\"") &&
+    body[end:].has_prefix(b"\"]") else {
+    return None
+  }
+  for j in digest..<end {
+    let b = body[j]
+    if !((b >= b'0' && b <= b'9') || (b >= b'a' && b <= b'f')) {
+      return None
+    }
+  }
+  let next = end + 2
+  if next < body.length() && (body[next] != b',' || next + 1 == body.length()) {
+    return None
+  }
+  let key = @utf8.decode(body[name:i], ignore_bom=false) catch {
+    _ => return None
+  }
+  let hash = @utf8.decode(body[digest:end], ignore_bom=false)
+  files.push((key, hash))
+  Some(next + 1)
+}
+
+///|
+/// Start at a known pair boundary. Delimiters are structural only outside
+/// strings. In particular, the valid path "],[" is not a pair separator.
+/// The strict decoder below handles all syntax, escape and UTF-8 checks.
+fn state_batch_end(body : BytesView, start : Int32) -> Int32 {
+  let limit = start + 65536
+  if limit >= body.length() {
+    return body.length()
+  }
+  let mut quoted = false
+  let mut pos = start
+  while pos < body.length() {
+    let c = body[pos]
+    if quoted && c == b'\\' {
+      pos += 2
+      continue
+    }
+    if c == b'"' {
+      quoted = !quoted
+    } else if !quoted && c == b']' && pos >= limit {
+      let mut i = pos + 1
+      while i < body.length() && body[i] is (b' ' | b'\n' | b'\r' | b'\t') {
+        i += 1
+      }
+      // Leave a trailing comma for the JSON decoder to reject.
+      if i + 1 < body.length() && body[i] == b',' {
+        return i
+      }
+    }
+    pos += 1
+  }
+  body.length()
+}
+
+///|
+/// A valid state has exactly one outer array. Its property names and scalar
+/// metadata cannot contain literal brackets. Replace its contents with
+/// nothing and validate that envelope before decoding the pairs in batches.
+/// Unusual padding outside this bounded window takes the strict general path.
 fn decode_state(bytes : Bytes, path : String) -> State raise {
-  let marker = b",\"files\":["
-  guard bytes.length() > 65536 &&
-    bytes.has_prefix(b"{\"format\":\"MFD1-json-v1\",\"revision\":") &&
-    bytes[:128].find(marker) is Some(offset) &&
-    bytes.strip_suffix(b"]}\n") is Some(body) else {
-    // Accept the same strict JSON, including other key orders and spacing.
+  let n = bytes.length()
+  guard n > 65536 &&
+    bytes[:4096].find(b"[") is Some(left) &&
+    bytes[n - 4096:].rev_find(b"]") is Some(offset) else {
     return parse_state(decode(bytes, path), path)
   }
-  let mut start = offset + marker.length()
-  let state = parse_state(decode(body[:start].to_owned(), path) + "]}", path)
+  let right = n - 4096 + offset
+  let header = bytes[:left + 1].to_owned() + bytes[right:].to_owned()
+  let state = parse_state(decode(header, path), path)
+  let body = bytes[left + 1:right]
+  let mut start = 0
   while start < body.length() {
-    let mut end = body.length()
-    let mut search = start + 65536
-    while search < body.length() &&
-          body[search:].find(b"\"],[\"") is Some(delta) {
-      let quote = search + delta
-      // A filename ending in an escaped quote followed by ],[ could also
-      // contain this delimiter. Only split after unescaped closing quotes.
-      if body[quote - 1] != b'\\' {
-        end = quote + 2
-        break
-      }
-      search = quote + 1
+    if read_plain_pair(body, start, state.files) is Some(next) {
+      ensure(
+        state.files.length() <= 100000,
+        "At most 100000 files per portable state",
+      )
+      start = next
+      continue
     }
+    let end = state_batch_end(body, start)
     let text = decode(body[start:end].to_owned(), path, strip_bom=false)
     let batch : Array[(String, String)] = @json.from_json(
       parse_strict("[" + text + "]", path),
     )
+    ensure(!batch.is_empty(), path + ": Expected a file after the comma")
     ensure(
       state.files.length() + batch.length() <= 100000,
       "At most 100000 files per portable state",

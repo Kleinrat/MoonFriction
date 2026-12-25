@@ -1,0 +1,42 @@
+name: Compare published and candidate native update times
+on:
+  push:
+    branches: ['verify/timing-0.44.9']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  comparison:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            label: windows-x64
+          - os: ubuntu-24.04
+            label: linux-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51818329657
+          name: standalone-${{ matrix.label }}
+      - name: Retrieve previous public archive
+        shell: bash
+        run: |
+          file='MoonFriction-0.44.8-native-${{ matrix.label }}.zip'
+          curl -fLsS --retry 3 "https://github.com/Kleinrat/MoonFriction/releases/download/v0.44.8/$file" -o "$file"
+      - run: python scripts/compare_inventory_time.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comparison-${{ matrix.label }}
+          path: comparison.json
+          if-no-files-found: error

@@ -1,4 +1,4 @@
-"""Use only public 0.44.8 and main CI binaries. The 100k-entry inventory covers 10 selected files."""
+"""Use only public 0.44.8 and tagged 0.44.9 CI binaries. The 100k-entry inventory covers 10 selected files."""
 import json
 import platform
 import statistics
@@ -19,11 +19,12 @@ assert digest(archives[0].read_bytes()) == old_hash[label]
 verified = json.loads(Path('verified.json').read_bytes())
 assert verified['version'] == versions[1]
 report = dict(system=platform.platform(), files_in_inventory=100000, files_on_disk=10,
-              selected=10, bytes_per_file=22, rounds=8, binaries={}, timing={})
+              selected=10, bytes_per_file=22, rounds=8, binaries={}, timing={}, archives={})
 with tempfile.TemporaryDirectory() as temp:
     work = Path(temp)
     bins = []
     for version, arc in zip(versions, archives):
+        report["archives"][version] = digest(arc.read_bytes())
         member = 'MoonFriction/moonfriction' + ('.exe' if windows else '')
         with zipfile.ZipFile(arc) as src:
             program = Path(src.extract(member, work / version))

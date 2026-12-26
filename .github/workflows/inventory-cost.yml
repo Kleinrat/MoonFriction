@@ -1,4 +1,4 @@
-name: Compare published and candidate native update times
+name: Compare published and tag-built native update times
 on:
   push:
     branches: ['verify/timing-0.44.9']
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 51818329657
+          run-id: 51892331661
           name: standalone-${{ matrix.label }}
       - name: Retrieve previous public archive
         shell: bash
@@ -35,6 +35,9 @@ jobs:
           file='MoonFriction-0.44.8-native-${{ matrix.label }}.zip'
           curl -fLsS --retry 3 "https://github.com/Kleinrat/MoonFriction/releases/download/v0.44.8/$file" -o "$file"
       - run: python scripts/compare_inventory_time.py
+      - name: Report medians and exact release hashes
+        shell: bash
+        run: cat comparison.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: comparison-${{ matrix.label }}

@@ -94,15 +94,18 @@ async fn main {
       @stdio.stdout.text.write("moonfriction 0.45.0\n")
     } else {
       let mut render = "json"
+      let mut origin = "."
       let output = match args {
         ["validate", package_file, .. options] => {
           let flags = validation_options(options, false)
           render = flags.format
+          origin = directory(package_file)
           validate_package(package_file, flags)
         }
         ["validate-schema", schema, data, .. options] => {
           let flags = validation_options(options, true)
           render = flags.format
+          origin = directory(data)
           validate_schema(schema, data, flags)
         }
         ["infer", data] => infer_csv(data)
@@ -119,7 +122,7 @@ async fn main {
         @stdio.stderr.text.write(output.stringify() + "\n")
         @env.exit(2)
       }
-      @stdio.stdout.text.write(render_report(output, render) + "\n")
+      @stdio.stdout.text.write(render_report(output, render, origin) + "\n")
       @env.exit(if ok is True { 0 } else { 1 })
     }
   } catch {

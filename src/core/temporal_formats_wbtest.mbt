@@ -140,6 +140,27 @@ test "custom time formats are strict and reject seconds outside clock" {
 }
 
 ///|
+test "strptime %I accepts one space before a single ASCII hour digit" {
+  assert_eq(
+    normalize_temporal_format("time", " 1:30 AM", "%I:%M %p"),
+    Ok("01:30:00"),
+  )
+  assert_eq(
+    normalize_temporal_format(
+      "datetime", "2024年02月29日[ 9:30 PM]", "%Y年%m月%d日[%I:%M %p]",
+    ),
+    Ok("2024-02-29T21:30:00Z"),
+  )
+  for
+    raw in [
+      " 0:30 PM", " 09:30 PM", " 13:30 PM", " ９:30 PM", "  9:30 PM", "\t9:30 PM",
+    ] {
+    assert_true(normalize_temporal_format("time", raw, "%I:%M %p") is Err(_))
+  }
+  assert_true(normalize_temporal_format("time", " 9:30", "%H:%M") is Err(_))
+}
+
+///|
 test "custom datetime offset formats normalize to UTC" {
   assert_eq(
     normalize_temporal_format(

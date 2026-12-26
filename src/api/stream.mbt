@@ -70,6 +70,17 @@ pub fn open_csv_stream_dialect(
   dialect_json : String,
   limit : Int32,
 ) -> CsvSession {
+  validation_csv_session(schema_text, name, dialect_json, limit, false)
+}
+
+///|
+fn validation_csv_session(
+  schema_text : String,
+  name : String,
+  dialect_json : String,
+  limit : Int32,
+  review : Bool,
+) -> CsvSession {
   let session = new_csv_session(name, dialect_json)
   if !session.fatal.is_empty() {
     return session
@@ -86,7 +97,12 @@ pub fn open_csv_stream_dialect(
         missing_values: settings.missing_values(schema.missing_values),
       }
       let header = schema.fields.map(f => f.name)
-      match @core.RowValidator::new(name, schema, header, max_errors=limit) {
+      let validator = if review {
+        @core.RowValidator::for_review(name, schema, header, max_errors=limit)
+      } else {
+        @core.RowValidator::new(name, schema, header, max_errors=limit)
+      }
+      match validator {
         Ok(v) => { ..session, header, validator: Some(v), }
         Err(errors) => {
           session.fatal = errors
@@ -99,7 +115,9 @@ pub fn open_csv_stream_dialect(
 
 ///|
 fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
-  let value = @json.parse(dialect_json) catch { _ => Json::null() }
+  let value = @json.parse(dialect_json, reject_duplicate_keys=true) catch {
+    _ => Json::null()
+  }
   let config = if value is Object(_) {
     @core.parse_tabular_csv_settings(value)
   } else {
@@ -298,10 +316,13 @@ fn CsvSession::commit_record(self : CsvSession) -> Unit {
             for cell in self.record {
               records.units += cell.length() + 1
               if records.units > 4194304 {
-                self.error(
-                  "Comparison exceeds the retained record budget. Split the input or review it manually.",
-                  code="input",
-                )
+                self.fatal.push({
+                  code: "input",
+                  resource: self.name,
+                  row: self.rows,
+                  field: "",
+                  message: "Comparison exceeds the retained record budget. Split the input or review it manually.",
+                })
                 return
               }
             }
@@ -380,7 +401,12 @@ fn CsvSession::read_tokens(
     Err(message) => {
       self.first_line = reader.first_line
       self.line = reader.line
-      self.error(message)
+      if self.review is Some(_) &&
+        message == "CSV record exceeds the configured external sort buffer" {
+        self.error("CSV record exceeds the comparison limit")
+      } else {
+        self.error(message)
+      }
       false
     }
   }
@@ -571,6 +597,10 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
               e,
               if e.code == "header" && missing_header {
                 Some((1, 1))
+              } else if session.review is Some(_) &&
+                e.code == "input" &&
+                e.row > 0 {
+                session.samples.get(e.row)
               } else if e.code == "csv" ||
                 e.code == "header" ||
                 e.code == "row-width" ||

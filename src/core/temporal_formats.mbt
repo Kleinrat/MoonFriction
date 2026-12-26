@@ -457,7 +457,8 @@ fn parse_with_pattern(
           117 | 119 => (1, 1) // %u %w
           _ => (1, 2)
         }
-        let start = if (directive == 100 || directive == 101) &&
+        // %d, %e and %I allow one ASCII space before a single digit.
+        let start = if (directive == 100 || directive == 101 || directive == 73) &&
           expect_char(raw, raw_index, ' ') {
           raw_index + 1
         } else {

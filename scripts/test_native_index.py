@@ -18,7 +18,7 @@ def exercise(exe, root, count, revision=1):
     data.mkdir()
     short = ["a", "aa", "b", "ab", "表-1", "公交", "✈", "🚊", "\ue001", "１"]
     if os.name != "nt":
-        short += ['a"],["z', 'we"ird']
+        short += ['a"],["z', 'we"ird', 'Catalog/events:2024.csv']
     names = (short + ["set-%02d/%05d.csv" % (i % 7, i) for i in range(count)])[:count]
     values = {}
     for i, name in enumerate(names):
@@ -56,13 +56,20 @@ def exercise(exe, root, count, revision=1):
     do("verify-index", "--expect", "0"*64, status=2)
     for paths in [[], ["a", "a"], ["A"], ["../outside"], ["./a"], [None]]:
         do("verify-index", *expected, "--paths", put(root/"bad", paths), status=2)
-    for name in sorted(set([names[0], names[-1], "🚊" if count > 7 else names[0]])):
+    check_names = {names[0], names[-1], "🚊" if count > 7 else names[0]}
+    if "Catalog/events:2024.csv" in values:
+        check_names.add("Catalog/events:2024.csv")
+    for name in sorted(check_names):
         fast = do("prove-index", *expected, "--path", name)
         plain = do("prove", *expected, "--path", name, index=inventory)
         assert fast["proof"] == plain["proof"]
         # The existing verifier only receives a proof, a trusted receipt and one file.
         execute([exe,"shards","check-proof",data/name, put(root/"proof",fast),
                  *expected,"--path",name],0,native=True)
+        if count == revision == 1:
+            for sep in {"/", os.sep}:
+                execute([exe, "shards", "check-proof", str(data/name) + sep, root/"proof",
+                         *expected, "--path", name], 2, native=True)
     assert_wire(inventory,values,revision)
     original = cache.read_bytes()
     if count == 1 and revision == 1:
@@ -77,6 +84,10 @@ def exercise(exe, root, count, revision=1):
             do("verify-index", *expected, status=2, index=broken_cache)
             do("export-index", *expected, "--out", root/"bad-export", status=2, index=broken_cache)
             assert not (root/"bad-export").exists()
+            do("verify-index", *expected, "--paths", put(root/"one", ["a"]), status=2, index=broken_cache)
+            do("prove-index", *expected, "--path", "a", status=2, index=broken_cache)
+            plan = put(root/"noop", dict(base=token, files=[["a", values["a"]]]))
+            do("update-index", "--trusted-changes", plan, status=2, index=broken_cache)
     edits = root / "changes.json"
     same = [["a", values["a"]]]
     for batch in ([], same * 2, [["unknown", "a"*64]], [["a", "B"*64]], [["a", "1"*64]]):

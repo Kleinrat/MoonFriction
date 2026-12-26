@@ -26,6 +26,22 @@ def check(actual, expected):
         raise AssertionError(f"Expected {expected!r}, got {actual!r}")
 
 
+def check_schema(data):
+    schema = json.loads(data)
+    check(schema.get("primaryKey"), "name")
+    fields = schema["fields"]
+    check([f["name"] for f in fields], ["lat", "lon", "elevation_m", "value", "name"])
+    for field in fields:
+        name = field["name"]
+        check((name, field.get("type")), (name, "string" if name == "name" else "number"))
+        rules = field.get("constraints", {})
+        if rules.get("required") is not True:
+            raise AssertionError(f"Expected {name} to be required")
+        limit = {"lat": 90, "lon": 180}.get(name)
+        if limit is not None:
+            check((name, rules.get("minimum"), rules.get("maximum")), (name, -limit, limit))
+
+
 def download():
     for attempt in range(3):
         try:
@@ -127,14 +143,15 @@ def main():
     args = parser.parse_args()
     clean = (EXAMPLE / "stations.csv").read_bytes()
     check(hashlib.sha256(clean).hexdigest(), CSV_SHA256)
+    schema = (EXAMPLE / "stations.schema.json").read_bytes()
+    check_schema(schema)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp).resolve()
         if args.regenerate or args.archive:
             check(regenerate(work, args.archive), clean)
         checkout = work / "checkout"
         checkout.mkdir()
-        schema = "stations.schema.json"
-        (checkout / schema).write_bytes((EXAMPLE / schema).read_bytes())
+        (checkout / "stations.schema.json").write_bytes(schema)
         # A downstream copy/paste puts longitude in the latitude column.
         check(clean.count(b"\n32.25,118.75,"), 1)
         broken = clean.replace(b"\n32.25,118.75,", b"\n118.75,118.75,")

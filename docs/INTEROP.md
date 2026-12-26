@@ -60,7 +60,7 @@ python3 scripts/interop_matrix.py
 
 ## 复跑独立工具和旧版
 
-在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](../.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，安装依赖后运行 `python3 scripts/interop_matrix.py --reference`。
+在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，安装依赖后运行 `python3 scripts/interop_matrix.py --reference`。
 
 ```sh
 python3 -m venv work/interop-env

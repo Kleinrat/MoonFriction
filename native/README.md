@@ -17,7 +17,7 @@
 ./moonfriction validate examples/shop/datapackage.json --external --memory-mib 4 --partitions 4
 ```
 
-换为自己的文件时，先看 [格式、限制及诊断](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/docs/NATIVE-VALIDATION.md)。外存校验可通过 `--errors-jsonl` 将全部问题写入一个新文件，`--max-errors` 只限制摘要数量。
+换为自己的文件时，先看 [格式、限制及诊断](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/docs/NATIVE-VALIDATION.md)。外存校验可通过 `--errors-jsonl` 将本轮全部有效诊断写入一个新文件，字段错误修复后应重跑关联检查，`--max-errors` 只限制摘要数量。
 
 ## 先对照两份赛果
 

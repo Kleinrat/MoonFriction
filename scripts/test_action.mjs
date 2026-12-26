@@ -144,6 +144,33 @@ try {
   await writeFile(file('cycles.csv'),header + '9,1,"bad\n');
   assert.match(compare(2),/file=cycles\.csv.*Unterminated/);
   assert.equal(await readFile(outputs,'utf8'),beforeFailure);
+  // A field failure in the baseline must not conceal new primary-key
+  // failures in otherwise valid records, including composite typed aliases.
+  const primary = {fields:[{name:'id',type:'integer'}, {name:'n',type:'integer',constraints:{minimum:1}}, {name:'label'}],primaryKey:['id','label']};
+  await writeFile(file('rules.json'), JSON.stringify(primary));
+  const first = 'id,n,label\n1,1,a\n';
+  const legacy = '2,0,"bad\nvalue"\n';
+  const dup = '001,1,a\n';
+  const bad = 'bad,1,a\n';
+  const base = first + legacy;
+  await writeFile(file('baseline.csv'), base);
+  await writeFile(file('cycles.csv'), base + dup + ',1,a\n' + bad);
+  assert.match(compare(1), /Introduced 3, persistent 1, no longer observed 0/);
+  const keyDelta = (await load())[1];
+  assert.deepEqual(keyDelta.introduced.map(d=>[d.code,d.source.startLine]),
+    [['primary-key-duplicate',5],['primary-key-null',6],['type',7]]);
+  await writeFile(file('baseline.csv'), base + dup);
+  await writeFile(file('cycles.csv'), first + dup);
+  assert.match(compare(0),/Introduced 0, persistent 1, no longer observed 1/);
+  await writeFile(file('cycles.csv'), base + dup.repeat(10002));
+  assert.match(compare(2),/Maximum 10000/);
+  await writeFile(file('cycles.csv'), 'id,n,label\n' + ('1,0,' + 'a'.repeat(900000) + '\n').repeat(5));
+  assert.match(compare(2),/file=cycles\.csv,line=6,endLine=6::.*data row 5.*retained record budget/);
+  await writeFile(file('rules.json'), '{"fields":[{"name":"id","constraints":{"minimum":1,"minim\\u0075m":0}}]}');
+  assert.match(compare(2),/Invalid JSON table schema/);
+  await writeFile(file('rules.json'),JSON.stringify(primary));
+  await writeFile(file('dupe.json'),'{"delimiter":";","delimiter":","}');
+  assert.match(compare(2,{INPUT_DIALECT:'dupe.json'}),/dialect/);
   console.log('Action passed from a separate checkout with an empty PATH, including row-rule annotations and exit codes.');
 } finally {
   await rm(dir, {recursive:true, force:true});

@@ -49,7 +49,7 @@ $LASTEXITCODE
 
 ## 比较两次交付的商品与订单
 
-在解压后的目录运行下面两条命令。第一条输出商品的字段变化，第二条找出哪些订单失去了有效引用。
+在解压目录依次运行三条命令，先比较时刻表，再比较商品，最后找出失去有效引用的订单。
 
 ```powershell
 $sample = '.\examples\csv-versions'
@@ -59,7 +59,7 @@ $trip = ".\examples\corrections\timetable"
 .\moonfriction.cmd csv impact "$sample\old-products.csv" "$sample\new-products.csv" "$sample\old-orders.csv" "$sample\new-orders.csv" --parent-key sku --child-key order_id --ref product
 ```
 
-商品编号 `001` 被删除，编号 `1` 的商品改了名称。订单 A 始终引用 `001`，报告原因为 `target_removed`。订单 B 改用了缺失的编号，原因是 `reference_changed`。第二条命令返回退出码 1。[字段和复验方法](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/docs/CSV-VERSIONS.md)
+商品编号 `001` 被删除，编号 `1` 的商品改了名称。订单 A 始终引用 `001`，报告原因为 `target_removed`。订单 B 改用了缺失的编号，原因是 `reference_changed`。前两条比较命令返回 0，第三条影响分析命令返回 1。[字段和复验方法](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/docs/CSV-VERSIONS.md)
 
 ## 查一个班次是否比上期少了停靠记录
 

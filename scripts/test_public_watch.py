@@ -1,6 +1,7 @@
 """Offline tests for the published regional slice and explicitly controlled failures."""
 from contextlib import redirect_stdout, redirect_stderr
 import copy
+from http.client import HTTPResponse
 import io
 import os
 from urllib.error import HTTPError
@@ -35,10 +36,14 @@ def rejects(action, reason):
 
 
 def test_http(tmp):
+    def response(headers, body, status=200):
+        wire = f"HTTP/1.1 {status} test\r\n{headers}\r\n\r\n".encode() + body
+        reply = HTTPResponse(SimpleNamespace(makefile=lambda *args: io.BytesIO(wire)))
+        reply.begin()
+        return reply
+
     def ok():
-        data = io.BytesIO(b"[]")
-        data.headers = {"Content-Length": "2"}
-        return data
+        return response("Content-Length: 2", b"[]")
 
     # No credential is sent to raw CSV storage or on an HTTP redirect.
     raw = "https://raw.githubusercontent.com/example/airports.csv"
@@ -51,9 +56,7 @@ def test_http(tmp):
         assert not other.has_header("Authorization") and not csv_req.has_header("Authorization")
 
     def partial():
-        response = io.BytesIO(b"[")
-        response.headers = {"Content-Length": "2"}
-        return response
+        return response("Content-Length: 2", b"[")
 
     with patch.object(watch, "urlopen", side_effect=[partial(), watch.IncompleteRead(b"[", 1), ok()]), patch.object(watch.time, "sleep") as sleep:
         assert watch.fetch(raw, 2) == b"[]"
@@ -64,6 +67,39 @@ def test_http(tmp):
     with patch.object(watch, "urlopen", return_value=ok()) as send:
         rejects(lambda: watch.fetch(raw, 1), "oversized response")
         assert send.call_count == 1
+
+    # A retry may return a syntactically valid prefix. Its own length alone
+    # cannot prove completeness when the server sent a range or no framing.
+    for headers, status, reason in [
+        ("Content-Length: 2", 206, "full HTTP 200"),
+        ("Content-Length: 2\r\nContent-Range: bytes 0-1/3", 206, "full HTTP 200"),
+        ("Content-Length: 2\r\ncontent-range: bytes 0-1/3", 200, "full HTTP 200"),
+        ("Connection: close", 200, "Content-Length"),
+        ("Content-Length: 2\r\nContent-Length: 3", 200, "Content-Length"),
+        ("Content-Length: 2, 3", 200, "Content-Length"),
+        ("Transfer-Encoding: chunked\r\nContent-Length: 2", 200, "transfer encoding"),
+    ]:
+        with patch.object(watch, "urlopen", side_effect=[partial(), response(headers, b"[]", status)]), \
+                patch.object(watch.time, "sleep"):
+            rejects(lambda: watch.fetch(raw, 3), reason)
+
+    def chunked(body):
+        return response("Transfer-Encoding: chunked", body)
+
+    chunks = b"1\r\n[\r\n1\r\n]\r\n"
+    for cut in (b"2\r\n[", chunks, chunks + b"0", chunks + b"0\r\n"):
+        with patch.object(watch, "urlopen", side_effect=[chunked(cut) for _ in range(3)]) as send, \
+                patch.object(watch.time, "sleep"):
+            try:
+                watch.fetch(raw, 2)
+            except watch.IncompleteRead:
+                assert send.call_count == 3
+            else:
+                raise AssertionError("accepted truncated chunked response")
+    with patch.object(watch, "urlopen", side_effect=[chunked(chunks), chunked(chunks + b"0\r\n\r\n")]), \
+            patch.object(watch.time, "sleep") as sleep:
+        assert watch.fetch(raw, 2) == b"[]"
+        sleep.assert_called_once_with(1)
 
     # A short reset is retried. An exhausted quota must fail visibly even
     # with --warn-on-alert, without fetching stale data or leaking credentials.

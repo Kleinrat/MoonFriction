@@ -21,7 +21,11 @@ pub(all) struct TableSchema {
 pub fn parse_table_schema(
   text : String,
 ) -> Result[TableSchema, Array[Diagnostic]] {
-  let original = @json.parse(text, preserve_number_repr=true) catch {
+  let original = @json.parse(
+    text,
+    preserve_number_repr=true,
+    reject_duplicate_keys=true,
+  ) catch {
     _ => return Err([issue("json", "", 0, "", "Invalid JSON table schema")])
   }
   if !(original is Object(_)) {

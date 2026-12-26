@@ -30,7 +30,7 @@ MoonFriction 的批量校验会优先报告字段错误。某条记录出现主�
 
 - 执行 `python scripts/test_schema_impact.py`。Python 的 CSV 读取器独立导入时区记录，SQLite 的长度查询列出全部 34 个逻辑行号。测试逐一核对正反两个方向，并检查取 0、3、100 个样例时的计数。
 - 执行 `moon test --target js`。回归用例在每增加一条记录后，重新运行两次批量校验，用错误行集合核对流式结果。这可发现后到的字段错误使先前主键诊断失效的情况。[回归用例](../src/core/schema_impact_wbtest.mbt)
-- UTF-8 中文字符跨字节块、跨行 CSV、引号未闭合和文件缺失走 CLI 实测。Windows CI 解压实际发布的 ZIP，以自带运行时复验 IANA 案例。[持续集成](../.github/workflows/ci.yml)
+- UTF-8 中文字符跨字节块、跨行 CSV、引号未闭合和文件缺失走 CLI 实测。Windows CI 解压实际发布的 ZIP，以自带运行时复验 IANA 案例。[持续集成](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/.github/workflows/ci.yml)
 
 ## 其他可独立复验的工程结果
 

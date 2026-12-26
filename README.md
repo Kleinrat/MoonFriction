@@ -145,7 +145,7 @@ MoonRainflow 的样例含七条循环记录。第 4 行的起点是 `4`、终点
 
 音乐目录中的引号、逗号和反斜杠可以通过 CSV 方言声明传递。Chinook 示例把 3,503 个曲名与 SQLite 原表逐条比对，改动两条输入后可定位三处关系错误。[三条测站记录的快速示例](examples/escaped-csv) · [曲库复验与支持范围](docs/CSV-EXCHANGE.md)
 
-[仓库发货示例](examples/standard-exchange/README.md)演示 Table Schema 的日期、数值、布尔和键规则，并用 Frictionless Framework 独立验证导出结果。该示例还提供通用 Data Package，包含本地文件分片、内嵌 JSON 和 HTTP(S) 引用。`validate` 可把前两种资源放在同一数据包校验跨表外键。要读取可信 HTTP(S) 资源或远程描述符，可在命令后加上 `--allow-remote`。`inspect-package` 和 `export-package` 提供通用包描述符检查及导出。
+[仓库发货示例](examples/standard-exchange/README.md)演示 Table Schema 的日期、数值、布尔和键规则，并用 Frictionless Framework 独立验证导出结果。该示例还提供通用 Data Package，包含本地文件分片、内嵌 JSON 和 HTTP(S) 引用。`validate` 可把前两种资源放在同一数据包校验跨表外键。要读取可信 HTTP(S) 资源或远程描述符，请在 Node CLI 命令后加上 `--allow-remote`。`inspect-package` 和 `export-package` 提供通用包描述符检查及导出。
 
 ## 独立业务接入示例
 
@@ -155,7 +155,7 @@ MoonRainflow 的样例含七条循环记录。第 4 行的起点是 `4`、终点
 
 ## 运行
 
-需要 MoonBit（`moonc >= 1.0.0-rc1`）和 Node.js 22+。持久化索引命令需要 Node.js 22.13 或更高版本。构建脚本和 CI 都会检查最低编译器版本。本地已用 `moonc 1.0.0-rc1` 通过构建、MoonBit 测试及跨工具验证。
+从源码构建 Node CLI 需要 MoonBit（`moonc >= 1.0.0-rc1`）和 Node.js 22+。SQLite 持久化索引命令需要 Node.js 22.13 或更高版本。构建脚本和 CI 都会检查最低编译器版本。本地已用 `moonc 1.0.0-rc1` 通过构建、MoonBit 测试及跨工具验证。
 
 ```sh
 moon update
@@ -266,7 +266,7 @@ node scripts/cli.mjs validate-stream examples/annotated-csv/schema.json examples
 
 把规则保存为 UTF-8 JSON 文件，例如 `schemas/products.json`，内容为 `{"fields":[{"name":"id","type":"integer"}],"primaryKey":"id"}`。在每个需要它的描述文件中，将对应资源的 `schema` 写成 `"schemas/products.json"`。路径相对于该描述文件所在目录，因此同目录的月报描述文件可以共用这份规则。
 
-命令行的 inspect、validate、validate-json、中文 explain 和 export 都支持这种写法。导出会将规则写入新描述文件，移动导出目录后仍能独立校验。引用仅限包目录内的本地文件，每份最多 16 MiB。纯 MoonBit 接口由调用者提供已内嵌的规则。
+Node CLI 的 inspect、validate、validate-json、中文 explain 和 export 都支持这种写法。导出会将规则写入新描述文件，移动导出目录后仍能独立校验。引用仅限包目录内的本地文件，每份最多 16 MiB。纯 MoonBit 接口由调用者提供已内嵌的规则。
 
 ## JSON 批量行输入
 
@@ -385,7 +385,7 @@ CI 运行 MoonBit 单元测试、中文诊断映射检查、教程命令和独�
 
 从文本及 JSON 数字字面量读取的整数和小数可保留精度。超出普通整数或浮点表示时，逻辑值使用 `BigIntegerValue` 或 `ExactNumberValue`。导出保留原始数据。
 
-批量入口在内存中加载资源，每个源文件限制 16 MiB；大型本地 CSV 可使用 `validate-external`；不作为多用户不可信上传服务使用。
+Node CLI 的批量入口在内存中加载资源，每个源文件限制 16 MiB。大型本地 CSV 可使用 Node 的 `validate-external` 或[原生 `validate --external`](docs/NATIVE-VALIDATION.md)。这些命令适用于本地可信输入。
 
 ## 结构与许可
 

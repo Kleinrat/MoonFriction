@@ -26,7 +26,8 @@ def timed(argv, root):
         return measure(argv, root, 0)
     begin = time.perf_counter_ns()
     p = subprocess.run(argv, cwd=root, timeout=120, capture_output=True, check=True)
-    return json.loads(p.stdout), dict(ms=round((time.perf_counter_ns()-begin)/1e6, 3))
+    elapsed = time.perf_counter_ns() - begin
+    return json.loads(p.stdout), dict(ms=round(elapsed/1e6, 3))
 
 
 def run(root, binary, rounds, materialize, previous):
@@ -34,7 +35,8 @@ def run(root, binary, rounds, materialize, previous):
     data.mkdir()
     programs = {"portable": binary, "index": binary}
     if previous:
-        assert digest(previous.read_bytes()) == ARCHIVE_HASHES[platform.system()]
+        if digest(previous.read_bytes()) != ARCHIVE_HASHES[platform.system()]:
+            raise ValueError("Expected the original v0.44.9 release ZIP for this platform")
         with zipfile.ZipFile(previous) as z:
             old = Path(z.extract("MoonFriction/moonfriction" + (".exe" if os.name == "nt" else ""), root))
         old.chmod(0o755)

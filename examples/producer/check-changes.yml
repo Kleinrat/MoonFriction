@@ -10,19 +10,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          path: incoming
           persist-credentials: false
+      # Keep annotations repository-relative, and never place the trusted
+      # checkout on top of a path supplied by a pull request.
+      - run: test ! -e .moonfriction-base && test ! -L .moonfriction-base
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.sha }}
-          path: previous
+          path: .moonfriction-base
           persist-credentials: false
       - uses: Kleinrat/MoonFriction@v0.45.0
         id: check
         with:
-          baseline: previous/examples/producer/stations.csv
-          csv: incoming/examples/producer/stations.csv
-          schema: previous/examples/producer/stations.schema.json
+          baseline: .moonfriction-base/examples/producer/stations.csv
+          csv: examples/producer/stations.csv
+          schema: .moonfriction-base/examples/producer/stations.schema.json
           fail-on: new
       - uses: actions/upload-artifact@v4
         if: always() && steps.check.outputs.report != ''

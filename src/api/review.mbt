@@ -15,7 +15,7 @@ pub fn open_review_csv(
   name : String,
   dialect : String,
 ) -> CsvSession {
-  let session = open_csv_stream_dialect(schema, name, dialect, 10000)
+  let session = validation_csv_session(schema, name, dialect, 10000, true)
   {
     ..session,
     review: Some({ rows: Map([]), units: 0, schema, dialect, finished: false, }),

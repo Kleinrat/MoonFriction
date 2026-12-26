@@ -147,7 +147,42 @@ async fn report_errors(
 }
 
 ///|
-fn diagnostic_result(e : Json) -> Json {
+/// Preserve the portable resource path in the JSON diagnostic. Editors
+/// resolve relative SARIF URIs from the invocation directory, not the
+/// descriptor's directory. An explicit absolute argument stays absolute.
+fn display_path(origin : String, file : String) -> String {
+  let path = joined(origin, file)
+  let portable = if @path.sep == '\\' {
+    path.replace_all(old="\\", new="/")
+  } else {
+    path
+  }
+  if portable.has_prefix("./") {
+    portable[2:].to_owned()
+  } else {
+    portable
+  }
+}
+
+///|
+fn diagnostic_uri(path : String) -> String {
+  let encoded = path.split("/").map(p => @percent.encode(p)).collect().join("/")
+  if @path.sep == '\\' && path.has_prefix("//") {
+    "file:" + encoded
+  } else if path.has_prefix("/") {
+    "file://" + encoded
+  } else if @path.sep == '\\' && path.length() > 2 && path[1:3] == ":/" {
+    "file:///" +
+    path[:2].to_owned() +
+    "/" +
+    path[3:].split("/").map(p => @percent.encode(p)).collect().join("/")
+  } else {
+    encoded
+  }
+}
+
+///|
+fn diagnostic_result(e : Json, origin : String) -> Json {
   let result : Json = {
     "ruleId": property(e, "code"),
     "level": "error",
@@ -158,7 +193,7 @@ fn diagnostic_result(e : Json) -> Json {
     json_field(e, "source") is Some(source) &&
     json_field(source, "path") is Some(String(path)) &&
     json_field(source, "startLine") is Some(first) {
-    let uri = path.split("/").map(p => @percent.encode(p)).collect().join("/")
+    let uri = diagnostic_uri(display_path(origin, path))
     m["locations"] = [
       {
         "physicalLocation": {
@@ -175,7 +210,7 @@ fn diagnostic_result(e : Json) -> Json {
 }
 
 ///|
-fn render_report(data : Json, format : String) -> String {
+fn render_report(data : Json, format : String, origin : String) -> String {
   if format == "schema" &&
     json_field(data, "ok") is Some(True) &&
     json_field(data, "schema") is Some(schema) {
@@ -190,7 +225,7 @@ fn render_report(data : Json, format : String) -> String {
     @json.to_json(errors.length()),
   )
   if format == "sarif" {
-    let results = errors.map(diagnostic_result)
+    let results = errors.map(e => diagnostic_result(e, origin))
     if count is Number(total, ..) && total > errors.length().to_double() {
       results.push({
         "ruleId": "moonfriction.truncated",
@@ -229,12 +264,20 @@ fn render_report(data : Json, format : String) -> String {
   for e in errors {
     let at = match json_field(e, "source") {
       Some(s) =>
-        property(s, "path") +
+        display_path(origin, property(s, "path")) +
         ":" +
         property(s, "startLine") +
         "-" +
         property(s, "endLine")
-      None => property(e, "resource")
+      None => {
+        let row = property(e, "row")
+        let resource = property(e, "resource")
+        if row != "" && row != "0" {
+          resource + " row " + row
+        } else {
+          resource
+        }
+      }
     }
     let line = at +
       "  " +

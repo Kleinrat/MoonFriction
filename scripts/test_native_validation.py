@@ -333,16 +333,18 @@ def framing(host):
         assert [(e["code"], e["row"]) for e in report["errors"]] == [("row-width", 2), ("row-width", 3)]
 
 
-def formats(host):
+def formats(host, validator=None):
     path = host.put("data/北 站 #1%.csv", 'id,note\nx,"two\nlines"\ny,err\n')
     args = host.package(table(path, dict(fields=[field("id", "integer"), field("note")])))
     host.check(args + ("--format", "json"), 2, limit=0)
     for mode in MODES:
         output = host.call(*args, *mode, "--format", "text", "--max-errors", "1", status=1, text=True)
         assert output.startswith("FAIL") and "errors=2" in output and "shown=1" in output
-        assert path + ":2-3" in output and "type" in output
+        assert "bundle/" + path + ":2-3" in output and "type" in output
         for limit in (0, 1):
             doc = host.call(*args, *mode, "--format", "sarif", "--max-errors", str(limit), status=1)
+            if validator:
+                validator.validate(doc)
             run, = doc["runs"]
             assert doc["version"] == "2.1.0" and run["tool"]["driver"]["name"] == "MoonFriction"
             assert run["properties"] == {"errorCount": 2, "reported": limit}
@@ -352,11 +354,25 @@ def formats(host):
                 item = run["results"][0]
                 assert item["ruleId"] == "type" and item["properties"]["row"] == 1
                 loc = item["locations"][0]["physicalLocation"]
-                assert loc["artifactLocation"]["uri"] == quote(path)
+                assert loc["artifactLocation"]["uri"] == quote("bundle/" + path)
                 assert loc["region"] == {"startLine": 2, "endLine": 3}
+        host.put("schema.json", dict(fields=[field("id", "integer"), field("note")]))
+        for name in ("bundle/" + path, str(host.root / "bundle" / path)):
+            report = host.call("validate-schema", "bundle/schema.json", name, *mode,
+                               "--format", "sarif", status=1)
+            if validator:
+                validator.validate(report)
+            result = report["runs"][0]["results"][0]
+            loc = result["locations"][0]["physicalLocation"]
+            expected = Path(name).as_uri() if Path(name).is_absolute() else quote(name)
+            assert loc["artifactLocation"]["uri"] == expected, (expected, loc)
+            assert result["properties"]["source"] == span(Path(name).name, 2, 3)
     host.put(path, "id,note\n1,valid\n")
     assert host.call(*args, "--format", "text", text=True).startswith("PASS")
-    assert host.call(*args, "--format", "sarif")["runs"][0]["results"] == []
+    passed = host.call(*args, "--format", "sarif")
+    if validator:
+        validator.validate(passed)
+    assert passed["runs"][0]["results"] == []
 
 
 def spill(host):
@@ -392,11 +408,17 @@ def failures(host):
         host.call("validate", "bundle/datapackage.json", status=2)
 
 
-def run(exe):
+def run(exe, schema=None):
+    validator = None
+    if schema:
+        from jsonschema.validators import validator_for
+        data = json.loads(schema.read_bytes())
+        validator = validator_for(data)(data)
     with tempfile.TemporaryDirectory(prefix="mf-validation-") as tmp:
         host = Host(exe, Path(tmp))
-        for case in (infer, constraints, relationships, encodings, bindings, profiles, framing, formats, failures):
+        for case in (infer, constraints, relationships, encodings, bindings, profiles, framing, failures):
             case(host)
+        formats(host, validator)
         stats = spill(host)
         return dict(calls=host.calls, spill=stats)
 
@@ -406,4 +428,6 @@ if __name__ == "__main__":
     parser.add_argument("--binary", type=Path, required=True)
     if not __debug__:
         parser.error("Enable Python assertions")
-    print(json.dumps(run(parser.parse_args().binary.resolve()), sort_keys=True))
+    parser.add_argument("--sarif-schema", type=Path, help="Check reports against the SARIF 2.1.0 schema")
+    options = parser.parse_args()
+    print(json.dumps(run(options.binary.resolve(), options.sarif_schema), sort_keys=True))

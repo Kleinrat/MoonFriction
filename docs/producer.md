@@ -14,7 +14,7 @@ BIN=/path/to/moonfriction
 python3 scripts/test_producer.py --binary "$BIN"
 ```
 
-[复验脚本](../scripts/test_producer.py)只在临时副本中把第二条的经度 `118.75` 误填到纬度列，再恢复为 `32.25`。原生程序同时检查内存模式和 `--external` 模式。Action 以上一轮副本作基线，第一轮与原始副本比较。
+[复验脚本](../scripts/test_producer.py)先核对列名和顺序、类型、必填约束、经纬度范围和主键。随后只在临时副本中把第二条的经度 `118.75` 误填到纬度列，再恢复为 `32.25`。原生程序同时检查内存模式和 `--external` 模式。Action 以上一轮副本作基线，第一轮与原始副本比较。
 
 | 当前副本 | 原生程序两种模式的退出码 | Action 退出码（`fail-on: new`） | Action 报告 |
 | --- | ---: | ---: | --- |
@@ -24,6 +24,12 @@ python3 scripts/test_producer.py --binary "$BIN"
 | 恢复原值 | 0 | 0 | `absent=1` |
 
 两次误填检查都定位到 `maximum`、字段 `lat`、第 2 条数据、物理行 3–4。第三轮的 Action 仍报告 `errors=1`。只拦截新增问题时，检查通过也可能有旧问题。要拦截全部当前错误，可改用 `fail-on: any`。最后一轮的 `absent` 表示旧问题本轮未再出现，本例另用原始字节恢复文件。
+
+## 在自己的仓库检查 PR
+
+将[双检出模板](../examples/producer/check-changes.yml)复制到 `.github/workflows/check-changes.yml`，按仓库目录修改 `csv`、`baseline` 和 `schema`。待审 CSV 的路径从仓库根目录写起。旧 CSV 和规则文件须已存在于目标分支，两条路径都保留 `.moonfriction-base/` 前缀。
+
+工作流按 PR 事件中的 `github.event.pull_request.base.sha` 检出目标分支的对应提交，用其中的规则检查两份 CSV。同一 PR 连续推送时，只要目标分支的基线未变，第一次引入且仍保留的误填就会继续计为 `introduced`。上表第三轮的 `persistent` 来自本地脚本逐轮更新基线。
 
 ## 从上游重新导出
 

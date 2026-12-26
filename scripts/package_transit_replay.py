@@ -1,5 +1,7 @@
 """Bundle the offline transit exercise and verify it from a clean extraction."""
 import argparse
+import re
+from package_docs import markdown
 from pathlib import Path
 import subprocess
 import sys
@@ -15,6 +17,8 @@ def package(destination):
     files = {
         name: ROOT / name for name in [
             "docs/TEMPORAL-POLICY.md", "docs/EVENT-COMPARISON.md", "docs/benchmarks/event-comparison-0.44.8.json",
+            "docs/NATIVE-VALIDATION.md", "docs/DISK-INDEX.md", "docs/benchmarks/native-exchange.json",
+            "docs/benchmarks/native-external-0.45.0.json", "docs/benchmarks/native-index-0.45.0.json",
             "docs/INTEROP.md", "docs/benchmarks/interop-v1.json", "docs/COMPATIBILITY.md", "docs/CONFORMANCE.md",
             "docs/SPILL-MEMORY.md", "docs/benchmarks/spill-memory-0.42.0.json",
             "docs/EXPORT-MEMORY.md", "docs/benchmarks/export-memory-0.41.0.json",
@@ -56,9 +60,13 @@ def package(destination):
         working = Path(temp)
         archive = working / "replay.zip"
         with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
+            version = re.search(r'^version = "([^"]+)"', (ROOT / "moon.mod").read_text(), re.M)[1]
             for name, source in files.items():
-                bundle.write(source, name)
-            bundle.writestr("README.txt", "需要 Node.js 24 和 Python 3.9 或更高版本。\n"
+                if name.endswith(".md"):
+                    bundle.writestr(name, markdown(ROOT, name, files, version))
+                else:
+                    bundle.write(source, name)
+            bundle.writestr("README.txt", "需要 Node.js 24 和 Python 3.9 或更高版本。原生校验请另下载原生包，测站接入和原生基准复跑还需同版本源码。\n"
                             "python3 scripts/replay_score_correction.py 和 python3 scripts/check_grand_prix.py 核对主表、明细和积分表。见 docs/EVENT-AUDIT.md。\n"
                             "python3 scripts/test_csv_lineage.py 核对字段变化、复制差异与下游路径。用法见 docs/CSV-LINEAGE.md。\n"
                             "python3 scripts/holdout.py 复查留出样本。数据与规则见 examples/holdout。\n"

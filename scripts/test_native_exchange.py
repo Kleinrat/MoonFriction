@@ -1,6 +1,6 @@
 """Generated v1 CSV packages across four CLIs and the public MoonBit JS export.
 
-Build the JS API and native binary first. Install frictionless==5.21.0 and
+Build the JS API and native binary first. Use Python 3.12, frictionless==5.21.0 and
 duckdb==1.3.2. Use --output FILE to save results and --replay FILE to re-run
 the reduced witnesses. Pass --baseline-cli PATH for the November regression.
 """
@@ -59,6 +59,12 @@ def columns():
         else:
             raise ValueError(invalid)
         yield scalar(name, values, dict(type="date", format=fmt)), invalid, "type"
+
+    # strptime accepts a space instead of the zero in a one-digit 12-hour clock.
+    # Validate with the independent reader, including an out-of-range mutation.
+    clock = "%I:%M %p"
+    slots = [" 1:30 AM", " 9:05 PM", "12:00 AM", "08:00 PM"]
+    yield scalar("padded-clock", slots, dict(type="time", format=clock)), "13:00 PM", "type"
 
     for name, kind, rule, legal, bad in [
         ("required", "string", True, ["0", "无", "ok"], ""),
@@ -190,6 +196,9 @@ def reference(manifest):
     import frictionless
 
     check(version("frictionless") == PINS["frictionless"], version("frictionless"))
+    # Only the reference process must be on Python 3.12 (older interpreters
+    # rejected space padding for %I). The main driver can use another version.
+    check(datetime.strptime(" 9:05 PM", "%I:%M %p").hour == 21, "Use Python 3.12 for the reference")
     tables = json.loads(Path(manifest).read_bytes())["resources"]
     report = frictionless.Package(str(manifest)).validate().to_descriptor()
     check(not report["errors"] and len(report["tasks"]) == len(tables), report)

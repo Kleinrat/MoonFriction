@@ -7,6 +7,7 @@
 - 外存校验按需投影、分区和归并键值，支持完整 JSONL 诊断。[一千万行测试](docs/benchmarks/native-external-0.45.0.json)按原始 CSV 行号和独立 SQLite 结果逐项核对。
 - [五条校验路径](docs/benchmarks/native-exchange.json)与外部工具对照，记录已知差异、自动缩减反例并支持重放。
 - [GitHub Action](docs/ROW-RULES-CI.md)能区分新增、延续及消失的异常。[独立导出实验](docs/producer.md)保留模板与可重跑输入。公开数据监测收到截断的下载时，丢弃残缺响应并有限重试。
+- 修复显式 12 小时制格式对空格补位小时的误拒。SARIF 现在保留调用时指定的相对目录，绝对路径转换为文件 URI。写出完整诊断时，重新读取临时文件并核对内容后才安装到新位置。
 
 ## 0.44.9 — 2026-12-25
 

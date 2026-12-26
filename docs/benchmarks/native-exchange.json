@@ -40,6 +40,10 @@
       "rows": 5
     },
     {
+      "case": "padded-clock",
+      "rows": 4
+    },
+    {
       "case": "string-required",
       "rows": 3
     },
@@ -206,6 +210,24 @@
           "path": "rows.csv",
           "startLine": 6,
           "endLine": 6
+        }
+      }
+    },
+    {
+      "case": "padded-clock/type",
+      "change": {
+        "before": "08:00 PM",
+        "after": "13:00 PM"
+      },
+      "error": {
+        "code": "type",
+        "resource": "items",
+        "field": "值",
+        "row": 4,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 5,
+          "endLine": 5
         }
       }
     },
@@ -781,10 +803,10 @@
     }
   ],
   "unexpected": [],
-  "inputs_sha256": "b822ea2df6f8a39cab530839cae1490aed3bf9b4f130eab4529cf20255674b29",
+  "inputs_sha256": "04f693de38a418586364c4129a9d0e70960b026a1c2bc76adb5e788da9885dfd",
   "summary": {
-    "valid": 21,
-    "mutations": 23,
+    "valid": 22,
+    "mutations": 24,
     "policy_differences": 7,
     "sql": 6,
     "unexpected": 0

@@ -1,5 +1,6 @@
 """Compile the standalone MoonBit host with local sources or check its published dependency."""
 import argparse
+from package_docs import markdown
 import hashlib
 import json
 from pathlib import Path
@@ -113,7 +114,8 @@ def package(work, dest, registry):
             info = zipfile.ZipInfo("MoonFriction/" + key)
             info.create_system = 3
             info.external_attr = (0o100755 if key == name else 0o100644) << 16
-            out.writestr(info, source.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+            payload = markdown(ROOT, key, files, release).encode() if key.endswith(".md") else source.read_bytes()
+            out.writestr(info, payload, compress_type=zipfile.ZIP_DEFLATED)
     print(json.dumps({"archive": output.name, "files": len(files), "platform": label, "version": release,
                       "sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
                       "library": "registry" if registry else "source", "dependencies": DEPENDENCIES}))

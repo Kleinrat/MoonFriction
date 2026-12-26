@@ -7,6 +7,8 @@ priv struct IndexSelection {
   changes : Map[String, String]
   mut changed : Int32
   mut proof : @core.ShardProof?
+  mut inspected : Int32
+  mut inventory_bytes : Int32
 }
 
 ///|
@@ -19,6 +21,12 @@ async fn DiskIndex::select(
   query : IndexSelection,
 ) -> PageRow {
   let rows = self.read(page, level, slot)
+  if level == 1 {
+    query.inspected += rows.length()
+    for row in rows {
+      query.inventory_bytes += inventory_entry_bytes(row.0)
+    }
+  }
   let limits = rows.map(row => @utf8.encode(row.0))
   let groups : Map[Int32, Array[String]] = Map([])
   let mut changed = false
@@ -269,8 +277,16 @@ async fn process_index(
     changes,
     changed: 0,
     proof: None,
+    inspected: 0,
+    inventory_bytes: inventory_base_bytes(head.revision),
   }
   let page = index.select(head.page(), head.height(), 0, names, query)
+  if query.inspected == head.count {
+    ensure(
+      query.inventory_bytes == head.json_bytes,
+      "Index portable byte count mismatch",
+    )
+  }
   let mut errors = 0
   let mismatches = []
   for name in names {

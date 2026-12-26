@@ -45,9 +45,25 @@ async fn Journal::drain(self : Journal) -> Unit {
 }
 
 ///|
+/// Digest the intended output as it is produced. A write offset can survive
+/// a partial truncation, so a final length check alone cannot detect holes.
+priv struct DiagnosticSink {
+  file : @fs.File
+  digest : @sha256.Digest
+}
+
+///|
+async fn DiagnosticSink::write(self : DiagnosticSink, data : Bytes) -> Unit {
+  self.file.write(data)
+  for byte in data {
+    self.digest.write(byte)
+  }
+}
+
+///|
 async fn install_diagnostics(
   target : String,
-  write : async (@fs.File) -> Unit,
+  write : async (DiagnosticSink) -> Unit,
 ) -> Unit {
   let name = @path.Path(target).basename().to_owned()
   ensure(
@@ -65,6 +81,7 @@ async fn install_diagnostics(
   @fs.mkdir(tmp, permission=0o700, allow_existing=false)
   defer @fs.remove(tmp, recursive=true, allow_missing=true)
   let file = joined(tmp, "complete.jsonl")
+  let digest = @sha256.Digest::new()
   {
     let out = @fs.open(
       file,
@@ -74,9 +91,16 @@ async fn install_diagnostics(
       sync=NoSync,
     )
     defer out.close()
-    write(out)
+    write({ file: out, digest, })
     out.sync()
   }
+  let delivery = Delivery::open(tmp)
+  let checksum = delivery.hash("complete.jsonl")
+  delivery.finish()
+  ensure(
+    checksum == digest.check_sum(),
+    "Incomplete or changed JSON Lines file",
+  )
   @fs.rename(file, joined(folder, name), replace=false)
 }
 
@@ -84,7 +108,7 @@ async fn install_diagnostics(
 async fn Findings::replay(
   self : Findings,
   run : SortedRun,
-  target : @fs.File?,
+  target : DiagnosticSink?,
   expected : Int64,
 ) -> Array[Json] {
   let file = @fs.open(run.path, mode=ReadOnly)
@@ -150,7 +174,7 @@ async fn Findings::replay(
     }
     ensure(
       eligible == expected &&
-      out.size() == output_bytes + tail.length().to_int64(),
+      out.file.size() == output_bytes + tail.length().to_int64(),
       "Incomplete JSON Lines file",
     )
   }

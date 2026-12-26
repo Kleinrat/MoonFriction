@@ -449,9 +449,20 @@ async fn check_membership(
   }
   shape(input, ["count", "revision", "index", "siblings"], "Membership proof")
   let proof : @core.ShardProof = @json.from_json(input)
+  ensure(
+    !file.has_suffix("/") && (@path.sep != '\\' || !file.has_suffix("\\")),
+    "Expected a file without a trailing separator",
+  )
   let delivery = Delivery::open(directory(file))
   let physical = @path.Path(file).basename().to_owned()
-  let hash = delivery.hash(physical)
+  // The proof binds a relative inventory name, but the caller may have
+  // copied the physical file elsewhere. A POSIX basename containing a colon
+  // need not be a URI. Retain spelling, containment and regular-file checks.
+  ensure(
+    component_ok(physical) && delivery.list(delivery.base).contains(physical),
+    "Unknown or differently spelled file: " + physical,
+  )
+  let hash = delivery.hash_into(physical, joined(delivery.base, physical), None)
   delivery.finish()
   ensure(
     proof.verify(name, hash, expected, sha),

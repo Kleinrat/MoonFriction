@@ -44,6 +44,39 @@ def save(path, value):
     path.write_bytes((json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode())
 
 
+class _ChunkLines:
+    """Let http.client decode chunks, but require CRLF even on the final trailer line."""
+
+    def __init__(self, stream):
+        self.stream = stream
+
+    def __getattr__(self, name):
+        return getattr(self.stream, name)
+
+    def readline(self, *args):
+        line = self.stream.readline(*args)
+        # HTTPResponse otherwise accepts EOF immediately after the zero chunk.
+        if not line.endswith(b"\r\n"):
+            raise IncompleteRead(b"")
+        return line
+
+
+def response_length(response, url):
+    check(response.status == 200 and "Content-Range" not in response.headers,
+          f"expected a full HTTP 200 response for {url}")
+    lengths = response.headers.get_all("Content-Length", [])
+    encodings = response.headers.get_all("Transfer-Encoding", [])
+    if encodings:
+        check(not lengths and len(encodings) == 1 and encodings[0].lower() == "chunked" and response.chunked,
+              f"ambiguous or unsupported transfer encoding for {url}")
+        response.fp = _ChunkLines(response.fp)
+        return None
+    # With only EOF delimiting the body, a cut at a CSV row boundary looks valid.
+    check(len(lengths) == 1 and re.fullmatch(r"[0-9]+", lengths[0].strip()),
+          f"missing or ambiguous Content-Length for {url}")
+    return int(lengths[0])
+
+
 def fetch(url, limit, *, api_token=None):
     request = Request(url, headers={"User-Agent": "MoonFriction-Public-Watch"})
     if url == COMMITS and api_token:
@@ -53,10 +86,11 @@ def fetch(url, limit, *, api_token=None):
         delay = 2 ** attempt
         try:
             with urlopen(request, timeout=90) as response:
+                size = response_length(response, url)
+                check(size is None or size <= limit, f"oversized response for {url}")
                 data = response.read(limit + 1)
-                check(len(data) <= limit, f"empty or oversized response for {url}")
-                size = response.headers.get("Content-Length")
-                if not data or (size is not None and len(data) != int(size)):
+                check(len(data) <= limit, f"oversized response for {url}")
+                if not data or (size is not None and len(data) != size):
                     # A bounded read can end early without raising IncompleteRead.
                     # Discard the partial content and retry the same revision.
                     if attempt == 2:

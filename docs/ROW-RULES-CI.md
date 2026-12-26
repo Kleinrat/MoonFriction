@@ -29,15 +29,15 @@ Action 使用 GitHub runner 的 Node.js 24 和随版本提交的 MoonBit 编译�
 ```yaml
 - uses: Kleinrat/MoonFriction@v0.45.0
   with:
-    csv: incoming/examples/producer/stations.csv
-    baseline: previous/examples/producer/stations.csv
-    schema: previous/examples/producer/stations.schema.json
+    csv: examples/producer/stations.csv
+    baseline: .moonfriction-base/examples/producer/stations.csv
+    schema: .moonfriction-base/examples/producer/stations.schema.json
     fail-on: new
 ```
 
-`fail-on` 默认 `any`。`new` 需要不同的基线文件，返回新增、延续、消失三种计数及精简报告。两份表按解析后的整行有序单元格、错误码、字段与诊断消息逐项匹配，并保留重复次数。移动同一行不会新增错误，改动任意单元格可能产生一项消失和一项新增。消失可能来自删除，不能证明数据已修复。最多标注 10 条当前异常，报告省略原始行值与消息。
+`fail-on` 默认 `any`。`new` 需要不同的基线文件，返回新增、延续、消失三种计数及精简报告。两份表按解析后的整行有序单元格、错误码、字段与诊断消息逐项匹配，并保留重复次数。无关行的插入或删除通常不改变已有错误。重复键按首次出现之后的记录标注，调换同键且其他字段不同的行可能改变诊断归属，改动任意单元格可能产生一项消失和一项新增。消失可能来自删除，不能证明数据已修复。最多标注 10 条当前异常，报告省略原始行值与消息。
 
-每边最多 10,000 个诊断，异常行保留上限为 4 Mi 个 UTF-16 码元，单记录上限为 1 Mi 个码元。超出比较限制或读取失败时不返回通过。主键和唯一性检查仍需保存相应集合。仅需要当期结果时可省略基线。
+每边最多 10,000 个诊断，异常行保留上限为 4 Mi 个 UTF-16 码元，单记录上限为 1 Mi 个 Unicode 标量，计入读取到的 CSV 语法字符。超出比较限制或读取失败时不返回通过。主键和唯一性检查仍需保存相应集合。比较时独立追踪能解析的主键，其他列出错不会遮蔽重复或空主键。无法解析的主键仅报告类型错误。仅需要当期结果时可省略基线。
 
 ## 同一份检查的三次运行
 

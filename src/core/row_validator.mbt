@@ -68,6 +68,7 @@ struct RowValidator {
   positions : Array[Int32]
   unique_seen : Array[SeenIndex[Cell]?]
   keys : SeenIndex[Array[Cell]]
+  independent_keys : Bool
   mut unique_origin : (Int32, Int32)?
   mut key_origin : (Int32, Int32)?
   field_errors : ErrorSample
@@ -88,12 +89,33 @@ pub fn RowValidator::new(
 }
 
 ///|
+/// Compare complete CSV finding sets, including null and duplicate primary
+/// keys even when an unrelated field or row failed validation. An uncastable
+/// key is diagnosed by its type error and does not invent a null or a match.
+pub fn RowValidator::for_review(
+  name : String,
+  schema : TableSchema,
+  header : Array[String],
+  max_errors~ : Int32 = 100,
+) -> Result[RowValidator, Array[Diagnostic]] {
+  RowValidator::create(
+    name,
+    schema,
+    header,
+    max_errors,
+    false,
+    independent_keys=true,
+  )
+}
+
+///|
 fn RowValidator::create(
   name : String,
   schema : TableSchema,
   header : Array[String],
   max_errors : Int32,
   locate_duplicates : Bool,
+  independent_keys~ : Bool = false,
 ) -> Result[RowValidator, Array[Diagnostic]] {
   let errors = []
   check_field_definitions(name, schema.fields, errors)
@@ -154,6 +176,7 @@ fn RowValidator::create(
       }
     }),
     keys: SeenIndex::new(locate_duplicates),
+    independent_keys,
     unique_origin: None,
     key_origin: None,
     field_errors: { limit: max_errors, latest: None, count: 0, errors: [], },
@@ -243,9 +266,13 @@ fn RowValidator::consume(
   }
   let cells = []
   let errors = []
+  let mut bad_key = false
   for i, f in self.fields {
     match cast(i, f) {
       Err(message) => {
+        if self.independent_keys && self.positions.contains(i) {
+          bad_key = true
+        }
         errors.push(issue("type", self.name, self.rows, f.name, message))
         cells.push(Missing)
       }
@@ -272,11 +299,22 @@ fn RowValidator::consume(
   for error in errors {
     self.field_errors.record(error)
   }
-  // Match batch semantics: key diagnostics apply only if every row passed field validation.
-  if self.field_errors.count == 0 && !self.positions.is_empty() {
+  // Existing batch and stream users keep field-first diagnostics. Reviews
+  // use one shared sample/count so their completeness check covers both.
+  if !self.positions.is_empty() &&
+    (if self.independent_keys {
+      !bad_key
+    } else {
+      self.field_errors.count == 0
+    }) {
+    let sink = if self.independent_keys {
+      self.field_errors
+    } else {
+      self.key_errors
+    }
     let key = self.positions.map(i => cells[i])
     if key.contains(Missing) {
-      self.key_errors.record(
+      sink.record(
         issue(
           "primary-key-null",
           self.name,
@@ -291,7 +329,7 @@ fn RowValidator::consume(
         return
       }
       self.key_origin = origin
-      self.key_errors.record(
+      sink.record(
         issue(
           "primary-key-duplicate",
           self.name,

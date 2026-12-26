@@ -1,5 +1,6 @@
 """Build the offline Windows x64 CLI with the exact Node runtime used to test it."""
 import argparse
+from package_docs import markdown
 import json
 import os
 from pathlib import Path
@@ -84,7 +85,13 @@ def build(out):
     archive = out / f"MoonFriction-{version}-windows-x64.zip"
     with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
         for name, path in files.items():
-            bundle.write(path, "MoonFriction/" + name)
+            if name.endswith(".md"):
+                text = markdown(ROOT, name, files, version)
+                if name == "README.md":
+                    text = "本压缩包自带 Node，请从下方 `.cmd` 命令开始。\n\n" + text
+                bundle.writestr("MoonFriction/" + name, text)
+            else:
+                bundle.write(path, "MoonFriction/" + name)
         bundle.writestr("MoonFriction/moonfriction.cmd", launcher.format(script="cli.mjs"))
         bundle.writestr("MoonFriction/shard-integrity.cmd", launcher.format(script="shard-integrity.mjs"))
         bundle.writestr("MoonFriction/runtime/LICENSE", notices)

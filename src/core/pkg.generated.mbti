@@ -1238,6 +1238,7 @@ pub fn RowValidator::error_sample(Self) -> ErrorSample
 pub fn RowValidator::feed(Self, Array[String]) -> Unit
 pub fn RowValidator::feed_json(Self, @json.Json) -> Unit
 pub fn RowValidator::finish(Self) -> RowSummary
+pub fn RowValidator::for_review(String, TableSchema, Array[String], max_errors? : Int32) -> Result[Self, Array[Diagnostic]]
 pub fn RowValidator::new(String, TableSchema, Array[String], max_errors? : Int32) -> Result[Self, Array[Diagnostic]]
 
 #derive(@debug.Debug, @json.ToJson)

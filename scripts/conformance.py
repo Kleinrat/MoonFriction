@@ -86,6 +86,7 @@ def generate():
                            stdout=subprocess.PIPE, check=True)
     executed = suite.stdout + paths.stdout
     lines = [f"# MoonFriction {version} 符合性实测报告", "",
+             '[跨宿主对照与复验命令](NATIVE-VALIDATION.md#复核一致性与历史失败) · [逐项判定和缩减样例](benchmarks/native-exchange.json)。这组对照覆盖本地 UTF-8 CSV、内联 schema 与方言。外部 JSON、远程获取、自定义 profile 不在这组差分的覆盖范围内。', "",
              "[七个保留差异与可选导入策略](INTEROP.md)分别记录默认判定和显式处理结果。[时间约定](TEMPORAL-POLICY.md)单独验证键值与诊断。", "",
              "下表列出实际运行的用例。结果只适用于列出的输入。完整范围及待验证条款见[兼容性记录](COMPATIBILITY.md)。", "",
              "| 条款 | 复验数据 | 对照工具 | 结果 |", "|---|---|---|---|"]

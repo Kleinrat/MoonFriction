@@ -1,5 +1,6 @@
 """Fresh-process, same-input comparison for portable CSV and shard operations."""
 import argparse
+from collections import Counter
 from hashlib import sha256
 import json
 import os
@@ -15,11 +16,21 @@ import time
 import benchmark_lineage
 from test_native import reference
 
+if not __debug__:
+    raise RuntimeError("These benchmarks require assertions. Run without -O or PYTHONOPTIMIZE.")
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def measure(command, work, status):
-    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+    # Linux wait4 can retain the Python parent's resident high-water mark
+    # at fork. Launch the actual workload from a small, fresh time process.
+    # Keep time outside stderr so expected validation failures stay readable.
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err, tempfile.TemporaryDirectory() as measurement:
+        rss_file = Path(measurement) / "peak-kib"
+        linux = sys.platform == "linux"
+        if linux:
+            command = ["/usr/bin/time", "-q", "-f", "%M", "-o", rss_file, "--", *command]
         begin = time.perf_counter_ns()
         process = subprocess.Popen(command, stdout=out, stderr=err, cwd=work)
         _, result, usage = os.wait4(process.pid, 0)
@@ -29,7 +40,12 @@ def measure(command, work, status):
         out.seek(0)
         if process.returncode != status:
             raise RuntimeError((command, process.returncode, err.read(500), out.read(500)))
-        rss = usage.ru_maxrss / (1048576 if sys.platform == "darwin" else 1024)
+        if linux:
+            rss = int(rss_file.read_text().strip()) / 1024
+            if rss <= 0:
+                raise RuntimeError("GNU time did not report peak RSS")
+        else:
+            rss = usage.ru_maxrss / (1048576 if sys.platform == "darwin" else 1024)
         return json.load(out), dict(ms=round(elapsed, 3), rss_mib=round(rss, 3))
 
 
@@ -63,13 +79,23 @@ def run(exe, size, chunks, rounds):
             for table in ["orders", "prior", "today", "invoices"]:
                 cols = {"orders": "id,region,product,quote", "invoices": "inv,ord,total"}.get(table, "city,sku,price")
                 benchmark_lineage.load(db, root, table, cols)
-            stale = dict(db.execute("""SELECT o.id, o.lo FROM orders o JOIN today a ON a.city=o.region
-                                   AND o.product=a.sku JOIN prior b ON a.city=b.city AND a.sku=b.sku
-                                   WHERE o.quote=b.price AND a.price<>o.quote"""))
-            bills = set(r[0] for r in db.execute("""SELECT i.inv FROM invoices i JOIN orders o
-                                  ON i.ord=o.id JOIN today a ON o.region=a.city AND o.product=a.sku
-                                  JOIN prior b ON a.city=b.city AND a.sku=b.sku
-                                  WHERE o.quote=b.price AND a.price<>o.quote"""))
+            db.execute("""CREATE TEMP TABLE stale AS
+                          SELECT o.id, o.lo, o.hi, a.city, a.sku FROM orders o
+                          JOIN today a ON a.city=o.region AND a.sku=o.product
+                          JOIN prior b ON a.city=b.city AND a.sku=b.sku
+                          WHERE o.quote=b.price AND a.price<>o.quote""")
+            stale = db.execute("SELECT id, lo, hi, city, sku FROM stale").fetchall()
+            bills = db.execute("""SELECT i.inv, i.lo, i.hi, o.id, o.city, o.sku
+                                  FROM invoices i JOIN stale o ON i.ord=o.id""").fetchall()
+        expected = Counter()
+        for order, lo, hi, city, sku in stale:
+            path = (("catalog", city, sku), ("orders", order))
+            expected["direct_mismatch", 1, lo, hi, path] += 1
+        # Each invoice is reachable from both the order and the changed catalog entry.
+        for invoice, lo, hi, order, city, sku in bills:
+            path = (("catalog", city, sku), ("orders", order), ("invoices", invoice))
+            expected["potential_downstream", 1, lo, hi, path[1:]] += 1
+            expected["potential_downstream", 2, lo, hi, path] += 1
         measurements = {}
         signature = {}
         def pair(task, index, args, status, *, shard=False):
@@ -100,17 +126,19 @@ def run(exe, size, chunks, rounds):
             assert result["unchanged"] == size-1 and result["changed"][0]["new_lines"] == [2, 3]
             assert result["changed"][0]["fields"] == [dict(field="quote", before="10", after="15")]
             report = pair("lineage", i, lambda _: ["lineage", "plan.json"], 1)
-            actual, impacts = {}, set()
+            actual = Counter()
             for origin in report["roots"]:
                 for target in origin["affected"]:
-                    cell = report["cells"][target["target"]]["record"]
-                    if target["kind"] == "direct_mismatch":
-                        assert cell["table"] == "orders"
-                        actual[cell["key"][0]] = cell["new_lines"][0]
-                    else:
-                        assert cell["table"] == "invoices"
-                        impacts.add(cell["key"][0])
-            assert actual == stale and impacts == bills
+                    indices = [step["cell"] for step in target["path"]]
+                    assert len(indices) == target["hops"] + 1
+                    assert all(type(index) is int and 0 <= index < len(report["cells"]) for index in indices)
+                    assert indices[0] == origin["cell"] and indices[-1] == target["target"]
+                    records = [report["cells"][index]["record"] for index in indices]
+                    path = tuple((record["table"], *record["key"]) for record in records)
+                    assert records[-1]["old_lines"] == records[-1]["new_lines"], records[-1]
+                    lo, hi = records[-1]["new_lines"]
+                    actual[target["kind"], target["hops"], lo, hi, path] += 1
+            assert actual == expected, (expected - actual, actual - expected)
             for path in edits:
                 index = int(path.split("-")[-1])
                 (folder / path).write_bytes(index.to_bytes(4, "big") * 8192)

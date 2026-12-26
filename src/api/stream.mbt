@@ -22,6 +22,7 @@ struct CsvSession {
   projection : DiskProjection?
   group_counts : CsvGroupCounts?
   mut projected : ProjectedColumns?
+  disk_columns : Array[Bool]?
   lookup : LookupInput?
   header : Array[String]
   name : String
@@ -38,6 +39,7 @@ struct CsvSession {
   mut after_escape_pair : Bool
   mut content_break : Char?
   samples : Map[Int32, (Int32, Int32)]
+  review : SampleRecords?
   mut after_cr : Bool
   mut rows : Int32
   mut fatal : Array[@core.Diagnostic]
@@ -119,6 +121,7 @@ fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
     projection: None,
     group_counts: None,
     projected: None,
+    disk_columns: None,
     lookup: None,
     impact: None,
     header: [],
@@ -140,6 +143,7 @@ fn new_csv_session(name : String, dialect_json : String) -> CsvSession {
     after_escape_pair: false,
     content_break: None,
     samples: Map([]),
+    review: None,
     after_cr: false,
     rows: 0,
     fatal: [],
@@ -269,7 +273,20 @@ fn CsvSession::commit_record(self : CsvSession) -> Unit {
       })
     }
     self.saw_header = true
+    if self.disk_columns is Some(mask) {
+      self.select_external_columns(mask)
+    }
   } else {
+    if self.rows == 2147483647 ||
+      self.line <= 0 ||
+      self.first_line <= 0 ||
+      self.line < self.first_line {
+      self.error(
+        "CSV exceeds the 32-bit row or physical line limit",
+        code="input",
+      )
+      return
+    }
     self.rows += 1
     match self.visit {
       Some(visit) => visit(self.record, self.rows, self.first_line, self.line)
@@ -277,6 +294,19 @@ fn CsvSession::commit_record(self : CsvSession) -> Unit {
         self.validator.unwrap().feed(self.record)
         if self.validator.unwrap().current_row_sampled() {
           self.samples[self.rows] = (self.first_line, self.line)
+          if self.review is Some(records) {
+            for cell in self.record {
+              records.units += cell.length() + 1
+              if records.units > 4194304 {
+                self.error(
+                  "Comparison exceeds the retained record budget. Split the input or review it manually.",
+                  code="input",
+                )
+                return
+              }
+            }
+            records.rows[self.rows] = self.record
+          }
         }
       }
     }
@@ -302,6 +332,10 @@ pub fn push_csv_chunk(session : CsvSession, text : String) -> Bool {
   if !session.fatal.is_empty() {
     return false
   }
+  if session.review is Some(review) && review.finished {
+    session.error("Cannot append after comparison input finished", code="input")
+    return false
+  }
   if session.token_reader is Some(reader) {
     return session.read_tokens(reader, text, false)
   }
@@ -315,7 +349,8 @@ pub fn push_csv_chunk(session : CsvSession, text : String) -> Bool {
   }
   if session.lookup is Some(_) ||
     session.group_counts is Some(_) ||
-    session.scan_columns is Some(_) {
+    session.scan_columns is Some(_) ||
+    session.disk_columns is Some(_) {
     return session.push_projected_chunk(text)
   }
   session.push_csv_chars(text[:])
@@ -381,7 +416,13 @@ fn CsvSession::push_csv_chars(session : CsvSession, text : StringView) -> Bool {
     if session.record_limit > 0 {
       session.record_size += 1
       if session.record_size > session.record_limit {
-        session.error("CSV record exceeds the configured external sort buffer")
+        session.error(
+          if session.review is Some(_) {
+            "CSV record exceeds the comparison limit"
+          } else {
+            "CSV record exceeds the configured external sort buffer"
+          },
+        )
         return false
       }
     }
@@ -470,6 +511,12 @@ fn CsvSession::push_csv_chars(session : CsvSession, text : StringView) -> Bool {
 ///|
 #export_name("finish_csv_stream")
 pub fn finish_csv_stream(session : CsvSession) -> String {
+  if session.review is Some(review) {
+    if review.finished {
+      session.error("Comparison input already finished", code="input")
+    }
+    review.finished = true
+  }
   let at_boundary = match session.token_reader {
     Some(reader) => {
       if session.fatal.is_empty() {

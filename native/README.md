@@ -2,6 +2,23 @@
 
 从压缩包解压后打开终端，进入含有 `moonfriction` 和 `examples` 的目录。运行示例无需安装 MoonBit、Node.js、Python 或联网。Windows 在 PowerShell 中将下面的 `./moonfriction` 换成 `.\moonfriction.exe`。Linux 和 macOS 如果解压工具没有保留执行权限，可运行 `chmod +x ./moonfriction`。
 
+## 先跑一次完整回放
+
+```sh
+./moonfriction replay
+```
+
+输出含 `"ok":true` 和 `"complete":true`，表示程序识别了订单 102 的无效商品引用，复核了文件交付，验证了站点表及一场真实比赛的比分更正。案例只在临时目录中改动副本。业务规则与文件回执分别判定，文件内容被批准后仍可能违反外键。
+
+```sh
+./moonfriction validate examples/shop/datapackage.json --format text
+./moonfriction validate-schema examples/producer/stations.schema.json examples/producer/stations.csv
+./moonfriction infer examples/producer/stations.csv
+./moonfriction validate examples/shop/datapackage.json --external --memory-mib 4 --partitions 4
+```
+
+换为自己的文件时，先看 [格式、限制及诊断](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/docs/NATIVE-VALIDATION.md)。外存校验可通过 `--errors-jsonl` 将全部问题写入一个新文件，`--max-errors` 只限制摘要数量。
+
 ## 先对照两份赛果
 
 ```sh
@@ -58,11 +75,11 @@
 ./moonfriction csv diff examples/holdout/delivery/before-runways.csv examples/holdout/delivery/after-runways.csv --key id
 ```
 
-两份跑道表节选都是 876 字节。按 `id` 比较可找到 7 条修改，合计 21 个字段。比如第 2 行的 `308751`，`le_heading_degT` 从 57 变为 43。节选保留了 OurAirports 2026 年 11 月 17 日、18 日的全部跑道改动，原表行号记录在同目录的 `extracts.json`。可在[完整回放](https://github.com/Kleinrat/MoonFriction/blob/v0.44.9/docs/DELIVERY-REPLAY.md)中验证为何按字节数选择文件会漏掉这次变化。上游数据为公共领域，漏报情境由本项目模拟。
+两份跑道表节选都是 876 字节。按 `id` 比较可找到 7 条修改，合计 21 个字段。比如第 2 行的 `308751`，`le_heading_degT` 从 57 变为 43。节选保留了 OurAirports 2026 年 11 月 17 日、18 日的全部跑道改动，原表行号记录在同目录的 `extracts.json`。可在[完整回放](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/docs/DELIVERY-REPLAY.md)中验证为何按字节数选择文件会漏掉这次变化。上游数据为公共领域，漏报情境由本项目模拟。
 
 ## 适用范围
 
-CSV 采用 UTF-8 和逗号分隔。内存模式每文件最多 16 MiB，每次最多 64 MiB，计划最多 1 MiB。分片内容按块读取，清单使用内存。完整数据包校验、大表外存模式及 SQLite 持久化请用 [完整项目](https://github.com/Kleinrat/MoonFriction)。更多限制及编译说明见 [原生工具指南](https://github.com/Kleinrat/MoonFriction/blob/v0.44.9/docs/NATIVE-CLI.md)。
+`csv` 系列比较命令使用 UTF-8 和逗号分隔，每文件最多 16 MiB，每次最多 64 MiB，计划最多 1 MiB。大表校验用 `validate --external`。经常更新同一组文件时可用 [分片磁盘索引](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/docs/DISK-INDEX.md)。更多限制及编译说明见 [原生工具指南](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/docs/NATIVE-CLI.md)。
 
 ## 比较两次交付
 

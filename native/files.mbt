@@ -51,9 +51,10 @@ fn component_ok(part : String) -> Bool {
 fn local_parts(
   relative : String,
   strict~ : Bool,
+  granted~ : Bool = false,
 ) -> Array[String] raise HostError {
   ensure(
-    @core.safe_resource_path(relative),
+    granted || @core.safe_resource_path(relative),
     "Unsafe relative path: " + relative,
   )
   let names = []
@@ -72,8 +73,19 @@ fn local_parts(
 ///|
 /// Read only regular local files. Parent components are checked individually
 /// so a directory symlink cannot make the final file appear harmless.
-async fn contained(base : String, relative : String) -> String {
-  let parts = local_parts(relative, strict=false)
+async fn contained(
+  base : String,
+  relative : String,
+  bindings~ : Map[String, String] = Map([]),
+) -> String {
+  // Only bind_hidden_files may create these aliases. An input descriptor
+  // cannot authorize its own hidden directory.
+  let granted = bindings.get(relative)
+  let parts = local_parts(
+    granted.unwrap_or(relative),
+    strict=false,
+    granted=granted is Some(_),
+  )
   let mut full = base
   for i, name in parts {
     full = joined(full, name)

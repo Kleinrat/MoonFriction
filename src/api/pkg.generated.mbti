@@ -103,6 +103,8 @@ pub fn open_disk_csv(DiskPlan, Int32, Int32, Int32, String, Int32, (String) -> U
 
 pub fn open_disk_plan(String) -> DiskPlan
 
+pub fn open_external_part(@core.ExternalPlan, Int32, Int32, Int32, String, Int32, (String) -> Unit, (Int32, @core.Diagnostic, Int32, Int32) -> Unit) -> CsvSession
+
 pub fn open_group_count_csv(String, String) -> CsvSession
 
 pub fn open_lookup_csv(String, String) -> LookupCsv
@@ -118,6 +120,8 @@ pub fn open_reconcile_export(String, String, Bool, String, String, String, (Stri
 pub fn open_reconcile_master(String, String, Int32, Bool) -> CsvSession
 
 pub fn open_record_scan(String, Int32, (FixedArray[String]) -> Unit, (FixedArray[String], Int32, Int32, Int32) -> Unit) -> CsvSession
+
+pub fn open_review_csv(String, String, String) -> CsvSession
 
 pub fn open_schema_impact_csv(String, String, String, String, Int32) -> CsvSession
 
@@ -140,6 +144,8 @@ pub fn reference_impact_json(LookupCsv, LookupCsv, LookupCsv, LookupCsv, String,
 pub fn relationship_plan_json(String, String, String, String, String) -> String
 
 pub fn reusable_rows(Int32, Int32, Int32, Int32, Bool) -> Int32
+
+pub fn review_csv_delta(CsvSession, CsvSession) -> String
 
 pub fn row_change_limit(Int32) -> Int32
 
@@ -180,6 +186,8 @@ pub fn validate_manifest_external_record(@core.ManifestExternalProjection, Fixed
 pub fn validate_mixed_json(String, String) -> String
 
 pub fn validate_profiled_tables_json(String, String, String, String) -> String
+
+pub fn validate_resolved_tables(@core.Descriptor, Array[@core.TabularResourceInput], analyze? : Bool) -> String
 
 pub fn verify_csv_manifest_json(String, String) -> String
 

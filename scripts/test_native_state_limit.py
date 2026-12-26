@@ -41,17 +41,32 @@ def run(exe):
             state = root / "base.json"
             state.write_bytes(before)
             plan = put(root / "changes.json", dict(base=reference(values, 9)[1], files=[["A", new]]))
+            cache = root / ("cache" + str(extra))
+            base = reference(values, 9)[1]
+            index = execute([exe, "shards", "index", data, state, "--expect", base,
+                             "--out", cache], 0, native=True)
+            assert index["index"]["portableBytes"] == len(before)
             target = root / ("out" + str(extra))
             code = 2 if extra else 0
             reply = execute([exe, "shards", "update", data, state, "--trusted-changes", plan,
                              "--out", target], code, native=True)
+            change = execute([exe, "shards", "update-index", data, cache, "--trusted-changes", plan],
+                             code, native=True)
             if extra:
+                assert "32 MiB" in change["message"]
+                assert execute([exe, "shards", "export-index", data, cache, "--expect", base,
+                                "--out", root/"recovered"], 0, native=True)["receipt"] == base
+                assert (root/"recovered").read_bytes() == before
                 assert "32 MiB" in reply["message"] and not target.exists()
             else:
                 values["A"] = new
                 token = reference(values, 10)[1]
                 assert reply["coverage"] == "selected" and reply["checkedFiles"] == 1
-                assert reply["receipt"] == token
+                assert reply["receipt"] == token == change["receipt"]
+                assert change["index"]["portableBytes"] == CAP
+                assert execute([exe, "shards", "export-index", data, cache, "--expect", token,
+                                "--out", root/"shadow"], 0, native=True)["receipt"] == token
+                assert (root/"shadow").read_bytes() == target.read_bytes()
                 assert target.stat().st_size == CAP and target.read_bytes() == encoded_state(values, 10)
                 result = execute([exe, "shards", "verify", data, target, "--expect", token,
                                   "--paths", put(root / "selection.json", ["A"])], 0, native=True)

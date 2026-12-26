@@ -1,0 +1,792 @@
+{
+  "profile": "native-v1-exchange/1",
+  "readers": {
+    "frictionless": "5.21.0",
+    "duckdb": "1.3.2"
+  },
+  "hosts": [
+    "native",
+    "native-external",
+    "node",
+    "node-external",
+    "api"
+  ],
+  "scope": "Local UTF-8 CSV, inline schemas and dialects. No remote, profile or non-CSV tests.",
+  "sql": "SQLite and DuckDB check composite keys on Python CSV rows. Python converts dates to ISO.",
+  "protocol": "CLI exit status and scan completeness are distinct. Null means the CLI omits complete.",
+  "valid": [
+    {
+      "case": "default-date",
+      "rows": 5
+    },
+    {
+      "case": "day-first",
+      "rows": 5
+    },
+    {
+      "case": "unicode-date",
+      "rows": 5
+    },
+    {
+      "case": "compact",
+      "rows": 5
+    },
+    {
+      "case": "ordinal",
+      "rows": 5
+    },
+    {
+      "case": "iso-week",
+      "rows": 5
+    },
+    {
+      "case": "string-required",
+      "rows": 3
+    },
+    {
+      "case": "string-minLength",
+      "rows": 3
+    },
+    {
+      "case": "string-maxLength",
+      "rows": 3
+    },
+    {
+      "case": "string-pattern",
+      "rows": 3
+    },
+    {
+      "case": "integer-enum",
+      "rows": 3
+    },
+    {
+      "case": "integer-unique",
+      "rows": 3
+    },
+    {
+      "case": "number-minimum",
+      "rows": 3
+    },
+    {
+      "case": "number-maximum",
+      "rows": 3
+    },
+    {
+      "case": "array-maxLength",
+      "rows": 3
+    },
+    {
+      "case": "object-minLength",
+      "rows": 3
+    },
+    {
+      "case": "boolean",
+      "rows": 3
+    },
+    {
+      "case": "double-quote",
+      "rows": 3
+    },
+    {
+      "case": "escape",
+      "rows": 3
+    },
+    {
+      "case": "integer-join",
+      "rows": 7
+    },
+    {
+      "case": "date-join",
+      "rows": 7
+    }
+  ],
+  "mutations": [
+    {
+      "case": "default-date/type",
+      "change": {
+        "before": "2024-02-29",
+        "after": "1900-02-29"
+      },
+      "error": {
+        "code": "type",
+        "resource": "items",
+        "field": "值",
+        "row": 5,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 6,
+          "endLine": 6
+        }
+      }
+    },
+    {
+      "case": "day-first/type",
+      "change": {
+        "before": "29/02/2024",
+        "after": "31/04/2000"
+      },
+      "error": {
+        "code": "type",
+        "resource": "items",
+        "field": "值",
+        "row": 5,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 6,
+          "endLine": 6
+        }
+      }
+    },
+    {
+      "case": "unicode-date/type",
+      "change": {
+        "before": "2024年02月29日",
+        "after": "2023年02月29日"
+      },
+      "error": {
+        "code": "type",
+        "resource": "items",
+        "field": "值",
+        "row": 5,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 6,
+          "endLine": 6
+        }
+      }
+    },
+    {
+      "case": "compact/type",
+      "change": {
+        "before": "20240229",
+        "after": "20240230"
+      },
+      "error": {
+        "code": "type",
+        "resource": "items",
+        "field": "值",
+        "row": 5,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 6,
+          "endLine": 6
+        }
+      }
+    },
+    {
+      "case": "ordinal/type",
+      "change": {
+        "before": "2024-060",
+        "after": "2024-367"
+      },
+      "error": {
+        "code": "type",
+        "resource": "items",
+        "field": "值",
+        "row": 5,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 6,
+          "endLine": 6
+        }
+      }
+    },
+    {
+      "case": "iso-week/type",
+      "change": {
+        "before": "2024-W09-4",
+        "after": "2024-W54-1"
+      },
+      "error": {
+        "code": "type",
+        "resource": "items",
+        "field": "值",
+        "row": 5,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 6,
+          "endLine": 6
+        }
+      }
+    },
+    {
+      "case": "string-required/required",
+      "change": {
+        "before": "ok",
+        "after": ""
+      },
+      "error": {
+        "code": "required",
+        "resource": "items",
+        "field": "值",
+        "row": 3,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 4,
+          "endLine": 4
+        }
+      }
+    },
+    {
+      "case": "string-minLength/minLength",
+      "change": {
+        "before": "🚀a",
+        "after": "🚀"
+      },
+      "error": {
+        "code": "minLength",
+        "resource": "items",
+        "field": "值",
+        "row": 3,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 4,
+          "endLine": 4
+        }
+      }
+    },
+    {
+      "case": "string-maxLength/maxLength",
+      "change": {
+        "before": "é",
+        "after": "é"
+      },
+      "error": {
+        "code": "maxLength",
+        "resource": "items",
+        "field": "值",
+        "row": 3,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 4,
+          "endLine": 4
+        }
+      }
+    },
+    {
+      "case": "string-pattern/pattern",
+      "change": {
+        "before": "ab",
+        "after": "123"
+      },
+      "error": {
+        "code": "pattern",
+        "resource": "items",
+        "field": "值",
+        "row": 3,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 4,
+          "endLine": 4
+        }
+      }
+    },
+    {
+      "case": "integer-enum/enum",
+      "change": {
+        "before": "3",
+        "after": "004"
+      },
+      "error": {
+        "code": "enum",
+        "resource": "items",
+        "field": "值",
+        "row": 3,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 4,
+          "endLine": 4
+        }
+      }
+    },
+    {
+      "case": "integer-unique/unique",
+      "change": {
+        "before": "𝟡6",
+        "after": "095"
+      },
+      "error": {
+        "code": "unique",
+        "resource": "items",
+        "field": "值",
+        "row": 3,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 4,
+          "endLine": 4
+        }
+      }
+    },
+    {
+      "case": "number-minimum/minimum",
+      "change": {
+        "before": "1e1",
+        "after": "-1.51"
+      },
+      "error": {
+        "code": "minimum",
+        "resource": "items",
+        "field": "值",
+        "row": 3,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 4,
+          "endLine": 4
+        }
+      }
+    },
+    {
+      "case": "number-maximum/maximum",
+      "change": {
+        "before": "2e0",
+        "after": "2.01"
+      },
+      "error": {
+        "code": "maximum",
+        "resource": "items",
+        "field": "值",
+        "row": 3,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 4,
+          "endLine": 4
+        }
+      }
+    },
+    {
+      "case": "array-maxLength/maxLength",
+      "change": {
+        "before": "[1,2]",
+        "after": "[1,2,3]"
+      },
+      "error": {
+        "code": "maxLength",
+        "resource": "items",
+        "field": "值",
+        "row": 3,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 4,
+          "endLine": 4
+        }
+      }
+    },
+    {
+      "case": "object-minLength/minLength",
+      "change": {
+        "before": "{\"b\":true}",
+        "after": "{}"
+      },
+      "error": {
+        "code": "minLength",
+        "resource": "items",
+        "field": "值",
+        "row": 3,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 4,
+          "endLine": 4
+        }
+      }
+    },
+    {
+      "case": "boolean/type",
+      "change": {
+        "before": "是",
+        "after": "maybe"
+      },
+      "error": {
+        "code": "type",
+        "resource": "items",
+        "field": "值",
+        "row": 3,
+        "source": {
+          "path": "rows.csv",
+          "startLine": 4,
+          "endLine": 4
+        }
+      }
+    },
+    {
+      "case": "double-quote/enum",
+      "change": {
+        "before": "上行\n\"下行\"",
+        "after": "上行\n\"下行\"!"
+      },
+      "error": {
+        "code": "enum",
+        "resource": "items",
+        "field": "值",
+        "row": 3,
+        "source": {
+          "path": "./数据//./表 1.csv",
+          "startLine": 4,
+          "endLine": 5
+        }
+      }
+    },
+    {
+      "case": "escape/enum",
+      "change": {
+        "before": "上行\n\"下行\"",
+        "after": "上行\n\"下行\"!"
+      },
+      "error": {
+        "code": "enum",
+        "resource": "items",
+        "field": "值",
+        "row": 3,
+        "source": {
+          "path": "./数据//./表 1.csv",
+          "startLine": 4,
+          "endLine": 5
+        }
+      }
+    },
+    {
+      "case": "integer-join/foreign-key",
+      "change": {
+        "before": "009007199254740992",
+        "after": "009007199254740993"
+      },
+      "error": {
+        "code": "foreign-key",
+        "resource": "orders",
+        "field": "地区, 编号",
+        "row": 3,
+        "source": {
+          "path": "订单/./例.csv",
+          "startLine": 4,
+          "endLine": 5
+        }
+      }
+    },
+    {
+      "case": "integer-join/primary-key-duplicate",
+      "change": {
+        "before": "9007199254740994",
+        "after": "009007199254740992"
+      },
+      "error": {
+        "code": "primary-key-duplicate",
+        "resource": "cities",
+        "field": "地区, 编号",
+        "row": 4,
+        "source": {
+          "path": "数据 集/乙.csv",
+          "startLine": 3,
+          "endLine": 4
+        },
+        "firstOccurrence": {
+          "path": "./数据 集//./甲.csv",
+          "startLine": 2,
+          "endLine": 3
+        }
+      }
+    },
+    {
+      "case": "date-join/foreign-key",
+      "change": {
+        "before": "2024年02月29日",
+        "after": "2023年12月31日"
+      },
+      "error": {
+        "code": "foreign-key",
+        "resource": "orders",
+        "field": "地区, 编号",
+        "row": 3,
+        "source": {
+          "path": "订单/./例.csv",
+          "startLine": 4,
+          "endLine": 5
+        }
+      }
+    },
+    {
+      "case": "date-join/primary-key-duplicate",
+      "change": {
+        "before": "2020-01-01",
+        "after": "2024-02-29"
+      },
+      "error": {
+        "code": "primary-key-duplicate",
+        "resource": "cities",
+        "field": "地区, 编号",
+        "row": 4,
+        "source": {
+          "path": "数据 集/乙.csv",
+          "startLine": 3,
+          "endLine": 4
+        },
+        "firstOccurrence": {
+          "path": "./数据 集//./甲.csv",
+          "startLine": 2,
+          "endLine": 3
+        }
+      }
+    }
+  ],
+  "policy_differences": [
+    {
+      "case": "full-date",
+      "input": {
+        "rows.csv": [
+          [
+            "1",
+            "2020-02-29"
+          ],
+          [
+            "2",
+            "2024-1-1"
+          ],
+          [
+            "3",
+            "2023-12-31"
+          ]
+        ]
+      },
+      "frictionless": [],
+      "moonfriction": [
+        {
+          "code": "type",
+          "resource": "items",
+          "row": 2,
+          "field": "值",
+          "source": {
+            "path": "rows.csv",
+            "startLine": 3,
+            "endLine": 3
+          }
+        }
+      ]
+    },
+    {
+      "case": "explicit-zone",
+      "input": {
+        "rows.csv": [
+          [
+            "1",
+            "2024-01-01T12:00:00"
+          ]
+        ]
+      },
+      "frictionless": [],
+      "moonfriction": [
+        {
+          "code": "type",
+          "resource": "items",
+          "row": 1,
+          "field": "值",
+          "source": {
+            "path": "rows.csv",
+            "startLine": 2,
+            "endLine": 2
+          }
+        }
+      ]
+    },
+    {
+      "case": "ambiguous",
+      "input": {
+        "rows.csv": [
+          [
+            "1",
+            "01/02/2024"
+          ]
+        ]
+      },
+      "frictionless": [],
+      "moonfriction": [
+        {
+          "code": "type",
+          "resource": "items",
+          "row": 1,
+          "field": "值",
+          "source": {
+            "path": "rows.csv",
+            "startLine": 2,
+            "endLine": 2
+          }
+        }
+      ]
+    },
+    {
+      "case": "expanded-gYear",
+      "input": {
+        "rows.csv": [
+          [
+            "1",
+            "20241"
+          ]
+        ]
+      },
+      "frictionless": [
+        {
+          "code": "type",
+          "resource": "items",
+          "field": "值",
+          "row": 1,
+          "source": {
+            "path": "rows.csv",
+            "startLine": 2,
+            "endLine": 2
+          }
+        }
+      ],
+      "moonfriction": []
+    },
+    {
+      "case": "hidden-directory",
+      "input": {
+        ".hidden/data.csv": [
+          [
+            "1",
+            "甲"
+          ]
+        ]
+      },
+      "frictionless": [],
+      "moonfriction": [
+        {
+          "code": "descriptor",
+          "resource": "items",
+          "row": 0,
+          "field": "path/data"
+        }
+      ],
+      "cli": {
+        "native": {
+          "exit": 1,
+          "complete": true
+        },
+        "native-external": {
+          "exit": 1,
+          "complete": true
+        },
+        "node": {
+          "exit": 1,
+          "complete": null
+        },
+        "node-external": {
+          "exit": 1,
+          "complete": false
+        }
+      }
+    },
+    {
+      "case": "unclosed",
+      "input": {
+        "rows.csv": "n,值\r\n1,\"unfinished\r\n"
+      },
+      "frictionless": [],
+      "moonfriction": [
+        {
+          "code": "csv",
+          "resource": "items",
+          "row": 1,
+          "field": "",
+          "source": {
+            "path": "rows.csv",
+            "startLine": 2,
+            "endLine": 2
+          }
+        }
+      ],
+      "cli": {
+        "native": {
+          "exit": 1,
+          "complete": true
+        },
+        "native-external": {
+          "exit": 2,
+          "complete": false
+        },
+        "node": {
+          "exit": 1,
+          "complete": null
+        },
+        "node-external": {
+          "exit": 1,
+          "complete": false
+        }
+      }
+    },
+    {
+      "case": "after-quote",
+      "input": {
+        "rows.csv": "n,值\r\n1,\"value\"tail\r\n"
+      },
+      "frictionless": [],
+      "moonfriction": [
+        {
+          "code": "csv",
+          "resource": "items",
+          "row": 1,
+          "field": "",
+          "source": {
+            "path": "rows.csv",
+            "startLine": 2,
+            "endLine": 2
+          }
+        }
+      ],
+      "cli": {
+        "native": {
+          "exit": 1,
+          "complete": true
+        },
+        "native-external": {
+          "exit": 2,
+          "complete": false
+        },
+        "node": {
+          "exit": 1,
+          "complete": null
+        },
+        "node-external": {
+          "exit": 1,
+          "complete": false
+        }
+      }
+    }
+  ],
+  "reduced": [
+    {
+      "case": "full-date",
+      "source": "policy",
+      "host": "native",
+      "original_rows": 3,
+      "data": {
+        "rows.csv": [
+          [
+            "2",
+            "2024-1-1"
+          ]
+        ]
+      },
+      "reference": [],
+      "observed": [
+        {
+          "code": "type",
+          "resource": "items",
+          "row": 1,
+          "field": "值",
+          "source": {
+            "path": "rows.csv",
+            "startLine": 2,
+            "endLine": 2
+          }
+        }
+      ]
+    }
+  ],
+  "unexpected": [],
+  "inputs_sha256": "b822ea2df6f8a39cab530839cae1490aed3bf9b4f130eab4529cf20255674b29",
+  "summary": {
+    "valid": 21,
+    "mutations": 23,
+    "policy_differences": 7,
+    "sql": 6,
+    "unexpected": 0
+  }
+}

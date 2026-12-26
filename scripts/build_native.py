@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 DEPENDENCIES = {
-    "gmlewis/sha256": "0.18.3", "gmlewis/base64": "0.16.15",
+    "gmlewis/sha256": "0.18.3", "gmlewis/md5": "0.20.3", "gmlewis/base64": "0.16.15",
     "moonbitstack/moonschema": "0.2.0", "moonbit-community/NyaCSV": "0.3.4",
 }
 
@@ -92,6 +92,12 @@ def package(work, dest, registry):
         files["notices/moonbit-core-" + key] = ROOT / "action/notices" / ("moonbit-core-" + key)
     for dep in DEPENDENCIES:
         files["notices/" + dep.replace("/", "-") + "-LICENSE"] = work / ".mooncakes" / dep / "LICENSE"
+    for sample in ("stations.csv","stations.schema.json"):
+        key = "examples/producer/" + sample
+        files[key] = ROOT / key
+    for item in (ROOT / "examples" / "shop").iterdir():
+        if item.suffix in (".csv", ".json"):
+            files[item.relative_to(ROOT).as_posix()] = item
     for example in ("csv-trace", "csv-versions", "csv-lineage"):
         for item in (ROOT / "examples" / example).rglob("*"):
             if item.suffix == ".csv" or item.name == "plan.json":

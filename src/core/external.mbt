@@ -135,6 +135,37 @@ pub fn ExternalPlan::new(
 }
 
 ///|
+/// A mask aligned to the original columns. Only unconstrained plain text
+/// outside all keys and rules may be replaced with an empty placeholder.
+/// In particular a field used only as the target of another table must stay.
+pub fn ExternalPlan::needed_columns(
+  self : ExternalPlan,
+  table : Int32,
+) -> Array[Bool] {
+  guard table >= 0 && table < self.resources.length() else { return [] }
+  let keep = self.resources[table].fields.map(f => {
+    f.kind != Text ||
+    f.format != "default" ||
+    f.required ||
+    f.unique ||
+    f.enum_values is Some(_) ||
+    f.min_length is Some(_) ||
+    f.max_length is Some(_) ||
+    f.pattern is Some(_)
+  })
+  for p in self.projections[table] {
+    for i in p.columns {
+      keep[i] = true
+    }
+  }
+  for rule in self.row_rules[table] {
+    keep[rule.left] = true
+    keep[rule.right] = true
+  }
+  keep
+}
+
+///|
 /// A reversible tuple encoding for equality: type tags distinguish Cell variants;
 /// JSON quotes each component so arbitrary field contents cannot join two keys.
 fn spill_component(cell : Cell) -> String {

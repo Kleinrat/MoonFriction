@@ -20,3 +20,22 @@ pub fn push_csv(session : @api.CsvSession, text : String) -> Bool {
 pub fn finish_csv(session : @api.CsvSession) -> String {
   @api.finish_csv_stream(session)
 }
+
+///|
+#export_name("openReview")
+pub fn open_review(
+  schema : String,
+  name : String,
+  dialect : String,
+) -> @api.CsvSession {
+  @api.open_review_csv(schema, name, dialect)
+}
+
+///|
+#export_name("reviewDelta")
+pub fn review_delta(
+  before : @api.CsvSession,
+  after : @api.CsvSession,
+) -> String {
+  @api.review_csv_delta(before, after)
+}

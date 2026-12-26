@@ -527,12 +527,40 @@ def airport_records(exe, home):
     return dict(records=len(rows), changed_cells=21, source_line=32530)
 
 
+def offline_replay(exe, home, tmp):
+    # The archive is read-only input. A successful demonstration must include
+    # actual failures and a full read, not just a success flag.
+    before = {p.relative_to(home): digest(p.read_bytes()) for name in ("shop","producer","pair-audit")
+              for p in (home/"examples"/name).glob("*") if p.is_file()}
+    first = execute([exe,"replay"], 0, native=True, cwd=home)
+    assert first == execute([exe,"replay",home/"examples"], 0, native=True, cwd=tmp)
+    after = {p.relative_to(home): digest(p.read_bytes()) for name in ("shop","producer","pair-audit")
+             for p in (home/"examples"/name).glob("*") if p.is_file()}
+    assert before == after
+    shop = first["shop"]
+    fault = shop["injected"]
+    assert (fault["code"],fault["row"],fault["source"]["startLine"]) == ("foreign-key",2,3)
+    assert shop["authorizedUpdate"]["coverage"] == "selected"
+    assert shop["authorizedUpdate"]["checkedFiles"] == 1
+    assert shop["fullVerification"]["coverage"] == "full"
+    assert shop["fullVerification"]["root"] == shop["freshRoot"]
+    assert first["football"]["incident"]["phase"] == "restored"
+    assert first["stations"]["validation"]["resources"][0]["rows"] == 3
+    sample = tmp/"replay-failure"
+    (sample/"shop").mkdir(parents=True)
+    for filename in ("orders.csv","products.csv","datapackage.json"):
+        shutil.copyfile(home/"examples"/"shop"/filename,sample/"shop"/filename)
+    (sample/"shop"/"orders.csv").write_bytes(b"id,product_id,quantity\\n101,9,2\\n102,2,1\\n")
+    execute([exe,"replay",sample],2,native=True,cwd=tmp)
+    return dict(phase="restored", checked=3, injected=fault["code"], source_line=3)
+
+
 def check(exe, home, version):
     assert subprocess.check_output([exe, "--version"], env={**os.environ, "PATH": ""}).decode().strip() == "moonfriction " + version
     assert b"check-proof" in subprocess.check_output([exe, "--help"], env={**os.environ, "PATH": ""})
     with tempfile.TemporaryDirectory(prefix="mf data ") as directory:
         tmp = Path(directory)
-        return {"version": version, "binary_sha256": digest(exe.read_bytes()),
+        return {"version": version, "binary_sha256": digest(exe.read_bytes()), "replay": offline_replay(exe,home,tmp),
                 "compared_csv_reports": csv_checks(exe, home, tmp), "inventory": shard_checks(exe, tmp),
                 "batched_state": chunk_boundaries(exe, tmp), "airport_records": airport_records(exe, home),
                 **graph_regressions(exe, tmp)}

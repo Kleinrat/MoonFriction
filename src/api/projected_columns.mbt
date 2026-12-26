@@ -60,7 +60,7 @@ fn CsvSession::finish_projected_record(
   state : ProjectedColumns,
   terminator : Int32,
 ) -> Unit {
-  if self.scan_header is Some(_) {
+  if self.scan_header is Some(_) || self.disk_columns is Some(_) {
     self.visit_scan_row(state.projected_row)
   } else if self.lookup is Some(lookup) {
     self.lookup_record(lookup, state.projected_row)

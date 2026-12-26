@@ -1,0 +1,21 @@
+///|
+fn main {
+  let stations : Array[@geo.FieldSample] = [
+    {
+      point: { lat: -33.75, lon: 151.25, elevation_m: -4.5 },
+      value: 7.125,
+      name: "South, pier",
+    },
+    {
+      point: { lat: 32.25, lon: 118.75, elevation_m: 25.0 },
+      value: -1.25,
+      name: "北岸 \"A\"\n复测",
+    },
+    {
+      point: { lat: 0.0, lon: -180.0, elevation_m: 0.0 },
+      value: 0.0,
+      name: "Date line",
+    },
+  ]
+  println(@geo.samples_to_csv_safe(stations))
+}

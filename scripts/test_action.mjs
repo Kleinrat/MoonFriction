@@ -9,11 +9,12 @@ const action = fileURLToPath(new URL('../action/index.mjs', import.meta.url));
 const dir = await mkdtemp(path.join(tmpdir(), 'moonfriction-action-test-'));
 const workspace = path.join(dir, 'external checkout');
 const file = name => path.join(workspace, name);
-function run(status, csv = 'cycles.csv', schema = 'rules.json', dialect = '') {
+function run(status, csv = 'cycles.csv', schema = 'rules.json', dialect = '', extra = {}) {
   const result = spawnSync(process.execPath, [action], {
     cwd: dir, encoding: 'utf8',
     env: {...process.env, PATH: '', GITHUB_WORKSPACE: workspace,
-      INPUT_CSV: csv, INPUT_SCHEMA: schema, INPUT_DIALECT: dialect},
+      INPUT_CSV: csv, INPUT_SCHEMA: schema, INPUT_DIALECT: dialect, INPUT_BASELINE:'', 'INPUT_FAIL-ON':'any',
+      GITHUB_OUTPUT:'', GITHUB_STEP_SUMMARY:'', RUNNER_TEMP:'', ...extra},
   });
   assert.equal(result.status, status, result.stdout + result.stderr);
   assert.equal(result.stderr, '');
@@ -91,6 +92,58 @@ try {
   const capped = run(1);
   assert.equal(capped.split('\n').filter(line => line.startsWith('::error')).length, 10);
   assert.match(capped, /25 validation errors.*Showing the first 10/);
+  // GitHub runner files are outside the checkout. Never reuse those of the
+  // job running this harness, including for the intentionally failing cases.
+  const outputs = path.join(dir,'action-output');
+  const summary = path.join(dir,'action-summary');
+  const env = {RUNNER_TEMP:dir,GITHUB_OUTPUT:outputs,GITHUB_STEP_SUMMARY:summary,
+    INPUT_BASELINE:'baseline.csv','INPUT_FAIL-ON':'new'};
+  const compare = (status, extra={}) => run(status,'cycles.csv','rules.json','',{...env,...extra});
+  const load = async () => {
+    const vars = Object.fromEntries((await readFile(outputs,'utf8')).trimEnd().split('\n')
+      .map(line => [line.slice(0,line.indexOf('=')),line.slice(line.indexOf('=')+1)]));
+    assert.ok(vars.report.startsWith(dir + path.sep));
+    const raw = await readFile(vars.report,'utf8');
+    assert.doesNotMatch(raw, /PRIVATE|::error::/);
+    return [vars, JSON.parse(raw)];
+  };
+  const header = 'i_start,i_end,note\r\n';
+  const recurring = '5,3,"PRIVATE\n::error::do-not-emit"\r\n';
+  const valid = '1,2,ok\r\n';
+  await writeFile(file('baseline.csv'),header + recurring + recurring + '2,1,no\r\n');
+  await writeFile(file('cycles.csv'),header + valid + recurring + '3,2,changed\r\n');
+  const compared = compare(1);
+  assert.match(compared,/::warning .*file=cycles\.csv,line=3,endLine=4::/);
+  assert.match(compared,/::error .*file=cycles\.csv,line=5,endLine=5::/);
+  assert.doesNotMatch(compared,/PRIVATE|::error::do-not-emit/);
+  const [v, report] = await load();
+  assert.deepEqual([v.errors,v.introduced,v.persistent,v.absent], ['2','1','1','2']);
+  assert.deepEqual(report.absent.map(d => d.source.startLine),[4,6]);
+  assert.deepEqual(report.introduced.map(d=>d.row),[3]);
+  assert.equal(report.ok,false);
+  assert.match(await readFile(summary,'utf8'),/introduced=1.*persistent=1.*absent=2/);
+  await writeFile(file('cycles.csv'),header + recurring + valid);
+  assert.match(compare(0),/Introduced 0, persistent 1, no longer observed 2/);
+  assert.equal((await load())[1].ok,true);
+  assert.match(compare(1,{'INPUT_FAIL-ON':'any'}),/::error .*Existing/);
+  assert.equal((await load())[1].ok,false);
+  await writeFile(file('cycles.csv'),header + recurring.repeat(3));
+  assert.match(compare(1),/Introduced 1, persistent 2, no longer observed 1/);
+  await writeFile(file('cycles.csv'),header + valid);
+  assert.match(compare(0),/Introduced 0, persistent 0, no longer observed 3/);
+  const beforeFailure = await readFile(outputs,'utf8');
+  assert.match(compare(2,{INPUT_BASELINE:''}),/new with a baseline/);
+  assert.match(compare(2,{'INPUT_FAIL-ON':'never'}),/Expected fail-on/);
+  assert.match(compare(2,{INPUT_BASELINE:'./cycles.csv'}),/different files/);
+  assert.match(compare(2,{INPUT_BASELINE:'../bad.csv'}),/inside the checkout/);
+  await writeFile(file('baseline.csv'),header + '1,3,"broken');
+  assert.match(compare(2),/file=baseline\.csv.*Unterminated/);
+  await writeFile(file('baseline.csv'),header + '4,2,oops\n'.repeat(10001));
+  assert.match(compare(2),/Maximum 10000/);
+  await writeFile(file('baseline.csv'),header + valid);
+  await writeFile(file('cycles.csv'),header + '9,1,"bad\n');
+  assert.match(compare(2),/file=cycles\.csv.*Unterminated/);
+  assert.equal(await readFile(outputs,'utf8'),beforeFailure);
   console.log('Action passed from a separate checkout with an empty PATH, including row-rule annotations and exit codes.');
 } finally {
   await rm(dir, {recursive:true, force:true});

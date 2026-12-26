@@ -1,0 +1,10 @@
+{
+  "fields": [
+    {"name": "lat", "type": "number", "constraints": {"required": true, "minimum": -90, "maximum": 90}},
+    {"name": "lon", "type": "number", "constraints": {"required": true, "minimum": -180, "maximum": 180}},
+    {"name": "elevation_m", "type": "number", "constraints": {"required": true}},
+    {"name": "value", "type": "number", "constraints": {"required": true}},
+    {"name": "name", "type": "string", "constraints": {"required": true}}
+  ],
+  "primaryKey": "name"
+}

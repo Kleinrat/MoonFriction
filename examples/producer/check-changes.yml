@@ -1,0 +1,32 @@
+# Copy to .github/workflows/check-changes.yml, then change the three data paths.
+# This template compares an existing file using the base branch's rules.
+name: Check station changes
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: incoming
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: previous
+          persist-credentials: false
+      - uses: Kleinrat/MoonFriction@v0.45.0
+        id: check
+        with:
+          baseline: previous/examples/producer/stations.csv
+          csv: incoming/examples/producer/stations.csv
+          schema: previous/examples/producer/stations.schema.json
+          fail-on: new
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.check.outputs.report != ''
+        with:
+          name: station-changes
+          path: ${{ steps.check.outputs.report }}
+          if-no-files-found: error

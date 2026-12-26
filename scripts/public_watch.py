@@ -5,6 +5,7 @@ import csv
 from datetime import datetime, timedelta, timezone
 import gzip
 import hashlib
+from http.client import IncompleteRead
 import io
 import json
 import os
@@ -53,9 +54,14 @@ def fetch(url, limit, *, api_token=None):
         try:
             with urlopen(request, timeout=90) as response:
                 data = response.read(limit + 1)
-                check(0 < len(data) <= limit, f"empty or oversized response for {url}")
+                check(len(data) <= limit, f"empty or oversized response for {url}")
                 size = response.headers.get("Content-Length")
-                check(size is None or len(data) == int(size), f"incomplete response for {url}")
+                if not data or (size is not None and len(data) != int(size)):
+                    # A bounded read can end early without raising IncompleteRead.
+                    # Discard the partial content and retry the same revision.
+                    if attempt == 2:
+                        raise ValueError(f"incomplete response for {url}: got {len(data)}, expected {size}")
+                    raise IncompleteRead(data)
                 return data
         except HTTPError as error:
             # Respect a short retry window. Never turn a quota failure into a
@@ -76,7 +82,7 @@ def fetch(url, limit, *, api_token=None):
                         raise
                 elif error.code not in (408, 500, 502, 503, 504):
                     raise
-        except (URLError, TimeoutError, ConnectionError):
+        except (URLError, TimeoutError, ConnectionError, IncompleteRead):
             if attempt == 2:
                 raise
         time.sleep(delay)

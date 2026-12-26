@@ -80,6 +80,36 @@ jobs:
           $bin = Join-Path $target "MoonFriction/$program"
           if (!$IsWindows) { chmod +x $bin }
           python scripts/test_native_state_limit.py --binary $bin > work/native-release/native-limits.json
+          python scripts/test_native_validation.py --binary $bin > work/native-release/validation.json
+          python scripts/test_native_index.py --binary $bin > work/native-release/index.json
+          python scripts/test_native_journal.py --binary $bin > work/native-release/journal.json
+          python scripts/test_producer.py --binary $bin > work/native-release/producer.txt
+          "MF_BIN=$bin" >> $env:GITHUB_ENV
+      - name: Time selected updates on the previous release and the unpacked executable
+        if: github.repository == 'Kleinrat/MoonFriction' && github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/verify/') || github.ref == 'refs/heads/main')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $name = 'MoonFriction-0.44.9-native-${{ matrix.label }}.zip'
+          $archive = Join-Path $env:RUNNER_TEMP $name
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            gh release download v0.44.9 --repo Kleinrat/MoonFriction --pattern $name --dir $env:RUNNER_TEMP --clobber
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds (4 * $attempt)
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Missing previous native archive' }
+          Remove-Item Env:GH_TOKEN
+          $PSNativeCommandUseErrorActionPreference = $true
+          python scripts/benchmark_native_index.py --binary $env:MF_BIN --previous-archive $archive --rounds 5 > work/native-release/index-timing.json
+      - name: Compare five validation paths with Frictionless, SQLite and DuckDB
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          python -m pip install -r scripts/requirements-reference.txt duckdb==1.3.2
+          python scripts/test_native_exchange.py --binary "$MF_BIN" --check --output work/native-release/exchange.json
+          python scripts/test_native_exchange.py --binary "$MF_BIN" --replay work/native-release/exchange.json
+          python scripts/benchmark_native_external.py --binary "$MF_BIN" --rows 100000 --memory-mib 1 --compare-node > work/native-release/external.json
       - name: Verify the packaged macOS target
         if: runner.os == 'macOS'
         shell: bash
@@ -316,7 +346,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.40.0
           python scripts/test_embedding.py --upgrade-from 0.41.0
           python scripts/test_embedding.py --upgrade-from 0.44.0
-          python scripts/test_embedding.py --upgrade-from 0.44.8
+          python scripts/test_embedding.py --upgrade-from 0.44.9
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl
           python scripts/test_monitor_series.py > monitor-series.json
@@ -610,6 +640,30 @@ jobs:
         with:
           csv: examples/openflights/ends.csv
           schema: examples/openflights/ends.schema.json
+      - name: Reproduce an invalid latitude in the previous station export
+        run: |
+          mkdir -p work/pr-check
+          sed 's/^32\.25,118\.75,/118.75,118.75,/' examples/producer/stations.csv > work/pr-check/before.csv
+      - name: Compare the checked-out file with its prior data
+        uses: ./
+        id: stations
+        with:
+          csv: examples/producer/stations.csv
+          schema: examples/producer/stations.schema.json
+          baseline: work/pr-check/before.csv
+          fail-on: new
+      - name: Require the expected resolved finding and runner report
+        env:
+          REPORT: ${{ steps.stations.outputs.report }}
+          COUNTS: ${{ steps.stations.outputs.errors }},${{ steps.stations.outputs.introduced }},${{ steps.stations.outputs.persistent }},${{ steps.stations.outputs.absent }}
+        run: |
+          test "$COUNTS" = "0,0,0,1"
+          node -e 'const r=JSON.parse(require("fs").readFileSync(process.env.REPORT));const e=r.absent[0];require("assert")(r.ok && r.complete && e.code==="maximum" && e.source.startLine===3 && e.source.endLine===4)'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: station-review
+          path: ${{ steps.stations.outputs.report }}
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

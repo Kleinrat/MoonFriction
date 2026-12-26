@@ -42,7 +42,43 @@ pub fn open_disk_csv(
   emit : (String) -> Unit,
   diagnose : (Int32, String, Int32, Int32) -> Unit,
 ) -> CsvSession {
-  let plan = handle.plan.unwrap()
+  guard handle.plan is Some(plan) else {
+    let session = new_csv_session("", "{}")
+    session.fatal = handle.errors
+    return session
+  }
+  open_external_part(plan, index, file, offset, dialect, record_limit, emit, (
+    id,
+    e,
+    first,
+    last,
+  ) => diagnose(id, @json.to_json(e).stringify(), first, last))
+}
+
+///|
+/// Keep file offsets and rule semantics identical across both hosts.
+pub fn open_external_part(
+  plan : @core.ExternalPlan,
+  index : Int32,
+  file : Int32,
+  offset : Int32,
+  dialect : String,
+  record_limit : Int32,
+  emit : (String) -> Unit,
+  diagnose : (Int32, @core.Diagnostic, Int32, Int32) -> Unit,
+) -> CsvSession {
+  guard index >= 0 &&
+    index < plan.resources.length() &&
+    file >= 0 &&
+    offset >= 0 &&
+    record_limit > 0 else {
+    let session = new_csv_session("", "{}")
+    session.error(
+      "Invalid resource index, file, row offset or record limit",
+      code="input",
+    )
+    return session
+  }
   let r = plan.resources[index]
   let header = r.fields.map(f => f.name)
   let session = new_csv_session(r.name, dialect)
@@ -61,10 +97,41 @@ pub fn open_disk_csv(
       end_line: last,
     }
     plan.feed(index, fields, missing, location, emit, (id, e) => {
-      diagnose(id, @json.to_json(e).stringify(), first, last)
+      diagnose(id, e, first, last)
     })
   }
-  { ..session, header, visit: Some(visit), record_limit, }
+  let s = session.settings
+  // The tight delimiter scan is only valid for the standard quoting rules.
+  // Header validation must see every column before the mask is installed.
+  let disk_columns = if s.delimiter == "," &&
+    s.dialect.quote_char == '"' &&
+    s.double_quote &&
+    !s.skip_space &&
+    s.comment is None &&
+    s.escape is None &&
+    s.line_terminator is None &&
+    session.token_reader is None {
+    let mask = plan.needed_columns(index)
+    if !s.header {
+      session.select_external_columns(mask)
+    }
+    Some(mask)
+  } else {
+    None
+  }
+  { ..session, header, visit: Some(visit), record_limit, disk_columns, }
+}
+
+///|
+fn CsvSession::select_external_columns(
+  self : CsvSession,
+  mask : Array[Bool],
+) -> Unit {
+  self.projected = Some({
+    transient: true,
+    selected: mask,
+    projected_row: Array::make(mask.length(), ""),
+  })
 }
 
 ///|

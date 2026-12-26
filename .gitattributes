@@ -40,3 +40,7 @@ examples/csv-lineage/plan.json text eol=lf
 third_party/go-LICENSE text eol=lf
 NOTICE.md text eol=lf
 LICENSE text eol=lf
+examples/producer/*.csv text eol=lf
+examples/producer/stations.schema.json text eol=lf
+examples/shop/*.csv text eol=lf
+examples/shop/*.json text eol=lf

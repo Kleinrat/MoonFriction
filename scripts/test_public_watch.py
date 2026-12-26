@@ -50,6 +50,21 @@ def test_http(tmp):
         other = HTTPRedirectHandler().redirect_request(req, None, 302, "", {}, raw)
         assert not other.has_header("Authorization") and not csv_req.has_header("Authorization")
 
+    def partial():
+        response = io.BytesIO(b"[")
+        response.headers = {"Content-Length": "2"}
+        return response
+
+    with patch.object(watch, "urlopen", side_effect=[partial(), watch.IncompleteRead(b"[", 1), ok()]), patch.object(watch.time, "sleep") as sleep:
+        assert watch.fetch(raw, 2) == b"[]"
+        assert [c.args[0] for c in sleep.call_args_list] == [1, 2]
+    with patch.object(watch, "urlopen", side_effect=[partial(), partial(), partial()]) as send, patch.object(watch.time, "sleep"):
+        rejects(lambda: watch.fetch(raw, 2), "incomplete response")
+        assert send.call_count == 3
+    with patch.object(watch, "urlopen", return_value=ok()) as send:
+        rejects(lambda: watch.fetch(raw, 1), "oversized response")
+        assert send.call_count == 1
+
     # A short reset is retried. An exhausted quota must fail visibly even
     # with --warn-on-alert, without fetching stale data or leaking credentials.
     short = HTTPError(watch.COMMITS, 429, "rate limit", {"Retry-After":"4"}, io.BytesIO())

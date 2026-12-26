@@ -369,6 +369,17 @@ fn validate_mixed_result(
     _ =>
       return "{\"ok\":false,\"errors\":[{\"code\":\"input\",\"message\":\"Expected named tabular resource parts\"}]}"
   }
+  validate_resolved_tables(parsed, sources, analyze~)
+}
+
+///|
+/// Share the physical-line and duplicate diagnostics with native hosts.
+/// Inputs have already been opened and decoded by the caller.
+pub fn validate_resolved_tables(
+  parsed : @core.Descriptor,
+  sources : Array[@core.TabularResourceInput],
+  analyze~ : Bool = false,
+) -> String {
   let spans : Map[(String, Int32), (String, Int32, Int32)] = Map([])
   let previous : Map[(String, Int32), Int32] = Map([])
   let mut details : Json? = None

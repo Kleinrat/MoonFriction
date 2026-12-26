@@ -34,8 +34,15 @@ fn shape(
 ///|
 fn command_help() -> String {
   [
-    "moonfriction csv diff OLD NEW --key ID [--key ...]", "moonfriction csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key K --child-key K --ref FK",
+    "moonfriction replay [EXAMPLES_DIR]", "moonfriction validate PACKAGE.json [--profile-schemas FILE | --bind-hidden NAME ...] [--external] [--memory-mib N] [--temp-dir DIR]",
+    "moonfriction validate-schema SCHEMA.json DATA.csv [--dialect FILE] [--external]",
+    "  external sort: [--partitions N] [--errors-jsonl FILE]", "  validation output: [--format json|text|sarif] [--max-errors N]",
+    "moonfriction infer DATA.csv [--schema-only]", "moonfriction csv diff OLD NEW --key ID [--key ...]",
+    "moonfriction csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key K --child-key K --ref FK",
     "moonfriction csv trace PLAN.json", "moonfriction csv lineage PLAN.json", "moonfriction csv events MASTER DETAILS RULE.json [--previous OLD_MASTER OLD_DETAILS [--require-coverage]]",
+    "moonfriction shards index DIR STATE.json --expect RECEIPT --out INDEX", "moonfriction shards verify-index DIR INDEX --expect RECEIPT [--paths LIST.json]",
+    "moonfriction shards update-index DIR INDEX --trusted-changes CHANGES.json",
+    "moonfriction shards prove-index DIR INDEX --expect RECEIPT --path FILE", "moonfriction shards export-index DIR INDEX --expect RECEIPT --out NEXT.json",
     "moonfriction shards build DIR STATE.json", "moonfriction shards verify DIR STATE.json --expect RECEIPT [--paths LIST.json]",
     "moonfriction shards update DIR STATE.json --trusted-changes CHANGES.json --out NEXT.json",
     "moonfriction shards prove DIR STATE.json --expect RECEIPT --path FILE", "moonfriction shards check-proof FILE PROOF.json --expect RECEIPT --path NAME",
@@ -45,6 +52,8 @@ fn command_help() -> String {
 ///|
 async fn dispatch(args : ArrayView[String]) -> Json {
   match args {
+    ["replay"] => replay_examples("examples")
+    ["replay", root] => replay_examples(root)
     ["csv", "diff", .. rest] => compare_files(rest, false)
     ["csv", "impact", .. rest] => compare_files(rest, true)
     ["csv", "trace", plan] => graph_report(plan, false)
@@ -82,9 +91,27 @@ async fn main {
     if args is ["--help"] || args is ["-h"] {
       @stdio.stdout.text.write(command_help() + "\n")
     } else if args is ["--version"] {
-      @stdio.stdout.text.write("moonfriction 0.44.9\n")
+      @stdio.stdout.text.write("moonfriction 0.45.0\n")
     } else {
-      let output = dispatch(args)
+      let mut render = "json"
+      let output = match args {
+        ["validate", package_file, .. options] => {
+          let flags = validation_options(options, false)
+          render = flags.format
+          validate_package(package_file, flags)
+        }
+        ["validate-schema", schema, data, .. options] => {
+          let flags = validation_options(options, true)
+          render = flags.format
+          validate_schema(schema, data, flags)
+        }
+        ["infer", data] => infer_csv(data)
+        ["infer", data, "--schema-only"] => {
+          render = "schema"
+          infer_csv(data)
+        }
+        _ => dispatch(args)
+      }
       guard output is Object(fields) && fields.get("ok") is Some(ok) else {
         raise Invalid("Invalid response from the MoonBit API")
       }
@@ -92,7 +119,7 @@ async fn main {
         @stdio.stderr.text.write(output.stringify() + "\n")
         @env.exit(2)
       }
-      @stdio.stdout.text.write(output.stringify() + "\n")
+      @stdio.stdout.text.write(render_report(output, render) + "\n")
       @env.exit(if ok is True { 0 } else { 1 })
     }
   } catch {

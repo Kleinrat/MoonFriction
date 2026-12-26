@@ -14,13 +14,30 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: Kleinrat/MoonFriction@v0.44.9
+      - uses: Kleinrat/MoonFriction@v0.45.0
         with:
           csv: data/cycles.csv
           schema: rules/cycles.schema.json
 ```
 
 Action 使用 GitHub runner 的 Node.js 24 和随版本提交的 MoonBit 编译产物。消费方检出代码后即可运行。成功显示数据行数；遇到错误时该步骤失败，GitHub 注解指出文件和 CSV 物理行。未提供路径、文件读取失败或规则无法编译时也会结束并说明原因。[Action 定义](../action.yml) · [示例规则](../examples/row-rules/cycles.schema.json)
+
+## PR 只拦截新增问题
+
+按[双检出模板](../examples/producer/check-changes.yml)分别检出基线和待审数据。使用基线的规则和方言校验两份 CSV，避免修改规则就绕过检查。[从 MoonBit 导出到检查结果](producer.md)有可运行的示例。
+
+```yaml
+- uses: Kleinrat/MoonFriction@v0.45.0
+  with:
+    csv: incoming/examples/producer/stations.csv
+    baseline: previous/examples/producer/stations.csv
+    schema: previous/examples/producer/stations.schema.json
+    fail-on: new
+```
+
+`fail-on` 默认 `any`。`new` 需要不同的基线文件，返回新增、延续、消失三种计数及精简报告。两份表按解析后的整行有序单元格、错误码、字段与诊断消息逐项匹配，并保留重复次数。移动同一行不会新增错误，改动任意单元格可能产生一项消失和一项新增。消失可能来自删除，不能证明数据已修复。最多标注 10 条当前异常，报告省略原始行值与消息。
+
+每边最多 10,000 个诊断，异常行保留上限为 4 Mi 个 UTF-16 码元，单记录上限为 1 Mi 个码元。超出比较限制或读取失败时不返回通过。主键和唯一性检查仍需保存相应集合。仅需要当期结果时可省略基线。
 
 ## 同一份检查的三次运行
 

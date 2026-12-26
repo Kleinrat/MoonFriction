@@ -62,3 +62,19 @@ test "disk key components preserve exact decimal equivalence, signed zero and lo
     spill_component(TemporalValue("x")) != spill_component(StructuredValue("x")),
   )
 }
+
+///|
+test "projection preserves incoming references and constraints even on text" {
+  let text =
+    #|{"resources":[
+    #|{"name":"city","path":"city.csv","schema":{"fields":[
+    #|{"name":"id"},{"name":"note"},{"name":"desc","constraints":{"minLength":1}},
+    #|{"name":"required","constraints":{"required":true}},{"name":"unique","constraints":{"unique":true}},
+    #|{"name":"quantity","type":"integer"},{"name":"tag","constraints":{"enum":["bus","tram"]}}]}},
+    #|{"name":"routes","path":"r.csv","schema":{"fields":[{"name":"name"},{"name":"place"}],
+    #|"foreignKeys":[{"fields":"place","reference":{"resource":"city","fields":"id"}}]}}]}
+  let plan = ExternalPlan::new(parse_mixed_descriptor(text).unwrap()).unwrap()
+  assert_eq(plan.needed_columns(0), [true, false, true, true, true, true, true])
+  assert_eq(plan.needed_columns(1), [false, true])
+  assert_eq(plan.needed_columns(2), [])
+}

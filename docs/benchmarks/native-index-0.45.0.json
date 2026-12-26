@@ -1,0 +1,195 @@
+{
+  "binaries": {
+    "index": "d989b6712322b565c75be0b5b0e741c633533c9d040ef9336f33cdbd5cd6425b",
+    "portable": "d989b6712322b565c75be0b5b0e741c633533c9d040ef9336f33cdbd5cd6425b",
+    "v0.44.9": "410f63e863c5c3dd6eb84ef050f490a4261e6ebf753b8d79e68a64d99434148e"
+  },
+  "entries": 100000,
+  "files_on_disk": 100000,
+  "input_sha256": "101c6eeb15694ee128d428f87804660576cd20a4568ab5b8124eea918cf7d6e8",
+  "kernel": "27.0.0",
+  "machine": "arm64",
+  "medians": {
+    "export": {
+      "ms": 488.982,
+      "rss_mib": 42.812
+    },
+    "full_once": {
+      "ms": 9644.697,
+      "rss_mib": 45.938
+    },
+    "import": {
+      "ms": 396.016,
+      "rss_mib": 51.812
+    },
+    "index": {
+      "ms": 22.671,
+      "rss_mib": 5.016
+    },
+    "portable": {
+      "ms": 199.84,
+      "rss_mib": 51.984
+    },
+    "selected": {
+      "ms": 20.92,
+      "rss_mib": 4.938
+    },
+    "v0.44.9": {
+      "ms": 199.273,
+      "rss_mib": 51.938
+    }
+  },
+  "output_sha256": "c37f22ecbf6572b3b89e81c7c20f9da18093fdb4135751842ad4586fa512db23",
+  "receipt": "cbb7e0b2dcaa896b44c9fd94f36cf2592276e175899deb3c99476e938fb91825",
+  "rounds": 5,
+  "system": "Darwin",
+  "timings": {
+    "export": [
+      {
+        "ms": 494.219,
+        "rss_mib": 42.812
+      },
+      {
+        "ms": 490.669,
+        "rss_mib": 42.875
+      },
+      {
+        "ms": 488.982,
+        "rss_mib": 42.812
+      },
+      {
+        "ms": 488.766,
+        "rss_mib": 42.844
+      },
+      {
+        "ms": 487.342,
+        "rss_mib": 42.812
+      }
+    ],
+    "full_once": [
+      {
+        "ms": 9644.697,
+        "rss_mib": 45.938
+      }
+    ],
+    "import": [
+      {
+        "ms": 418.422,
+        "rss_mib": 51.859
+      },
+      {
+        "ms": 398.9,
+        "rss_mib": 51.812
+      },
+      {
+        "ms": 396.016,
+        "rss_mib": 51.812
+      },
+      {
+        "ms": 393.898,
+        "rss_mib": 51.812
+      },
+      {
+        "ms": 394.869,
+        "rss_mib": 51.844
+      }
+    ],
+    "index": [
+      {
+        "ms": 22.788,
+        "rss_mib": 5.0
+      },
+      {
+        "ms": 20.559,
+        "rss_mib": 5.031
+      },
+      {
+        "ms": 22.671,
+        "rss_mib": 5.062
+      },
+      {
+        "ms": 20.822,
+        "rss_mib": 5.016
+      },
+      {
+        "ms": 24.154,
+        "rss_mib": 5.0
+      }
+    ],
+    "portable": [
+      {
+        "ms": 205.978,
+        "rss_mib": 51.969
+      },
+      {
+        "ms": 199.776,
+        "rss_mib": 51.969
+      },
+      {
+        "ms": 199.534,
+        "rss_mib": 52.0
+      },
+      {
+        "ms": 202.284,
+        "rss_mib": 52.0
+      },
+      {
+        "ms": 199.84,
+        "rss_mib": 51.984
+      }
+    ],
+    "selected": [
+      {
+        "ms": 20.92,
+        "rss_mib": 4.953
+      },
+      {
+        "ms": 19.16,
+        "rss_mib": 4.906
+      },
+      {
+        "ms": 21.003,
+        "rss_mib": 4.969
+      },
+      {
+        "ms": 19.386,
+        "rss_mib": 4.922
+      },
+      {
+        "ms": 21.171,
+        "rss_mib": 4.938
+      }
+    ],
+    "v0.44.9": [
+      {
+        "ms": 203.862,
+        "rss_mib": 51.906
+      },
+      {
+        "ms": 199.273,
+        "rss_mib": 51.938
+      },
+      {
+        "ms": 200.266,
+        "rss_mib": 51.953
+      },
+      {
+        "ms": 197.81,
+        "rss_mib": 51.906
+      },
+      {
+        "ms": 198.425,
+        "rss_mib": 51.938
+      }
+    ]
+  },
+  "update_io": {
+    "bytesRead": 81409,
+    "bytesWritten": 77327,
+    "committedBytes": 11230729,
+    "format": "MFDI1",
+    "pagesRead": 32,
+    "pagesWritten": 32,
+    "portableBytes": 9290049
+  }
+}

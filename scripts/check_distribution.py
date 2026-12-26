@@ -11,6 +11,18 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {
+    "action.yml", "action/index.mjs", "action/bridge/bridge.mbt",
+    "native/validation.mbt", "native/validation_output.mbt", "native/external.mbt",
+    "native/journal.mbt", "native/spill.mbt", "native/partitions.mbt", "native/replay.mbt",
+    "native/index.mbt", "native/index_pages.mbt", "src/core/diagnostic_delta.mbt",
+    "src/api/review.mbt", "src/api/review_wbtest.mbt", "src/core/diagnostic_delta_wbtest.mbt",
+    "scripts/test_native_validation.py", "scripts/test_native_index.py", "scripts/test_native_journal.py",
+    "scripts/benchmark_native_external.py", "scripts/benchmark_native_index.py",
+    "scripts/test_producer.py", "scripts/exchange_api.mjs", "scripts/test_native_exchange.py",
+    "examples/producer/stations.csv", "examples/producer/stations.schema.json", "examples/producer/export.mbt.in",
+    "examples/producer/check-changes.yml", "docs/producer.md", "docs/benchmarks/native-exchange.json",
+    "docs/benchmarks/native-delivery-0.44.9.json", "docs/NATIVE-VALIDATION.md",
+    "docs/DISK-INDEX.md", "docs/benchmarks/native-external-0.45.0.json", "docs/benchmarks/native-index-0.45.0.json",
     "scripts/replay_delivery.py", "scripts/benchmark_native_delivery.py", "scripts/replay_airport_delivery.py", "scripts/test_replay_airport_delivery.py",
     "docs/DELIVERY-REPLAY.md", "docs/benchmarks/airport-delivery-2026-11.json",
     "examples/holdout/delivery/extracts.json",

@@ -10,6 +10,24 @@ inputs:
   dialect:
     description: Optional CSV Dialect JSON path relative to the checked-out repository
     required: false
+  baseline:
+    description: Optional previous CSV file inside the checkout, checked with the same rules
+    required: false
+  fail-on:
+    description: Fail on any current error (any), or only on newly introduced errors (new, requires baseline)
+    required: false
+    default: any
+outputs:
+  errors:
+    description: Total errors in the current CSV
+  introduced:
+    description: New findings when a baseline was supplied
+  persistent:
+    description: Matched findings when a baseline was supplied
+  absent:
+    description: Previous findings no longer observed, including deleted rows
+  report:
+    description: Path under RUNNER_TEMP to a JSON report for actions/upload-artifact
 runs:
   using: node24
   main: action/index.mjs

@@ -21,6 +21,8 @@ pub fn cast_json_cell(@json.Json, FieldType, Array[String]) -> Result[Cell, Stri
 
 pub fn compare_csv_versions(LookupTable, LookupTable, Array[String]) -> Result[CsvVersionDiff, String]
 
+pub fn compare_diagnostics(Array[RecordFinding], Array[RecordFinding], before_total~ : Int64, after_total~ : Int64) -> Result[DiagnosticDelta, String]
+
 pub fn compare_event_audits(LookupTable, LookupTable, LookupTable, LookupTable, EventAuditRule, require_coverage? : Bool) -> Result[EventComparison, String]
 
 pub fn compare_group_counts(GroupCountAccumulator, GroupCountAccumulator, min_loss? : Int32, min_percent? : Int32) -> Result[GroupCountReport, String]
@@ -577,6 +579,13 @@ pub(all) struct Diagnostic {
   message : String
 }
 
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct DiagnosticDelta {
+  introduced : Array[Int32]
+  persistent : Array[Int32]
+  absent : Array[Int32]
+}
+
 type ErrorSample
 pub fn ErrorSample::get(Self, Int32) -> Diagnostic?
 pub fn ErrorSample::total(Self) -> Int64
@@ -683,6 +692,7 @@ pub struct ExternalPlan {
   // private fields
 }
 pub fn ExternalPlan::feed(Self, Int32, Array[String], Array[String], ExternalLocation, (String) -> Unit, (Int32, Diagnostic) -> Unit) -> Unit
+pub fn ExternalPlan::needed_columns(Self, Int32) -> Array[Bool]
 pub fn ExternalPlan::new(Descriptor) -> Result[Self, Array[Diagnostic]]
 
 #derive(@json.ToJson)
@@ -1129,6 +1139,11 @@ pub(all) struct PackageReport {
 pub fn PackageReport::valid(Self) -> Bool
 
 type Projection
+
+pub(all) struct RecordFinding {
+  identity : Array[String]
+  diagnostic : Diagnostic
+}
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct ReferenceChange {

@@ -270,6 +270,15 @@ async fn verify_inventory(
 ) -> Json {
   let delivery = Delivery::open(dir)
   let tree = read_tree(delivery, path, expected)
+  verify_tree(delivery, tree, paths?)
+}
+
+///|
+async fn verify_tree(
+  delivery : Delivery,
+  tree : @core.ShardTree,
+  paths? : String,
+) -> Json {
   let selected = paths is Some(_)
   let mut errors = 0
   let mismatches = []
@@ -461,6 +470,27 @@ async fn check_membership(
 ///|
 async fn shards(args : ArrayView[String]) -> Json {
   match args {
+    ["index", dir, path, "--expect", expected, "--out", output] =>
+      import_inventory(dir, path, expected, output)
+    ["export-index", dir, path, "--expect", expected, "--out", output] =>
+      process_index(dir, path, expected, Export(output))
+    ["verify-index", dir, path, "--expect", expected] =>
+      process_index(dir, path, expected, VerifyAll)
+    ["verify-index", dir, path, "--expect", expected, "--paths", names] =>
+      process_index(
+        dir,
+        path,
+        expected,
+        Paths(@json.from_json(read_json(names, maximum=16777216))),
+      )
+    ["prove-index", dir, path, "--expect", expected, "--path", name] =>
+      process_index(dir, path, expected, Prove(name))
+    ["update-index", dir, path, "--trusted-changes", changes] => {
+      let raw = read_json(changes, maximum=16777216)
+      shape(raw, ["base", "files"], "Trusted change list")
+      let plan : Changes = @json.from_json(raw)
+      process_index(dir, path, plan.base, Update(plan))
+    }
     ["build", dir, path] => build_inventory(dir, path)
     ["verify", dir, path, "--expect", expected] =>
       verify_inventory(dir, path, expected)

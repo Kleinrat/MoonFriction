@@ -1,0 +1,27 @@
+{
+  "rule_sha256": "47c3c69a931fe8d75e80c347bd01ba7398f9edc1e70686d8f536dbb3fef3fa5f",
+  "decisions_sha256": "5149c5078e016baea001b4e740f7195d00ebabd0ef2344e978b2b024c7d9ab50",
+  "periods": 30,
+  "comparisons": 60,
+  "input_rows": 32155,
+  "route_days": 5183,
+  "labels_sha256": "984d8ca9c029616fe38bca14abde02046da0967670b5701a1c18538ab794bda5",
+  "proxy_unknown": 0,
+  "actual_delivery_error_unknown": 5183,
+  "same_weekday": {
+    "tp": 28,
+    "fp": 43,
+    "fn": 2,
+    "tn": 5110,
+    "precision": 0.394366,
+    "recall": 0.933333
+  },
+  "previous_day": {
+    "tp": 26,
+    "fp": 162,
+    "fn": 4,
+    "tn": 4991,
+    "precision": 0.138298,
+    "recall": 0.866667
+  }
+}

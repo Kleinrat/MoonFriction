@@ -1,6 +1,6 @@
 # CSV 试用与反馈
 
-[打开试验台](https://kleinrat.github.io/MoonFriction/)。首次使用可先点「运行时区样例」，看一条规则如何影响 312 条记录。要试自己的表，选择带表头、用逗号分隔的 UTF-8 CSV（最多 1 MiB），选一个字段和一条规则，再点「比较新旧规则」。网页在当前设备上运行 MoonBit 编译出的校验器。下载发布页里的 [离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.45.0/MoonFriction-0.45.0-trial.html)，也可以断网打开。
+[打开试验台](https://kleinrat.github.io/MoonFriction/)。首次使用可先点「运行时区样例」，看一条规则如何影响 312 条记录。要试自己的表，选择带表头、用逗号分隔的 UTF-8 CSV（最多 1 MiB），选一个字段和一条规则，再点「比较新旧规则」。网页在当前设备上运行 MoonBit 编译出的校验器。下载 [0.45.1 离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.45.1/MoonFriction-0.45.1-trial.html)，也可以断网打开。
 
 在[两期条数](https://kleinrat.github.io/MoonFriction/#counts)点「试用门店缺失与关联诊断」，查看两条缺失流水和订单 A。展开「进一步诊断」可改用自己的记录编号、分组与关联表。[如何判断缺失与移组](CSV-DIAGNOSIS.md)
 
@@ -22,17 +22,19 @@
 
 在 Chrome 中以 390 像素宽度复测。分别从 HTTP 页面和断网状态下的本地 HTML 运行；测试会拦截并检查额外 HTTP 请求。数据从浏览器文件选择器进入内存，页面策略禁止向服务器发起数据连接。自选表取前 100 条推断基础类型，再把选定的规则应用到全表。
 
-从源码复验需要 MoonBit、Node.js、Python 和 Chrome：
+## 从源码复验试验台
+
+准备 MoonBit（建议使用 `moonc 1.0.0-rc3`）、Node.js 24、npm、Python 3.9+ 和 Chrome。在源码根目录运行以下命令。首次安装依赖需要联网。
 
 ```sh
 moon update
+npm ci --prefix tests/browser --ignore-scripts --no-audit --no-fund
 sh scripts/build.sh
 python3 scripts/build_trial.py
-npm ci --prefix tests/browser
 node tests/browser/trial.mjs
 ```
 
-Python 构建器将 MoonBit 核心、样例、许可证和界面写入同一个 HTML。浏览器测试通过后，CI 将同一构建产物交给 GitHub Pages。[浏览器回归脚本](../tests/browser/trial.mjs) · [影响分析的独立数据对照](SCHEMA-IMPACT.md)
+构建结果是 `work/trial/index.html`，内含 MoonBit 核心、样例、许可证和界面。可以直接在浏览器中打开这个文件。[浏览器回归脚本](../tests/browser/trial.mjs) · [影响分析的独立数据对照](SCHEMA-IMPACT.md)
 
 ## 两表对账试用
 
@@ -50,20 +52,28 @@ Python 构建器将 MoonBit 核心、样例、许可证和界面写入同一个 
 
 ## 复验浏览器上的操作
 
-在仓库根目录构建三个页面，再从 HTTP 和本地文件入口检查样例、异常输入和下载内容。首次安装浏览器需要联网。以下安装命令适用于 Ubuntu，其他系统可使用 Playwright 对应的浏览器安装方式。
+在全新源码根目录准备 MoonBit、Node.js 24、npm 和 Python 3.9+。先用 npm 安装 Papa Parse 和 sql.js，奥地利赛果和历史更正两个页面在构建时会读取这些文件。首次安装浏览器需要联网。
+
+以下命令适用于 Ubuntu，使用 WebKit 和 Firefox。macOS 可去掉 `--with-deps`。若要在 Mac 上复验 WebKit 和本机 Chrome，将安装命令末尾改为 `install webkit`，并将循环首行改为 `for engine in webkit chrome; do`。
 
 ```sh
-sh scripts/build.sh
-python3 scripts/build_trial.py
-python3 scripts/build_austria_replay.py
-python3 scripts/build_corrections.py
-npm ci --prefix tests/browser --ignore-scripts --no-audit --no-fund
-node tests/browser/node_modules/playwright-core/cli.js install --with-deps webkit firefox
-for engine in webkit firefox; do
-  MF_BROWSER="$engine" node tests/browser/trial.mjs
-  MF_BROWSER="$engine" node tests/browser/austria.mjs
-  MF_BROWSER="$engine" node tests/browser/corrections.mjs
-done
+(
+  set -e
+  moon update
+  npm ci --prefix tests/browser --ignore-scripts --no-audit --no-fund
+  sh scripts/build.sh
+  python3 scripts/build_trial.py
+  python3 scripts/build_austria_replay.py
+  python3 scripts/build_corrections.py
+  node tests/browser/node_modules/playwright-core/cli.js install --with-deps webkit firefox
+  for engine in webkit firefox; do
+    MF_BROWSER="$engine" node tests/browser/trial.mjs
+    MF_BROWSER="$engine" node tests/browser/austria.mjs
+    MF_BROWSER="$engine" node tests/browser/corrections.mjs
+  done
+)
 ```
+
+每个引擎都应通过三个页面的检查。试验台和历史更正页分别从本地 HTTP 和文件入口运行，历史更正页核对 8 组案例、24 次比较。奥地利赛果页使用本地 HTTP，核对补回的 11 场比赛和 4 个地点，并拒绝被替换的快照。
 
 不指定 `MF_BROWSER` 时使用本机 Chrome。WebKit 设置浏览器离线时连本地文件也会拒绝，因此本地页面检查改用拦截 HTTP 和 HTTPS 请求来隔离网络。桌面浏览器引擎和移动视口的结果只覆盖这些实验条件，不能替代真机测试。

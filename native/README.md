@@ -10,7 +10,18 @@
 
 `replay` 默认读取当前工作目录下的 `examples`。从其他目录运行时，请同时指定程序和示例目录的路径，例如 `../MoonFriction/moonfriction replay ../MoonFriction/examples`。
 
-输出含 `"ok":true` 和 `"complete":true`，表示程序识别了订单 102 的无效商品引用，复核了文件交付，验证了站点表及一场真实比赛的比分更正。案例只在临时目录中改动副本。业务规则与文件回执分别判定，文件内容被批准后仍可能违反外键。
+程序只改动临时目录中的副本。顶层的 `"ok":true` 和 `"complete":true` 表示整次演示符合预期，其中包括两次故意触发的外键错误。展开 `shop.stages`，每个阶段都对三份文件做全量核验，并重新校验同一个商店数据包。
+
+| 阶段 | 订单 102 的商品编号 | 回执版本 | 文件完整性 `integrity.ok` | 业务校验 `validation.ok` |
+| --- | --- | --- | --- | --- |
+| `original` | 2 | 1 | 通过 | 通过 |
+| `unapproved` | 改成 999 | 1 | 失败 | 失败 |
+| `approved` | 保持 999 | 2 | 通过 | 失败 |
+| `restored` | 改回 2 | 3 | 通过 | 通过 |
+
+中间两次校验都在 `validation.errors` 中报告 `foreign-key`，指向 `orders.csv` 第 3 行的 `product_id`。批准文件变更后，商品表中仍然没有编号 999。修复订单后，`restored` 阶段的 `previousVerification` 记录了第 2 版回执发现该文件再次变化。两个更新阶段都从文件重新构建清单，`freshRoot` 应等于当次的 `integrity.root`。恢复原始内容时，根值与第 1 版相同，回执随版本变化。
+
+原有的 `shop.fullVerification` 仍对应第 2 版回执。确认订单恢复请看 `shop.stages` 最后一项的两份报告。站点表校验结果在 `stations.validation`，`football.incident.phase` 中的 `restored` 只表示下文的历史比分更正。
 
 ```sh
 ./moonfriction validate examples/shop/datapackage.json --format text
@@ -21,7 +32,7 @@
 
 校验结果中 `resources` 的 `rows` 按数据记录计数，跨行字段仍算一条记录。遇到字段错误时，内存模式可能省略出错的表，外存模式仍可列出已读取的行数。请根据退出码、`ok` 和 `error_count` 判断是否通过。
 
-换为自己的文件时，先看 [格式、限制及诊断](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/docs/NATIVE-VALIDATION.md)。外存校验可通过 `--errors-jsonl` 将本轮全部有效诊断写入一个新文件，字段错误修复后应重跑关联检查，`--max-errors` 只限制摘要数量。
+换为自己的文件时，先看 [格式、限制及诊断](https://github.com/Kleinrat/MoonFriction/blob/v0.45.1/docs/NATIVE-VALIDATION.md)。外存校验可通过 `--errors-jsonl` 将本轮全部有效诊断写入一个新文件，字段错误修复后应重跑关联检查，`--max-errors` 只限制摘要数量。
 
 ## 先对照两份赛果
 
@@ -71,7 +82,7 @@
 ./moonfriction shards verify examples/csv-versions next.json --expect NEW_RECEIPT
 ```
 
-`NEW_RECEIPT` 指更新成功返回且已独立保存的新回执。更新和抽查只读取指定的文件内容，`coverage=selected` 时不能证明其余文件没有变化。最终交付必须省略 `--paths` 做全量检查。文件增删改名后重新审定并建立新基线。清单、回执和证明应放在交付目录之外。工具不提供身份认证或回执保管。
+`NEW_RECEIPT` 指更新成功返回且已独立保存的新回执。更新和抽查只读取指定的文件内容，`coverage=selected` 时不能证明其余文件没有变化。最终交付必须省略 `--paths` 做全量检查。使用 JSON 清单时，文件增删改名后重新审定并建立新基线。磁盘索引可以用 [shards edit-index](https://github.com/Kleinrat/MoonFriction/blob/v0.45.1/docs/DISK-INDEX.md) 应用已审定的增删改名计划。清单、回执和证明应放在交付目录之外。工具不提供身份认证或回执保管。
 
 ## 看一次文件大小没变的更新
 
@@ -79,11 +90,11 @@
 ./moonfriction csv diff examples/holdout/delivery/before-runways.csv examples/holdout/delivery/after-runways.csv --key id
 ```
 
-两份跑道表节选都是 876 字节。按 `id` 比较可找到 7 条修改，合计 21 个字段。比如第 2 行的 `308751`，`le_heading_degT` 从 57 变为 43。节选保留了 OurAirports 2026 年 11 月 17 日、18 日的全部跑道改动，原表行号记录在同目录的 `extracts.json`。可在[完整回放](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/docs/DELIVERY-REPLAY.md)中验证为何按字节数选择文件会漏掉这次变化。上游数据为公共领域，漏报情境由本项目模拟。
+两份跑道表节选都是 876 字节。按 `id` 比较可找到 7 条修改，合计 21 个字段。比如第 2 行的 `308751`，`le_heading_degT` 从 57 变为 43。节选保留了 OurAirports 2026 年 11 月 17 日、18 日的全部跑道改动，原表行号记录在同目录的 `extracts.json`。可在[完整回放](https://github.com/Kleinrat/MoonFriction/blob/v0.45.1/docs/DELIVERY-REPLAY.md)中验证为何按字节数选择文件会漏掉这次变化。上游数据为公共领域，漏报情境由本项目模拟。
 
 ## 适用范围
 
-`csv` 系列比较命令使用 UTF-8 和逗号分隔，每文件最多 16 MiB，每次最多 64 MiB，计划最多 1 MiB。大表校验用 `validate --external`。经常更新同一组文件时可用 [分片磁盘索引](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/docs/DISK-INDEX.md)。更多限制及编译说明见 [原生工具指南](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/docs/NATIVE-CLI.md)。
+`csv` 系列比较命令使用 UTF-8 和逗号分隔，每文件最多 16 MiB，每次最多 64 MiB，计划最多 1 MiB。大表校验用 `validate --external`。经常更新同一组文件时可用 [分片磁盘索引](https://github.com/Kleinrat/MoonFriction/blob/v0.45.1/docs/DISK-INDEX.md)。更多限制及编译说明见 [原生工具指南](https://github.com/Kleinrat/MoonFriction/blob/v0.45.1/docs/NATIVE-CLI.md)。
 
 ## 比较两次交付
 

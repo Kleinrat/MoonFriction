@@ -19,6 +19,7 @@ def package(destination):
         name: sources[name] for name in [
             "docs/TEMPORAL-POLICY.md", "docs/EVENT-COMPARISON.md", "docs/benchmarks/event-comparison-0.44.8.json",
             "docs/NATIVE-VALIDATION.md", "docs/DISK-INDEX.md", "docs/benchmarks/native-exchange.json",
+            "docs/benchmarks/index-churn-0.45.1.json", "docs/benchmarks/native-mixed-0.45.1.json",
             "docs/benchmarks/native-external-0.45.0.json", "docs/benchmarks/native-index-0.45.0.json",
             "docs/INTEROP.md", "docs/benchmarks/interop-v1.json", "docs/COMPATIBILITY.md", "docs/CONFORMANCE.md",
             "docs/SPILL-MEMORY.md", "docs/benchmarks/spill-memory-0.42.0.json",

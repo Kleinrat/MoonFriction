@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: Kleinrat/MoonFriction@v0.45.0
+      - uses: Kleinrat/MoonFriction@v0.45.1
         with:
           csv: data/cycles.csv
           schema: rules/cycles.schema.json
@@ -27,7 +27,7 @@ Action 使用 GitHub runner 的 Node.js 24 和随版本提交的 MoonBit 编译�
 按[双检出模板](../examples/producer/check-changes.yml)分别检出基线和待审数据。使用基线的规则和方言校验两份 CSV，避免修改规则就绕过检查。[从 MoonBit 导出到检查结果](producer.md)有可运行的示例。
 
 ```yaml
-- uses: Kleinrat/MoonFriction@v0.45.0
+- uses: Kleinrat/MoonFriction@v0.45.1
   with:
     csv: examples/producer/stations.csv
     baseline: .moonfriction-base/examples/producer/stations.csv

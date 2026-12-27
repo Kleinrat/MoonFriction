@@ -80,9 +80,11 @@ jobs:
           $bin = Join-Path $target "MoonFriction/$program"
           if (!$IsWindows) { chmod +x $bin }
           python scripts/test_native_state_limit.py --binary $bin > work/native-release/native-limits.json
-          python scripts/test_native_validation.py --binary $bin > work/native-release/validation.json
+          python scripts/test_native_validation.py --binary $bin --compare-node > work/native-release/validation.json
           python scripts/test_utf16_order.py --binary $bin
           python scripts/test_native_index.py --binary $bin > work/native-release/index.json
+          python scripts/test_native_edits.py --binary $bin > work/native-release/edits.json
+          python scripts/benchmark_index_churn.py --binary $bin --entries 257 --rounds 6 --all-files > work/native-release/churn.json
           python scripts/test_native_journal.py --binary $bin > work/native-release/journal.json
           python scripts/test_producer.py --binary $bin > work/native-release/producer.txt
           "MF_BIN=$bin" >> $env:GITHUB_ENV
@@ -112,6 +114,12 @@ jobs:
           echo "c3b4bb2d6093897483348925aaa73af03b3e3f4bd4ca38cef26dcb4212a2682e  $RUNNER_TEMP/sarif-schema.json" | sha256sum --check
           python scripts/test_native_validation.py --binary "$MF_BIN" --sarif-schema "$RUNNER_TEMP/sarif-schema.json"
           python scripts/test_exchange_replay.py --binary "$MF_BIN"
+          python scripts/test_upstream_v1.py --binary "$MF_BIN" --report work/native-release/upstream-v1.json
+          python scripts/test_calendar_combinations.py --binary "$MF_BIN" --output work/native-release/calendar.json
+          python scripts/test_verify_distribution.py
+          python scripts/verify_distribution.py --binary "$MF_BIN" --quick > work/native-release/distribution.json
+          python scripts/benchmark_native_external.py --binary "$MF_BIN" --rows 100003 --memory-mib 1 --compare-node --scenario mixed --require-merge > work/native-release/mixed.json
+          python scripts/check_native_bench.py work/native-release/mixed.json
           python scripts/test_frictionless_reexport.py --binary "$MF_BIN" > work/native-release/reexport.txt
           python scripts/test_native_exchange.py --binary "$MF_BIN" --check --output work/native-release/exchange.json
           python scripts/test_native_exchange.py --binary "$MF_BIN" --replay work/native-release/exchange.json
@@ -357,6 +365,8 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.41.0
           python scripts/test_embedding.py --upgrade-from 0.44.0
           python scripts/test_embedding.py --upgrade-from 0.44.9
+          python scripts/test_embedding.py --upgrade-from 0.45.0
+          python scripts/test_embedded_audit.py --local .
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl
           python scripts/test_monitor_series.py > monitor-series.json

@@ -1,0 +1,19 @@
+{
+  "source": "https://pypi.org/project/nycflights13/0.0.3/",
+  "archive_sha256": "d9ef2f5cf1bebca7e30b4daf69dcd7a8fd71f25b7196f5dc489879ad7e3e8a37",
+  "file": "flights",
+  "dates": "local year,month,day",
+  "warmup": "2013-01-01..2013-01-07",
+  "scored_inclusive": "2013-01-08..2013-02-06",
+  "periods": 30,
+  "key": ["origin", "dest"],
+  "visible": "Each day's distinct routes with at least one recorded dep_time (not empty, NA or NaN). No schedule or future dates supplied to decisions.",
+  "rule": "Alert on every route present 7 days earlier but absent today. Use MoonFriction csv diff on observed route keys.",
+  "baseline": "Same rule with lag 1 day.",
+  "freeze": "Hash both sets of alerts on all 30 days before scoring. Compare complete key differences with independent SQLite.",
+  "universe": "Per day, union of observed routes at lag 1, observed routes at lag 7, and all present-day flights' routes. Each day,route once.",
+  "proxy": "Positive if at least one flight row today and all its dep_time values are missing. Other eligible routes negative. Hidden flight rows for scoring only.",
+  "unknown": "Stop on missing calendar days or invalid route keys. No confirmed delivery-error labels. All route-days unknown for true delivery error.",
+  "report": "Per strategy TP FP FN TN, precision and recall (null when undefined), proxy unknown, true-error unknown. No post-hoc exclusions.",
+  "scope": "Retrospective daily slices of one public annual archive, not publication times or live monitoring. No upstream error or cancellation implied."
+}

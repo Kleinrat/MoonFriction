@@ -1,6 +1,6 @@
 # 离线核对两次交付
 
-[原生压缩包与 SHA256SUMS](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.45.0) · [解压后照着做](../native/README.md) · [源代码](../native/)
+[原生压缩包与 SHA256SUMS](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.45.1) · [解压后照着做](../native/README.md) · [源代码](../native/)
 
 ## 选哪个入口
 
@@ -12,7 +12,7 @@
 | 反复更新十万项清单中的少数文件 | [原生局部更新与故障恢复](DISK-INDEX.md) |
 | SQLite 索引、长期监测与字段血缘大表分析 | [Node CLI](../README.md#运行) 和[大表指南](LINEAGE-STATE.md)。Windows 还可用带 Node 的 `windows-x64.zip`。|
 
-原生包由对应系统分别编译、解压并运行。测试环境见 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/.github/workflows/ci.yml)，覆盖 Windows Server 2025 x64、Ubuntu 24.04 x64、macOS 26 arm64。macOS 包的最低部署目标设为 15.0，CI 还会检查压缩包内程序的 Mach-O 版本信息。该设置不代表已在所有旧系统上实测。二进制依赖目标系统运行库。没有针对 musl、较旧 glibc、Intel Mac、Windows ARM 或其他系统做兼容性保证。文件未使用开发者证书签名或公证。下载后请从可信渠道核对 SHA-256。遇到系统策略阻止运行时可按组织要求从源码构建。
+原生包由对应系统分别编译、解压并运行。测试环境见 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.1/.github/workflows/ci.yml)，覆盖 Windows Server 2025 x64、Ubuntu 24.04 x64、macOS 26 arm64。macOS 包的最低部署目标设为 15.0，CI 还会检查压缩包内程序的 Mach-O 版本信息。该设置不代表已在所有旧系统上实测。二进制依赖目标系统运行库。没有针对 musl、较旧 glibc、Intel Mac、Windows ARM 或其他系统做兼容性保证。文件未使用开发者证书签名或公证。下载后请从可信渠道核对 SHA-256。遇到系统策略阻止运行时可按组织要求从源码构建。
 
 ## 怎样读结论
 
@@ -59,7 +59,7 @@ fn revise(
 
 - 以下 CSV 限制适用于 `csv` 系列比较命令。CSV 用 UTF-8、逗号和双引号。每份最多 16 MiB，总计 64 MiB，每行最多 4,096 列，最多保留 4,194,304 个单元格，累计扫描上限 1,000,000 个数据行次。预算按输入和计划计算，并非峰值内存承诺。计划文件最多 1 MiB、256 张表、1,024 条关系和 1,024 个字段映射。路径相对于计划文件，支持 `./` 和重复的 `/`。不跟随表路径内部的符号链接，不跨出计划目录。
 - 追踪计划、事件规则和分片元数据的 JSON 对象中不能有同名成员（含转义后重名），嵌套最多 64 层。数值须为 0 到 9,007,199,254,740,991 的精确整数。举例来说，索引 `1.0` 有效，`1.00000000000000001` 和 `1e-1000` 无效。这里的规则不限制 CSV 数据单元格的精度。
-- 清单文件最多 32 MiB、100,000 个文件。路径选择和更新列表各最多 16 MiB。状态和凭据放在交付目录外。只支持本地普通文件，拒绝交付内部的链接和特殊文件。使用稳定、只读的输入快照。并发期间的元数据复核能发现部分变化，无法替代系统快照。新增、删除、改名需要重新建立基线。
+- 清单文件最多 32 MiB、100,000 个文件。路径选择和更新列表各最多 16 MiB。状态和凭据放在交付目录外。只支持本地普通文件，拒绝交付内部的链接和特殊文件。使用稳定、只读的输入快照。并发期间的元数据复核能发现部分变化，无法替代系统快照。JSON 清单的增删改名需重新建立基线。磁盘索引可用 [shards edit-index](DISK-INDEX.md) 对已审定的变更做批量更新。
 - 局部核验和更新只读取指定文件的内容。`coverage=selected` 不能排除漏报的修改。交付前用独立取得的回执执行全量 `verify`。全量检查按原清单顺序报告缺失或内容不符的文件，再按路径的 UTF-8 字节序列出新增文件。最多展示前 32 项，汇总计数包括未显示项。已存在的目标文件不会被覆盖。异常终止可能留下临时目录，旧清单仍可核验。
 
 ## 十万文件的内存变化
@@ -167,7 +167,7 @@ moon update
 moon build src/api --release --target js
 python3 scripts/build_native.py work/native
 python3 scripts/build_native.py work/installed --registry
-python3 scripts/test_native.py --version 0.45.0 --archive work/native/*.zip
+python3 scripts/test_native.py --version 0.45.1 --archive work/native/*.zip
 ```
 
 PowerShell 中将最后一个参数替换成具体压缩包路径。解压后，设置 `BIN` 指向可执行文件的绝对路径。下面的计时脚本适用于 macOS / Linux。两项真实数据复验需要联网获取固定版本，足球复验另需 DuckDB 1.3.2。

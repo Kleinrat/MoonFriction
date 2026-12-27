@@ -100,10 +100,58 @@ CASES_0441 = {**CASES_043, "examples/lineage-consumer": [
 ]}
 
 
-CURRENT_CASES = {**CASES_0441, "examples/delivery-consumer": [
+CASES_0447 = {**CASES_0441, "examples/delivery-consumer": [
     "revised files: 2", "verified: true", "old receipt accepted: false",
     "c3268bc31728157aeeacce7795ede550646a3b7d8f839ca55bd6aeb77244b141",
 ]}
+
+
+# Freeze the consumer set for each published baseline. Unknown versions must
+# never silently fall back to a smaller suite or use candidate-only examples.
+RELEASE_CASES = {
+    "0.28.0": CASES_028,
+    "0.29.0": CASES_029,
+    "0.30.0": CASES_030,
+    "0.30.1": CASES_030,
+    "0.30.2": CASES_030,
+    "0.30.3": CASES_030,
+    "0.30.4": CASES_030,
+    "0.30.5": CASES_030,
+    "0.30.6": CASES_030,
+    "0.30.7": CASES_030,
+    "0.31.0": CASES_031,
+    "0.32.0": CASES_032,
+    "0.33.0": CASES_033,
+    "0.34.0": CASES_034,
+    "0.35.0": CASES_035,
+    "0.36.0": CASES_036,
+    "0.37.0": CASES_037,
+    "0.38.0": CASES_038,
+    "0.39.0": CASES_039,
+    "0.40.0": CASES_040,
+    "0.41.0": CASES_041,
+    # 0.42.0 was a Git tag only. Its consumer shipped on Mooncakes in 0.43.0.
+    "0.43.0": CASES_043,
+    "0.44.0": CASES_043,
+    "0.44.1": CASES_0441,
+    "0.44.2": CASES_0441,
+    "0.44.3": CASES_0441,
+    "0.44.4": CASES_0441,
+    "0.44.5": CASES_0441,
+    "0.44.6": CASES_0441,
+    "0.44.7": CASES_0447,
+    "0.44.8": CASES_0447,
+    "0.44.9": CASES_0447,
+    "0.45.0": CASES_0447,
+}
+CURRENT_CASES = CASES_0447.copy()
+
+
+def check_registry_cases(package, version, cases):
+    available = {case for case in CURRENT_CASES if (package / case / "main.mbt").is_file()}
+    if available != cases.keys():
+        raise ValueError(f"Consumer set mismatch for {MODULE}@{version}: "
+                         f"omitted={sorted(available - cases.keys())}, missing={sorted(cases.keys() - available)}")
 
 
 def version_of(package):
@@ -145,6 +193,7 @@ def exercise(work, version, cases, *, local=False, historical_sources=None):
         package = work / ".mooncakes" / MODULE
         if version_of(package) != version:
             raise RuntimeError(f"Expected registry {MODULE}@{version}, found {version_of(package)}")
+        check_registry_cases(package, version, cases)
 
     for case, consumer in consumers.items():
         source = (historical_sources or {}).get(case, package / case / "main.mbt")
@@ -170,13 +219,16 @@ def exercise(work, version, cases, *, local=False, historical_sources=None):
             raise ValueError(f"{case} with {MODULE}@{version}: expected {cases[case]}, got {output}")
     origin = "checkout" if local else "registry"
     print(f"{len(cases)} independent consumer programs passed with {MODULE}@{version} ({origin}).")
+    if historical_sources is not None:
+        frozen = len(historical_sources)
+        print(f"Replayed {frozen} historical programs and {len(cases) - frozen} candidate-only programs.")
     return package
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--upgrade-from", metavar="VERSION",
-                        help="Test consumers from this exact Mooncakes version against it and the candidate")
+    parser.add_argument("--upgrade-from", metavar="VERSION", choices=RELEASE_CASES,
+                        help="Test frozen consumers from Mooncakes 0.28.0 through 0.45.0 (except Git-only 0.42.0)")
     parser.add_argument("--published", action="store_true",
                         help="Resolve the candidate version from Mooncakes instead of the checkout")
     args = parser.parse_args()
@@ -184,37 +236,10 @@ def main():
         work = Path(temp)
         historical_sources = None
         if args.upgrade_from:
-            cases = {
-                "0.29.0": CASES_029,
-                "0.30.0": CASES_030,
-                "0.30.1": CASES_030,
-                "0.30.2": CASES_030,
-                "0.30.3": CASES_030,
-                "0.30.7": CASES_030,
-                "0.31.0": CASES_031,
-                "0.32.0": CASES_032,
-                "0.33.0": CASES_033,
-                "0.34.0": CASES_034,
-                "0.35.0": CASES_035,
-                "0.36.0": CASES_036,
-                "0.37.0": CASES_037,
-                "0.38.0": CASES_038,
-                "0.39.0": CASES_039,
-                "0.40.0": CASES_040,
-                "0.41.0": CASES_041,
-                "0.42.0": CASES_042,
-                "0.43.0": CASES_043,
-                "0.44.0": CASES_043,
-                "0.44.1": CASES_0441,
-                "0.44.2": CASES_0441,
-                "0.44.3": CASES_0441,
-                "0.44.4": CASES_0441,
-                "0.44.5": CASES_0441,
-                "0.44.6": CASES_0441,
-                "0.44.7": CURRENT_CASES,
-                "0.44.8": CURRENT_CASES,
-                "0.44.9": CURRENT_CASES,
-            }.get(args.upgrade_from, CASES_028)
+            cases = RELEASE_CASES[args.upgrade_from]
+            missing = cases.keys() - CURRENT_CASES.keys()
+            if missing:
+                raise ValueError(f"Missing historical consumers in candidate suite: {sorted(missing)}")
             baseline = exercise(work / "baseline", args.upgrade_from, cases)
             historical_sources = {case: baseline / case / "main.mbt" for case in cases}
         exercise(work / "candidate", version_of(ROOT), CURRENT_CASES, local=not args.published,

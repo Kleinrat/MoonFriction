@@ -11,6 +11,16 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {
+    "docs/benchmarks/index-churn-0.45.1.json", "docs/benchmarks/native-mixed-0.45.1.json",
+    "src/core/control_json.mbt", "src/core/index_codec.mbt", "src/core/paged_index.mbt",
+    "src/core/delivery_monitor_revision.mbt", "native/index_edit.mbt", "native/spill_wbtest.mbt",
+    "scripts/verify_distribution.py", "scripts/test_verify_distribution.py", "scripts/distribution_cases.py",
+    "scripts/distribution_exchange.py", "scripts/distribution_one_byte.mjs", "scripts/test_native_edits.py",
+    "scripts/test_calendar_combinations.py", "scripts/test_upstream_v1.py", "scripts/benchmark_index_churn.py",
+    "scripts/test_archive_watch.py", "scripts/test_embedded_audit.py", "docs/VERIFY-DISTRIBUTION.md",
+    "docs/ARCHIVE-WATCH.md", "docs/benchmarks/archive-watch.json", "docs/benchmarks/archive-watch-rule.json",
+    "docs/UPSTREAM-V1.md", "docs/EMBEDDED-INDEX.md", "docs/MONITOR-REVISION.md",
+    "examples/embedded-audit/moon.mod", "examples/embedded-audit/audit.mbt", "examples/embedded-audit/main/moon.pkg",
     "action.yml", "action/index.mjs", "action/bridge/bridge.mbt",
     "native/validation.mbt", "native/validation_output.mbt", "native/external.mbt",
     "native/journal.mbt", "native/journal_wbtest.mbt", "native/spill.mbt", "native/partitions.mbt", "native/replay.mbt",
@@ -110,7 +120,7 @@ def build(scratch):
             raise RuntimeError(f"Unexpected source symlink: {name}")
         dest = stage / name
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(original, dest)
+        shutil.copy(original, dest)
     for name in (".gitignore", ".moonignore"):
         shutil.copyfile(ROOT / name, stage / name)
     # Check exclusions even on CI where no local notes or caches exist.

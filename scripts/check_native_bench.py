@@ -1,4 +1,4 @@
-"""Audit external (--compare-node --require-merge) or index (--all-files --previous-archive) JSON.
+"""Audit external (--compare-node or --baseline-binary, with --require-merge) or index JSON.
 
 Uses only the Python standard library. No CLI, database or test files are required.
 Use --baseline to compare inputs and results with a separate run of the same fixture.
@@ -68,7 +68,49 @@ def summaries(rows, count, fields):
     return out
 
 
-def independent_fixture(total):
+def mixed_orders(orders, catalog, sizes, cycle, bad):
+    def occurrences(offset):
+        return len(range(offset, orders, 30000))
+
+    def notes_before(i):
+        full, tail = divmod(i, 100)
+        return 4 * full + min(4, (tail + 1) // 2)
+
+    profile = dict(zip(("wrong_pair", "unknown_region", "unknown_sku", "unknown_both",
+                        "blank_region", "blank_sku", "blank_both"), map(occurrences, range(7))))
+    profile["hot_valid"] = (orders + 3) // 4 - occurrences(0) - occurrences(4)
+    profile["multiline"] = notes_before(orders)
+    # Sixteen-digit integers, two separators and CRLF. Every fifth integer has
+    # two extra zeros. The missing SKU at offset 5 would have included zeros.
+    size = len(b"region,sku,note\r\n") + orders * 20 + 2 * ((orders + 4) // 5)
+    size -= 18 * occurrences(5) + 16 * occurrences(6)
+    size += notes_before(orders) * len('"a,\r\n""b""\n東京"'.encode())
+
+    # Sum the cyclic region lengths between SKU wraps. Every fourth record
+    # replaces the usual region with the quoted hot-key region.
+    period = catalog - 8
+    i = 0
+    while i < orders:
+        start = (73 * i + 5) % period
+        length = min(orders - i, (period - start + 72) // 73)
+        offset = -i % 4
+        hot = len(range(offset, length, 4))
+        size += cycle(length, start, 73) + hot * sizes[2] - cycle(hot, start + offset * 73, 292)
+        i += length
+    for first in range(0, orders, 30000):
+        # Special regions on the first seven rows, including two absent fields.
+        for offset, width in ((0, sizes[0]), (1, len("unknown")), (3, len("unknown")), (4, 0), (6, 0)):
+            i = first + offset
+            if i < orders:
+                size += width - sizes[2 if i % 4 == 0 else ((73 * i + 5) % period) % 7]
+        for i in range(first, min(first + 4, orders)):
+            lo = 2 + i + 2 * notes_before(i)
+            hi = lo + 2 * (notes_before(i + 1) - notes_before(i))
+            bad.append(("foreign-key", "orders", "region, sku", i + 1, "orders.csv", lo, hi))
+    return size, profile
+
+
+def independent_fixture(total, scenario="classic"):
     # Count bytes by modular cycles. No CSV generator or database is used.
     catalog = total // 10
     orders = total - catalog
@@ -85,6 +127,15 @@ def independent_fixture(total):
         return len(b"region,sku,note\r\n") + 20 * count + 6 * ((count + 7566) // 7567)
 
     catalog_bytes = fixed(catalog) + cycle(period, 0, 1) + sizes[0]
+    last = catalog + 1 + (period + 7566) // 7567
+    bad = [("primary-key-duplicate", "catalog", "region, sku", catalog, "catalog.csv",
+            last, last + int(period % 7567 == 0), "catalog.csv", 2, 3)]
+    if scenario == "mixed":
+        order_bytes, profile = mixed_orders(orders, catalog, sizes, cycle, bad)
+        return dict(csv_bytes={"catalog.csv": catalog_bytes, "orders.csv": order_bytes},
+                    duplicate_keys=1, foreign_keys=len(bad) - 1, order_profile=profile,
+                    errors=len(bad), diagnostics_sha256=sha256(
+                        json.dumps(sorted(bad), separators=(",", ":")).encode()).hexdigest())
     order_bytes = fixed(orders) + 2 * ((orders + 4) // 5)
     # On an interval without a SKU wrap, the region code advances by 73 modulo 7.
     i = 0
@@ -94,9 +145,6 @@ def independent_fixture(total):
         order_bytes += cycle(run, start, 73)
         i += run
 
-    last = catalog + 1 + (period + 7566) // 7567
-    bad = [("primary-key-duplicate", "catalog", "region, sku", catalog, "catalog.csv",
-            last, last + int(period % 7567 == 0), "catalog.csv", 2, 3)]
     pairs = set()
     for prior, i in enumerate(range(0, orders, 7567)):
         region = ((73 * i + 5) % period) % 7
@@ -125,7 +173,11 @@ def descriptor_hash():
 def external(raw, baseline):
     total = raw["rows"]
     check(type(total) is int and 100000 <= total <= 50000000, "unexpected row count")
-    fixture = independent_fixture(total)
+    scenario = raw.get("scenario", "classic")
+    check(scenario in ("classic", "mixed"), "unexpected scenario")
+    fixture = independent_fixture(total, scenario)
+    if scenario == "mixed":
+        check(raw["order_profile"] == fixture["order_profile"], "wrong mixed order profile")
     check(fixture["errors"] == raw["oracle_errors"], "wrong oracle error total")
     check(fixture["diagnostics_sha256"] == raw["oracle_sha256"], "wrong oracle line spans or errors")
     check(set(raw["inputs"]) == set(fixture["csv_bytes"]), "unexpected set of CSVs")
@@ -136,7 +188,8 @@ def external(raw, baseline):
     memory = raw["memory_mib"]
     check(type(memory) is int and 1 <= memory <= 256, "invalid sort setting")
     hosts = raw["measurements"]
-    check(isinstance(hosts, dict) and set(hosts) == {"native", "node"}, "expected a two-host comparison")
+    check(isinstance(hosts, dict) and set(hosts) in ({"native", "node"}, {"native", "baseline"}),
+          "expected a two-host comparison")
     rounds = raw["rounds"]
     check(raw["datapackage_sha256"] == descriptor_hash(), "package descriptor mismatch")
     check(type(raw["partitions"]) is int and raw["partitions"] == 1 and raw["max_errors"] == 10000,
@@ -152,7 +205,15 @@ def external(raw, baseline):
     rss_method = {"Darwin": "wait4 ru_maxrss (bytes)", "Linux": "GNU time %M (KiB)"}
     check(raw["timing"]["peak_rss"] == rss_method[raw["system"]], "unexpected RSS method")
     check(raw["timing"]["includes_gnu_time"] is (raw["system"] == "Linux"), "unexpected timer wrapper")
-    check(re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", raw["node"]), "missing Node version")
+    if "node" in hosts:
+        check(re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", raw["node"]), "missing Node version")
+        comparison = dict(node=raw["node"], js_api_sha256=digest(raw["js_api_sha256"]))
+    else:
+        check(isinstance(raw["versions"], dict) and set(raw["versions"]) == set(hosts) and
+              all(isinstance(v, str) and re.fullmatch(r"moonfriction \d+\.\d+\.\d+\S*", v)
+                  for v in raw["versions"].values()),
+              "missing native versions")
+        comparison = dict(versions=raw["versions"], baseline_binary_sha256=digest(raw["baseline_binary_sha256"]))
     medians = {}
     for host, samples in hosts.items():
         medians[host] = summaries(samples, rounds, ["ms", "rss_mib", "peakTempBytes", "merges", "runs"])
@@ -160,25 +221,32 @@ def external(raw, baseline):
               "host diagnostic digest differs from independent result")
         for row in samples:
             check(row["merges"] > 0 and row["runs"] > 1 and row["peakTempBytes"] > 0, "required merge missing")
-            if host == "native":
+            if host != "node":
                 check(row["partitions"] == 1 and row["sortBufferBytes"] == memory * 1048576,
                       "native budget or partition mismatch")
                 check(type(row["journalBytes"]) is int and 0 <= row["journalBytes"] <= row["peakTempBytes"],
                       "invalid diagnostic journal size")
+    if scenario == "mixed" or "baseline" in hosts or "complete" in raw:
+        check(raw["complete"] is True, "unfinished checkpoint")
+        peer = "baseline" if "baseline" in hosts else "node"
+        order = [host for i in range(rounds)
+                 for host in (("native", peer) if i % 2 == 0 else (peer, "native"))]
+        check(raw["execution_order"] == order, "wrong execution order")
+        check(raw["medians"] == medians, "incorrect stored medians")
     if baseline is not None:
         for field in ("rows", "inputs", "oracle_sha256", "oracle_errors", "memory_mib"):
             check(raw[field] == baseline[field], "baseline mismatch in " + field)
         if "datapackage_sha256" in baseline:
             check(raw["datapackage_sha256"] == baseline["datapackage_sha256"], "baseline descriptor mismatch")
-    if total == 10000000:
+    pinned = total == 10000000 and scenario == "classic"
+    if pinned:
         check(csv_hashes == CSV_10M, "unexpected 10M-row CSV hashes")
-    return dict(workload="external", rows=total, rounds=rounds, memory_mib=memory,
+    return dict(workload="external", rows=total, rounds=rounds, memory_mib=memory, **comparison,
                 independent=fixture, csv_sha256=csv_hashes, descriptor_sha256=descriptor_hash(),
-                node=raw["node"], js_api_sha256=digest(raw["js_api_sha256"]),
                 binary_sha256=digest(raw["binary_sha256"]), medians=medians,
                 matching_host_diagnostics=2 * rounds, csv_hashes_match_baseline=True if baseline is not None else None,
                 scope="CSV lengths and diagnostics derived by arithmetic. CSV digests are read from the record "
-                      "and compared with pinned hashes for 10M rows.")
+                      + ("and compared with pinned hashes for 10M rows." if pinned else "without pinned hashes."))
 
 
 def inventory():

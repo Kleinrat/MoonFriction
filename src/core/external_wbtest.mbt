@@ -78,3 +78,32 @@ test "projection preserves incoming references and constraints even on text" {
   assert_eq(plan.needed_columns(1), [false, true])
   assert_eq(plan.needed_columns(2), [])
 }
+
+///|
+test "temporary locations keep numeric row order, shard offsets and multiline spans" {
+  let mut prev = ""
+  for row in [1, 2, 9, 10, 99999, 100000, 1234567890, 2147483647] {
+    for start in [1, row, 2147483647] {
+      for finish in [start, 2147483647] {
+        let loc : ExternalLocation = {
+          row,
+          file: 12,
+          start_line: start,
+          end_line: finish,
+        }
+        let record = loc.encode()
+        assert_eq(decode_spill_location(record), loc)
+        assert_true(prev.lexical_compare(record) < 0)
+      }
+    }
+    prev = ExternalLocation::{ row, file: 0, start_line: 1, end_line: 1, }.encode()
+  }
+  let short : ExternalLocation = {
+    row: 2,
+    file: 0,
+    start_line: 3,
+    end_line: 3,
+  }
+  assert_eq(decode_spill_location(short.encode()), short)
+  assert_eq(decode_spill_location("0000000002,0,3,3"), short)
+}

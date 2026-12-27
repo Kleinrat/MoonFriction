@@ -1,6 +1,6 @@
 # 用单个程序检查数据包
 
-解压 [原生 ZIP](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.45.0)，进入含有 `examples` 的目录。Windows PowerShell 把 `./moonfriction` 换成 `.\moonfriction.exe`。这几条命令不需要 Node、Python 或联网。
+解压 [原生 ZIP](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.45.1)，进入含有 `examples` 的目录。Windows PowerShell 把 `./moonfriction` 换成 `.\moonfriction.exe`。这几条命令不需要 Node、Python 或联网。
 
 ```sh
 ./moonfriction replay
@@ -22,6 +22,10 @@
 
 两种校验命令默认输出 JSON，也可选 `--format text` 或 `--format sarif`。自动化先看退出码。0 表示通过，1 表示发现校验问题，2 表示未完成，此时从标准错误流读取 JSON。`--max-errors N` 限制展示数量，默认 100，接受 0 到 10,000。设为零仍计算 `error_count`，SARIF 在省略诊断时附加 `moonfriction.truncated` 提示。
 
+数据包、表结构或方言文档的 JSON 语法错误、重复成员名、外置规则类型错误都返回 1，在标准输出给出诊断。缺文件或解码失败返回 2。另作配置的 `--profile-schemas` 文件若语法错误或根值不是对象，返回 2，重复成员名返回 1。[外部文件对照脚本](../scripts/test_native_validation.py)可加 `--compare-node` 复核。
+
+原生外存扫描遇到使扫描中断的 CSV 结构错误时返回 2。Node 的 `validate-external` 对同一错误沿用返回 1 的约定，读取它的报告时要同时检查 `complete`。[五条入口的逐项对照](benchmarks/native-exchange.json)记录了两种扫描行为。两端的描述符错误都返回 1，但 `complete` 字段可能不同或缺省。请综合退出码、`ok` 和 `errors` 判断。
+
 - `resources[].rows` 按资源统计数据记录，各分片合计，跳过表头，跨行字段仍算一条。遇到字段错误时，内存模式可能省略出错的表，外存模式仍可列出该表读到的记录数。判断是否通过请看退出码和 JSON 的 `ok`。
 - 诊断的 `row` 从第 1 条数据开始编号。`source.startLine` 和 `source.endLine` 指向所在文件的物理行。`source.path` 在包内相对于描述文件目录，单表为 CSV 文件名。
 - 文本和 SARIF 定位时会补上调用参数中的目录。SARIF 的 `artifactLocation.uri` 通常相对于启动命令的工作目录，空格、`#` 和 `%` 会转义。若目录含 `..`，先按文件系统解析，避免把 `link/..` 指向错误的父目录。绝对路径使用 `file:` URI，分享前请检查其中的本地路径。原始来源仍在 `properties.source` 中。
@@ -42,7 +46,25 @@
 
 `--memory-mib` 为排序缓冲区预算，范围 1 到 256，默认 4。进程还需要解码、归并、记录、规则与诊断空间。`--partitions` 默认 1，可选 2、4、8 或 16，每个分区至少分配 1 MiB。超长记录会受预算限制。默认方言下，未用于约束、行规则或键的普通文本可以跳过内容分配，仍检查 CSV 结构和列宽。按类型化键分区，最终比较完整键，避免把散列碰撞当作相等。临时文件可能包含输入的敏感值，选用可信目录。
 
-### 一千万行实际用量
+### 0.45.1 千万行混合订单
+
+[五轮原始读数](benchmarks/native-mixed-0.45.1.json)来自同一台 macOS arm64。0.45.0 使用公开附件，0.45.1 为本地 rc3 候选，二进制摘要见记录。每轮交替顺序，使用完全相同的 CSV，含 36 万条跨行备注、热点键、空键和复合外键配错。每个进程都输出与独立 SQLite 查询一致的 1,201 项诊断，逐条核对字段、记录位置和物理行跨度。
+
+| 版本 | 耗时中位数与范围 | 峰值 RSS 中位数 | 临时文件峰值中位数 | 归并次数 |
+| --- | ---: | ---: | ---: | ---: |
+| 0.45.0 | 79.59 秒（51.45–94.03） | 13.500 MiB | 1258.07 MB | 72 |
+| 0.45.1 | 41.49 秒（29.69–78.87） | 13.906 MiB | 666.31 MB | 15 |
+
+原生程序按键宽选择归并路数，优先合并较小的有序段，以相对行号保存诊断位置。此批输入临时文件峰值下降 47.0%，耗时中位数下降 47.9%。进程峰值 RSS 中位数略有上升。4 MiB 是排序缓冲参数。测量时系统同时运行其他测试，缓存未清空，时间波动见表。不能据此推算其他平台的速度或内存上限。
+
+在 macOS 或 Linux 解压对应平台的两个原生版本，把程序绝对路径分别赋给 `OLD` 和 `BIN`，在新版本源码根目录运行。
+
+```sh
+python3 scripts/benchmark_native_external.py --binary "$BIN" --baseline-binary "$OLD" --rows 10000000 --rounds 5 --memory-mib 4 --scenario mixed --require-merge > mixed.json
+python3 scripts/check_native_bench.py mixed.json
+```
+
+### 0.45.0 一千万行实际用量
 
 原生和 Node 两条路径各跑三轮，**六次都定位到相同的 1,191 条异常**。Python 重新解析两份 UTF-8 CSV，用 SQLite 3.54.0 查出 1 条重复主键和 1,190 条外键错误。脚本逐项比对错误码、资源、字段、数据行、文件和物理行范围，重复主键还核对首次出现的位置。[原始读数与每轮诊断摘要](benchmarks/native-external-0.45.0.json)
 

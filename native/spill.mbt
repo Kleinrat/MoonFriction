@@ -44,11 +44,22 @@ fn RunWriter::append(self : RunWriter, line : String) -> Unit {
 }
 
 ///|
+/// Hash the bytes already produced or read. A decode/encode round trip
+/// would allocate a second copy of each block on every merge pass.
+fn run_block_digest(bytes : Bytes) -> String {
+  let digest = @sha256.Digest::new()
+  for byte in bytes {
+    digest.write(byte)
+  }
+  digest.check_sum()
+}
+
+///|
 async fn RunWriter::flush(self : RunWriter) -> Unit {
   guard self.units > 0 else { return }
-  let raw = self.pending.to_string()
-  let bytes = @utf8.encode(raw)
-  let header = bytes.length().to_string().pad_start(9, '0') + sha(raw)
+  let bytes = @utf8.encode(self.pending.to_string())
+  let header = bytes.length().to_string().pad_start(9, '0') +
+    run_block_digest(bytes)
   self.seal = sha(self.seal + header)
   self.file.write(@utf8.encode(header))
   self.file.write(bytes)
@@ -105,13 +116,10 @@ async fn RunReader::advance(self : RunReader, max_bytes : Int32) -> Unit {
       self.position + 73L + size.to_int64() <= self.run.size,
       message,
     )
-    let text = decode(
-      self.file.read_exactly(size),
-      self.run.path,
-      strip_bom=false,
-    )
+    let bytes = self.file.read_exactly(size)
+    let text = decode(bytes, self.run.path, strip_bom=false)
     ensure(
-      text.has_suffix("\n") && sha(text) == header[9:].to_owned(),
+      text.has_suffix("\n") && run_block_digest(bytes) == header[9:].to_owned(),
       "Corrupt external run block",
     )
     self.seal = sha(self.seal + header)
@@ -126,8 +134,11 @@ async fn RunReader::advance(self : RunReader, max_bytes : Int32) -> Unit {
 }
 
 ///|
-/// Merge eight inputs at a time. Heads are views into the current blocks.
-/// Only the last pass converts individual keys to strings for the cursor.
+/// Each reader keeps a decoded block alive. Trade smaller blocks for
+/// fewer merge passes on narrow rows. Wide keys revert to eight readers.
+const RunBlockUnits = 16384
+
+///|
 priv struct NativeSort {
   root : String
   budget : Int32
@@ -138,6 +149,7 @@ priv struct NativeSort {
   mut serial : Int32
   mut runs : Int32
   mut merges : Int32
+  mut fan_in : Int32
   space : RunSpace
   bucket : Int32
 }
@@ -159,6 +171,7 @@ fn NativeSort::new(
     serial: 0,
     runs: 0,
     merges: 0,
+    fan_in: 32,
     space,
     bucket,
   }
@@ -172,6 +185,9 @@ fn NativeSort::add(self : NativeSort, line : String) -> Unit {
   if line.length() > (self.budget - 64) / 2 {
     self.overflow = true
     return
+  }
+  if line.length() > RunBlockUnits {
+    self.fan_in = 8
   }
   let cost = 64 + 2 * line.length()
   if self.charged + cost > self.budget * 2 {
@@ -199,6 +215,26 @@ fn NativeSort::account(self : NativeSort, run : SortedRun) -> Unit {
 }
 
 ///|
+/// Each internal node stores the reader with the least head in its
+/// subtree. A missing or exhausted leaf is -1. Equal heads go left,
+/// preserving the original reader order without copying any keys.
+fn update_winner(
+  readers : Array[RunReader],
+  tree : FixedArray[Int32],
+  node : Int32,
+) -> Unit {
+  let a = tree[node * 2]
+  let b = tree[node * 2 + 1]
+  tree[node] = if a < 0 {
+    b
+  } else if b < 0 || readers[a].head.lexical_compare(readers[b].head) <= 0 {
+    a
+  } else {
+    b
+  }
+}
+
+///|
 async fn NativeSort::merge(
   self : NativeSort,
   runs : Array[SortedRun],
@@ -206,6 +242,7 @@ async fn NativeSort::merge(
   visit : (String) -> Unit,
   journal : Journal?,
 ) -> Unit {
+  let max_bytes = (RunBlockUnits + self.budget / 2 + 1) * 3
   let readers : Array[RunReader] = []
   defer readers.each(reader => reader.file.close())
   for run in runs {
@@ -219,20 +256,23 @@ async fn NativeSort::merge(
       head: "",
     }
     readers.push(reader)
-    reader.advance((32768 + self.budget / 2 + 1) * 3)
+    reader.advance(max_bytes)
   }
   if readers.length() > 1 {
     self.merges += 1
   }
-  while true {
-    let mut best = -1
-    for i, reader in readers {
-      if !reader.head.is_empty() &&
-        (best == -1 || reader.head.lexical_compare(readers[best].head) < 0) {
-        best = i
-      }
+  let leaves = readers.length().next_power_of_two()
+  let tree = FixedArray::make(2 * leaves, -1)
+  for i, reader in readers {
+    if !reader.head.is_empty() {
+      tree[leaves + i] = i
     }
-    guard best >= 0 else { break }
+  }
+  for node = leaves - 1; node > 0; node = node - 1 {
+    update_winner(readers, tree, node)
+  }
+  while tree[1] >= 0 {
+    let best = tree[1]
     let next = readers[best]
     match output {
       None => {
@@ -245,12 +285,19 @@ async fn NativeSort::merge(
         writer.pending.write_view(next.head)
         writer.pending.write_char('\n')
         writer.units += next.head.length() + 1
-        if writer.units >= 32768 {
+        if writer.units >= RunBlockUnits {
           writer.flush()
         }
       }
     }
-    next.advance((32768 + self.budget / 2 + 1) * 3)
+    next.advance(max_bytes)
+    let leaf = leaves + best
+    if next.head.is_empty() {
+      tree[leaf] = -1
+    }
+    for node = leaf / 2; node > 0; node = node / 2 {
+      update_winner(readers, tree, node)
+    }
   }
 }
 
@@ -286,7 +333,7 @@ async fn NativeSort::flush(self : NativeSort, force~ : Bool = false) -> Unit {
     defer writer.file.close()
     for line in self.lines {
       writer.append(line)
-      if writer.units >= 32768 {
+      if writer.units >= RunBlockUnits {
         writer.flush()
       }
     }
@@ -303,11 +350,13 @@ async fn NativeSort::flush(self : NativeSort, force~ : Bool = false) -> Unit {
     }
     let tier = self.levels[level]
     tier.push(run)
-    if tier.length() < 8 {
+    // Keep a partial group until the final pass. At 33 runs a 32-way
+    // merge only needs one pair written back before the final merge.
+    if tier.length() < 2 * self.fan_in - 1 {
       break
     }
-    run = self.combine(tier)
-    tier.clear()
+    run = self.combine(tier[:self.fan_in].to_owned())
+    self.levels[level] = tier[self.fan_in:].to_owned()
     level += 1
   }
 }
@@ -336,11 +385,15 @@ async fn NativeSort::finish(
     let mut active = []
     for tier in self.levels {
       active.append(tier)
-      while active.length() > 8 {
-        let merged = self.combine(active[:8].to_owned())
-        active = active[8:].to_owned()
-        active.insert(0, merged)
-      }
+    }
+    // Each full merge removes fan_in - 1 runs. Merge the short group
+    // first, always choosing the smallest runs to limit bytes rewritten.
+    while active.length() > self.fan_in {
+      active.sort_by((a, b) => a.size.compare(b.size))
+      let count = 2 + (active.length() - 2) % (self.fan_in - 1)
+      let merged = self.combine(active[:count].to_owned())
+      active = active[count:].to_owned()
+      active.push(merged)
     }
     self.merge(active, None, visit, Some(journal))
     for run in active {

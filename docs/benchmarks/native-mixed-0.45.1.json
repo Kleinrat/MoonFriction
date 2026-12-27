@@ -1,0 +1,204 @@
+{
+  "baseline_binary_sha256": "6d9fd69baada6ba8a3210118b19136ea8aa5dd2f75a360630b88043c7df34452",
+  "binary_sha256": "e416ffbef7f82c4a3cc59e99d36fe6aa364b8233a7c7e89ba94a05d21417ef1e",
+  "complete": true,
+  "datapackage_sha256": "51aa95c596fdca42e8b54ff7ad064b1a7ea816f4be290b18384850e03687d4d6",
+  "diagnostics_sha256": {
+    "baseline": [
+      "008c70b4759b2585c4c6c2f4b15ce4d112d0e7f61d58fa6e8888ef6fe9953621",
+      "008c70b4759b2585c4c6c2f4b15ce4d112d0e7f61d58fa6e8888ef6fe9953621",
+      "008c70b4759b2585c4c6c2f4b15ce4d112d0e7f61d58fa6e8888ef6fe9953621",
+      "008c70b4759b2585c4c6c2f4b15ce4d112d0e7f61d58fa6e8888ef6fe9953621",
+      "008c70b4759b2585c4c6c2f4b15ce4d112d0e7f61d58fa6e8888ef6fe9953621"
+    ],
+    "native": [
+      "008c70b4759b2585c4c6c2f4b15ce4d112d0e7f61d58fa6e8888ef6fe9953621",
+      "008c70b4759b2585c4c6c2f4b15ce4d112d0e7f61d58fa6e8888ef6fe9953621",
+      "008c70b4759b2585c4c6c2f4b15ce4d112d0e7f61d58fa6e8888ef6fe9953621",
+      "008c70b4759b2585c4c6c2f4b15ce4d112d0e7f61d58fa6e8888ef6fe9953621",
+      "008c70b4759b2585c4c6c2f4b15ce4d112d0e7f61d58fa6e8888ef6fe9953621"
+    ]
+  },
+  "execution_order": [
+    "native",
+    "baseline",
+    "baseline",
+    "native",
+    "native",
+    "baseline",
+    "baseline",
+    "native",
+    "native",
+    "baseline"
+  ],
+  "inputs": {
+    "catalog.csv": {
+      "bytes": 26572240,
+      "sha256": "6772961ecb1c7c5abdb6515d47183079936edfb64426feb6f4c9e9271c154d53"
+    },
+    "orders.csv": {
+      "bytes": 261418940,
+      "sha256": "128a7446cf0edda9aaacd34e80bcc04a33449ac6be3c4144563021080989a9ff"
+    }
+  },
+  "kernel": "27.0.0",
+  "machine": "arm64",
+  "max_errors": 10000,
+  "measurements": {
+    "baseline": [
+      {
+        "journalBytes": 227094,
+        "merges": 72,
+        "ms": 79998.603,
+        "partitions": 1,
+        "peakTempBytes": 1258070024,
+        "rss_mib": 13.328,
+        "runs": 500,
+        "sortBufferBytes": 4194304
+      },
+      {
+        "journalBytes": 227094,
+        "merges": 72,
+        "ms": 73833.091,
+        "partitions": 1,
+        "peakTempBytes": 1258070024,
+        "rss_mib": 13.891,
+        "runs": 500,
+        "sortBufferBytes": 4194304
+      },
+      {
+        "journalBytes": 227094,
+        "merges": 72,
+        "ms": 94031.496,
+        "partitions": 1,
+        "peakTempBytes": 1258070024,
+        "rss_mib": 12.797,
+        "runs": 500,
+        "sortBufferBytes": 4194304
+      },
+      {
+        "journalBytes": 227094,
+        "merges": 72,
+        "ms": 79586.098,
+        "partitions": 1,
+        "peakTempBytes": 1258070024,
+        "rss_mib": 13.5,
+        "runs": 500,
+        "sortBufferBytes": 4194304
+      },
+      {
+        "journalBytes": 227094,
+        "merges": 72,
+        "ms": 51446.92,
+        "partitions": 1,
+        "peakTempBytes": 1258070024,
+        "rss_mib": 13.891,
+        "runs": 500,
+        "sortBufferBytes": 4194304
+      }
+    ],
+    "native": [
+      {
+        "journalBytes": 227094,
+        "merges": 15,
+        "ms": 41490.538,
+        "partitions": 1,
+        "peakTempBytes": 666312852,
+        "rss_mib": 13.969,
+        "runs": 457,
+        "sortBufferBytes": 4194304
+      },
+      {
+        "journalBytes": 227094,
+        "merges": 15,
+        "ms": 69953.919,
+        "partitions": 1,
+        "peakTempBytes": 666312852,
+        "rss_mib": 13.609,
+        "runs": 457,
+        "sortBufferBytes": 4194304
+      },
+      {
+        "journalBytes": 227094,
+        "merges": 15,
+        "ms": 78873.4,
+        "partitions": 1,
+        "peakTempBytes": 666312852,
+        "rss_mib": 13.828,
+        "runs": 457,
+        "sortBufferBytes": 4194304
+      },
+      {
+        "journalBytes": 227094,
+        "merges": 15,
+        "ms": 35147.292,
+        "partitions": 1,
+        "peakTempBytes": 666312852,
+        "rss_mib": 13.906,
+        "runs": 457,
+        "sortBufferBytes": 4194304
+      },
+      {
+        "journalBytes": 227094,
+        "merges": 15,
+        "ms": 29688.027,
+        "partitions": 1,
+        "peakTempBytes": 666312852,
+        "rss_mib": 13.922,
+        "runs": 457,
+        "sortBufferBytes": 4194304
+      }
+    ]
+  },
+  "medians": {
+    "baseline": {
+      "merges": 72,
+      "ms": 79586.098,
+      "peakTempBytes": 1258070024,
+      "rss_mib": 13.5,
+      "runs": 500
+    },
+    "native": {
+      "merges": 15,
+      "ms": 41490.538,
+      "peakTempBytes": 666312852,
+      "rss_mib": 13.906,
+      "runs": 457
+    }
+  },
+  "memory_mib": 4,
+  "oracle_errors": 1201,
+  "oracle_sha256": "008c70b4759b2585c4c6c2f4b15ce4d112d0e7f61d58fa6e8888ef6fe9953621",
+  "order_profile": {
+    "blank_both": 300,
+    "blank_region": 300,
+    "blank_sku": 300,
+    "hot_valid": 2249400,
+    "multiline": 360000,
+    "unknown_both": 300,
+    "unknown_region": 300,
+    "unknown_sku": 300,
+    "wrong_pair": 300
+  },
+  "partitions": 1,
+  "python": "3.9.6",
+  "require_merge": true,
+  "rounds": 5,
+  "rows": 10000000,
+  "scenario": "mixed",
+  "sqlite": "3.54.0",
+  "system": "Darwin",
+  "timing": {
+    "cache": "not cleared",
+    "clock": "perf_counter_ns",
+    "includes_gnu_time": false,
+    "input_check": "SHA-256 before timing and after each CLI, outside timed intervals",
+    "order": "alternate each round, native first in round 1",
+    "peak_rss": "wait4 ru_maxrss (bytes)",
+    "scope": "Popen through wait4, including CLI output"
+  },
+  "versions": {
+    "baseline": "moonfriction 0.45.0",
+    "native": "moonfriction 0.45.1"
+  }
+}

@@ -235,31 +235,47 @@ pub(all) struct ExternalLocation {
 }
 
 ///|
+/// Positions sort by logical row. Within a shard the physical start
+/// often differs from it by only a few lines. Store that signed delta
+/// and omit a zero span. Keep the four-number form readable for callers
+/// using the lower-level merge cursor.
 fn ExternalLocation::encode(self : ExternalLocation) -> String {
-  let number = self.row.to_string()
-  let padded = "0000000000".exact_view(start=number.length()).to_owned() +
-    number
-  padded +
-  "," +
-  self.file.to_string() +
-  "," +
-  self.start_line.to_string() +
-  "," +
-  self.end_line.to_string()
+  let row = self.row.to_string().pad_start(10, '0')
+  let delta = self.start_line - self.row
+  let start = row + ":" + self.file.to_string()
+  if self.end_line > self.start_line {
+    start +
+    "," +
+    delta.to_string() +
+    "," +
+    (self.end_line - self.start_line).to_string()
+  } else if delta == 1 {
+    start
+  } else {
+    start + "," + delta.to_string()
+  }
 }
 
 ///|
 fn decode_spill_location(s : String) -> ExternalLocation {
-  let parts = s.split(",")
-  fn number() -> Int32 {
-    @string.parse_int(parts.next().unwrap().to_owned()) catch {
+  fn number(value : StringView) -> Int32 {
+    @string.parse_int(value.to_owned()) catch {
       _ => abort("Invalid run location")
     }
   }
-  let row = number()
-  let file = number()
-  let start_line = number()
-  let end_line = number()
+  if s.length() > 10 && s.code_unit_at(10) == ':' {
+    let row = number(s[:10])
+    let parts = s[11:].split(",")
+    let file = number(parts.next().unwrap())
+    let start_line = row + parts.next().map(number).unwrap_or(1)
+    let end_line = start_line + parts.next().map(number).unwrap_or(0)
+    return { row, file, start_line, end_line, }
+  }
+  let parts = s.split(",")
+  let row = number(parts.next().unwrap())
+  let file = number(parts.next().unwrap())
+  let start_line = number(parts.next().unwrap())
+  let end_line = number(parts.next().unwrap())
   { row, file, start_line, end_line, }
 }
 
@@ -295,7 +311,7 @@ pub fn ExternalPlan::feed(
     is Some(cells) else {
     return
   }
-  let position = location.encode()
+  let mut position = ""
   for p in self.projections[table] {
     if p.columns.any(i => cells[i] == Missing) {
       if p.rule >= 0 && self.rules[p.rule].code == "primary-key-duplicate" {
@@ -311,6 +327,9 @@ pub fn ExternalPlan::feed(
         )
       }
       continue
+    }
+    if p.role != "0" && position.is_empty() {
+      position = location.encode()
     }
     let key = projection_key(cells, p.columns)
     let prefix = p.group + ":" + key + "\t" + p.role
@@ -390,23 +409,24 @@ pub fn ExternalKeyCursor::feed(
   line : String,
   report : (Int32, ExternalLocation, ExternalLocation?) -> Unit,
 ) -> Unit {
-  let pieces = line.split("\t")
-  let key = pieces.next().unwrap().to_owned()
-  let role = pieces.next().unwrap()
-  if key != self.key {
-    self.key = key
+  let split = line[:].find_code_unit('\t').unwrap()
+  let key = line[:split]
+  let role = line.code_unit_at(split + 1)
+  if key != self.key[:] {
+    self.key = key.to_owned()
     self.reference = false
     self.first = ""
   }
-  if role == "0" {
+  if role == '0' {
     self.reference = true
     return
   }
-  if role == "1" && self.reference {
+  if role == '1' && self.reference {
     return
   }
+  let pieces = line[split + 3:].split("\t")
   let location = pieces.next().unwrap().to_owned()
-  if role == "2" && self.first == "" {
+  if role == '2' && self.first == "" {
     self.first = location
     return
   }

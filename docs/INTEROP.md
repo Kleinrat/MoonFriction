@@ -11,7 +11,7 @@ sh scripts/build.sh
 python3 scripts/interop_matrix.py
 ```
 
-默认用 Python 标准库生成日历结果，验证两种 CLI 的导入与关联，另检查路径和约束。输出中的 `reference: false` 表示未启用外部包。只有带 `--reference` 的运行会执行两代参考工具读写。单独运行默认命令不会构建或重放旧版。
+默认用 Python 标准库生成日历结果，调用 Node CLI 的 `validate` 和 `validate-external` 检查导入、关联、路径和约束。输出中的 `reference: false` 表示未启用外部包。只有带 `--reference` 的运行会执行两代参考工具读写。单独运行默认命令不会构建或重放旧版。原生程序与 Node 的对照见[五条校验路径](NATIVE-VALIDATION.md#复核一致性与历史失败)。
 
 | 反例 | 旧版 | 现在的结果 |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ python3 scripts/interop_matrix.py
 | [类型与约束](https://specs.frictionlessdata.io/table-schema/#constraints) | [逐行对照](../scripts/interop_matrix.py)对 Unicode 码点长度、逻辑唯一、枚举、范围、布尔字面量、集合、模式、时长及多行 CSV 确认错误行。另有 [XSD 词法边界](CONFORMANCE.md) | 比较逻辑数据行号，含表头的工具先减一。地理类型见[单独实验](../scripts/test_geo_exchange.py) |
 | [主键和外键](https://specs.frictionlessdata.io/table-schema/#foreign-keys) | 跨表时间键各运行一次内存和外存校验。[分片、复合键及多表验证](../scripts/test_reference.py) | 单表不能证明跨表引用存在 |
 | [Data Resource 路径](https://specs.frictionlessdata.io/data-resource/#path) | 在临时目录实际创建有中文、空格、点段和连续斜杠的文件。检查 11 种路径，与历史 CLI 逐项比较包内合法文件 | 含父级、绝对路径、盘符的四项仅检查描述符拒绝，不让外部读取器去打开 |
-| [Data Package 资源](https://specs.frictionlessdata.io/data-package/#resources)及 [CSV Dialect](https://specs.frictionlessdata.io/csv-dialect/) | [三个实际写入端](../scripts/exchange_writers.py)各写四列四行，校验原文件和导出副本中的前导零、换行、组合字符、闰日和整数，再给每个文件分别注入无效日期 | 原始 CSV 由 Python 严格解析，类型值由两代读入端核对。导出副本必须逐字节相同。扩展分隔符另见 [CSV 方言](DIALECT-TOKENS.md) |
+| [Data Package 资源](https://specs.frictionlessdata.io/data-package/#resources)及 [CSV Dialect](https://specs.frictionlessdata.io/csv-dialect/) | [三个写入端](../scripts/exchange_writers.py)各写四列四行，校验原文件和 Node `export` 副本中的前导零、换行、组合字符、闰日和整数，再给每个原文件注入无效日期 | CSV 由 Python 严格解析，类型值由两代读入端核对。副本的 CSV 字节必须与原文件相同。扩展分隔符另见 [CSV 方言](DIALECT-TOKENS.md) |
 | [Data Package profile](https://specs.frictionlessdata.io/data-package/#profile) | [内置与注册规则](COMPATIBILITY.md#data-package-v1)和 [JSON Schema 对照](CONFORMANCE.md) | 自定义规则由调用方提供，不自动下载任意 URL |
 
 ## 七个保留差异
@@ -56,14 +56,14 @@ python3 scripts/interop_matrix.py
 - 两类引号问题可用 `node scripts/cli.mjs csv normalize raw.csv clean.csv --recover-quotes`。只适用于默认方言。闭引号后的文字并入当前字段，未闭合字段一直读到文件尾，可能把多行合成一条记录。输出保存在新文件，核对 `needsReview`、总数 `repairCount` 和 `repairs` 中前 20 处记录的起止物理行、字段序号与原因，编号从 1 开始。逐条核实并复核行数后再导入。列宽错误或未加引号字段中间的引号仍会失败。
 - [v1 相对路径](https://specs.frictionlessdata.io/data-resource/#url-or-path)与[新版路径限制](https://datapackage.org/standard/glossary/)有别。只在信任该本地文件时用 `node scripts/cli.mjs validate datapackage.json --bind-hidden .hidden/data.csv`。每个隐藏目录中的文件分别授权一次，包括外部 schema 和 dialect。仅限本地校验，拒绝未匹配的授权、目录穿越和指向包外的符号链接。不能与远程、profile 映射或导出组合。MoonBit 的 `bind_hidden_files` 生成临时映射，调用方仍须检查真实文件路径，不能持久化虚拟描述符。
 
-构建后运行 `python3 scripts/test_import_policy.py` 可离线检查导入。安装下节依赖后加 `--reference` 逐值比较两类修复前后内容并读取隐藏路径，再运行 `python3 scripts/test_temporal_policy.py`。这些样例只证明列出的行为。
+构建后运行 `python3 scripts/test_import_policy.py` 可离线检查导入。安装下节依赖后，用 `work/interop-env/bin/python scripts/test_import_policy.py --reference` 逐值比较两类修复前后内容并读取隐藏路径，再运行 `work/interop-env/bin/python scripts/test_temporal_policy.py` 检查日期时间约定。
 
 ## 复跑独立工具和旧版
 
-在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，安装依赖后运行 `python3 scripts/interop_matrix.py --reference`。
+在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，执行前两行后运行 `work/interop-env/bin/python scripts/interop_matrix.py --reference`。
 
 ```sh
-python3 -m venv work/interop-env
+python3.12 -m venv work/interop-env
 work/interop-env/bin/python -m pip install -r scripts/requirements-exchange.txt
 git worktree add --detach work/baseline-018 b2f5e1534883ca317d0a9ec5519853f921a5d31a
 git worktree add --detach work/baseline-0444 3a301c39e782d920e654608dd2ce4771e4187e00
@@ -78,3 +78,19 @@ work/interop-env/bin/python scripts/interop_matrix.py --reference --check \
 再次执行时可沿用两个已构建的工作树。各版本的日历诊断如有差异，程序依次删除成组的数据行、单行和单个字符，保留判定方向与错误种类，再用参考工具和修复版重放缩减值。这里只保证单步删除无法继续缩小，不保证全局最短。程序异常、超时或缺少诊断直接失败。
 
 本次在两个历史版本中得到 17 条可重放的日期时间差异，包含跨版本重复项。另有五个包内路径被 11 月版本误拒。可把 `--cli work/baseline-0444/scripts/cli.mjs` 作为待测程序并去掉 `--check` 和两个历史参数，保留 `--reference --output work/old-failure.json`。预期退出非零，两个模式合计拦下 16 条日历差异。CI 对照单独保存的记录，发现变化后需检查原始输入、参考值和缩减值再决定是否接受。
+
+## 读回 Frictionless 重导出的数据包
+
+Frictionless 5.21.0 用 `Package.to_json()` 重写描述文件时，可能把分隔符放进 `"dialect":{"header":true,"csv":{"delimiter":"；"}}`。MoonFriction 按 v1 规则校验，兼容这种重导出写法和编码名 `utf-8-sig`、`utf-16-le`、`utf-16-be`。包、资源、表结构或方言通过官方 `$schema` 显式声明 v2 时仍会拒绝。
+
+`dialect.csv` 只接受 `delimiter`、`lineTerminator`、`quoteChar`、`doubleQuote`、`escapeChar`、`nullSequence`、`skipInitialSpace`。`header` 和 `commentChar` 留在外层。同一选项在内外层同时出现时，即使值相同也会报错。[方言边界用例](../src/core/reexport_wbtest.mbt)
+
+校验时读取的包描述文件、schema、dialect 和 profile 映射中，同一 JSON 对象内的成员名必须唯一。例如 `type` 和 `t\u0079pe` 解码后重名。Node 的 `inspect-package` 仅读取包描述和所需的 profile，引用文件中的重名要在读取它们时才能发现。[重复成员用例](../scripts/test_descriptor_members.mjs)
+
+在已构建的源码根目录，将 `BIN` 设为原生程序路径。下面的[独立脚本](../scripts/test_frictionless_reexport.py)沿用上节的 Python 3.12 环境，只需其中的 Frictionless 5.21.0。它用原生和 Node 各自的内存、外存模式分别检查 6 个包重导出前后的行数，再破坏一条跨行记录的组合外键，核对错误字段、记录号和物理行范围。
+
+```sh
+python3 scripts/test_frictionless_reexport.py --binary "$BIN" --reference-python work/interop-env/bin/python
+```
+
+若要用 MoonFriction 写出数据包，请使用 [Node CLI](COMPATIBILITY.md#data-package-v1)。`export` 先逐行校验表格，再复制本地数据文件。`export-package` 按通用资源复制文件和本地引用，核对声明的字节数及摘要，不逐行校验。两者都需要新目标目录。原生程序可校验这些本地表格包，不提供数据包导出命令。`shards export-index` 仅导出分片清单。

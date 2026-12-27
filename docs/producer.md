@@ -29,7 +29,11 @@ python3 scripts/test_producer.py --binary "$BIN"
 
 将[双检出模板](../examples/producer/check-changes.yml)复制到 `.github/workflows/check-changes.yml`，按仓库目录修改 `csv`、`baseline` 和 `schema`。待审 CSV 的路径从仓库根目录写起。旧 CSV 和规则文件须已存在于目标分支，两条路径都保留 `.moonfriction-base/` 前缀。
 
-工作流按 PR 事件中的 `github.event.pull_request.base.sha` 检出目标分支的对应提交，用其中的规则检查两份 CSV。同一 PR 连续推送时，只要目标分支的基线未变，第一次引入且仍保留的误填就会继续计为 `introduced`。上表第三轮的 `persistent` 来自本地脚本逐轮更新基线。
+第一次检出默认从 GitHub 为这次 PR 生成的合并结果中读取待审 CSV。第二次按事件中的 `github.event.pull_request.base.sha` 检出目标分支的对应提交，用其中的规则检查两份 CSV。若使用自定义 CSV 方言，在 MoonFriction 步骤的 `with` 中加上 `dialect`，路径也要指向 `.moonfriction-base/` 下的方言文件。
+
+同一 PR 连续推送时，只要目标分支的基线未变，第一次引入且仍保留的误填就会继续计为 `introduced`。上表第三轮的 `persistent` 来自本地脚本逐轮更新基线。
+
+若 PR 首次新增 CSV，目标分支还没有这份旧文件，可用目标分支已有的规则单独检查新文件。省略 `baseline`，将 `fail-on` 改为 `any`，这样任一当前错误都会导致检查失败。保留 `new` 却缺少基线会报错。
 
 ## 从上游重新导出
 

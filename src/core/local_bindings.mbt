@@ -16,7 +16,7 @@ pub fn bind_hidden_files(
   text : String,
   grants : Array[String],
 ) -> Result[BoundPackage, String] {
-  let doc = @json.parse(text, preserve_number_repr=true) catch {
+  let doc = parse_descriptor_document(text) catch {
     _ => return Err("Expected a JSON package")
   }
   guard prop(doc, "resources") is Array(items) else {

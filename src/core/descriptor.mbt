@@ -251,13 +251,15 @@ fn length_bound(
 }
 
 ///|
+/// Reject ambiguous members before a package or schema becomes a map.
+fn parse_descriptor_document(text : String) -> Json raise @json.ParseError {
+  @json.parse(text, preserve_number_repr=true, reject_duplicate_keys=true)
+}
+
+///|
 /// Parse the documented local tabular subset, preserving original metadata for export.
 pub fn parse_descriptor(text : String) -> Result[Descriptor, Array[Diagnostic]] {
-  let original = @json.parse(
-    text,
-    preserve_number_repr=true,
-    reject_duplicate_keys=true,
-  ) catch {
+  let original = parse_descriptor_document(text) catch {
     _ => return Err([issue("json", "", 0, "", "Invalid JSON descriptor")])
   }
   parse_tabular_descriptor_value(original, mixed=false)

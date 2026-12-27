@@ -147,20 +147,59 @@ async fn report_errors(
 }
 
 ///|
-/// Preserve the portable resource path in the JSON diagnostic. Editors
-/// resolve relative SARIF URIs from the invocation directory, not the
-/// descriptor's directory. An explicit absolute argument stays absolute.
-fn display_path(origin : String, file : String) -> String {
-  let path = joined(origin, file)
-  let portable = if @path.sep == '\\' {
+fn portable_path(path : String) -> String {
+  if @path.sep == '\\' {
     path.replace_all(old="\\", new="/")
   } else {
     path
   }
-  if portable.has_prefix("./") {
-    portable[2:].to_owned()
+}
+
+///|
+/// Windows drive-relative and root-relative paths need the current drive
+/// context. Device paths also need conversion to a DOS or UNC path.
+fn windows_context_path(path : String) -> Bool {
+  match path {
+    ['/', '/', '?', '/', ..] | ['/', '/', '.', '/', ..] => true
+    ['/', '/', ..] | [_, ':', '/', ..] => false
+    ['/', ..] | [_, ':', ..] => true
+    _ => false
+  }
+}
+
+///|
+/// A lexical join would cancel "link/.." before the OS follows the link.
+/// Resolve those directories first, keeping ordinary symlink spellings and
+/// the original resource paths in JSON diagnostics.
+async fn diagnostic_origin(origin : String) -> String {
+  let path = portable_path(origin)
+  let contextual = @path.sep == '\\' && windows_context_path(path)
+  guard contextual || path.split("/").any(part => part == "..") else {
+    return origin
+  }
+  let real = @fs.realpath(origin)
+  if contextual || @path.Path(origin).is_absolute() {
+    real
   } else {
-    portable
+    let base = @path.Path(@fs.realpath("."))
+    @path.Path(real).relative(base~).to_string()
+  }
+}
+
+///|
+fn display_path(origin : String, file : String) -> String {
+  let path = portable_path(joined(origin, file))
+  // realpath may retain the extended-length prefix for long Windows paths.
+  if @path.sep == '\\' && path.has_prefix("//?/") {
+    if path.has_prefix("//?/UNC/") {
+      "//" + path[8:].to_owned()
+    } else {
+      path[4:].to_owned()
+    }
+  } else if path.has_prefix("./") {
+    path[2:].to_owned()
+  } else {
+    path
   }
 }
 
@@ -210,7 +249,7 @@ fn diagnostic_result(e : Json, origin : String) -> Json {
 }
 
 ///|
-fn render_report(data : Json, format : String, origin : String) -> String {
+async fn render_report(data : Json, format : String, origin : String) -> String {
   if format == "schema" &&
     json_field(data, "ok") is Some(True) &&
     json_field(data, "schema") is Some(schema) {
@@ -220,6 +259,12 @@ fn render_report(data : Json, format : String, origin : String) -> String {
   let errors = match json_field(data, "errors") {
     Some(Array(items)) => items
     _ => []
+  }
+  // Schema errors can be reported before the data directory is accessed.
+  let origin = if errors.any(e => json_field(e, "source") is Some(_)) {
+    diagnostic_origin(origin)
+  } else {
+    origin
   }
   let count = json_field(data, "error_count").unwrap_or(
     @json.to_json(errors.length()),

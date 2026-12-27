@@ -8,6 +8,8 @@
 ./moonfriction replay
 ```
 
+`replay` 默认读取当前工作目录下的 `examples`。从其他目录运行时，请同时指定程序和示例目录的路径，例如 `../MoonFriction/moonfriction replay ../MoonFriction/examples`。
+
 输出含 `"ok":true` 和 `"complete":true`，表示程序识别了订单 102 的无效商品引用，复核了文件交付，验证了站点表及一场真实比赛的比分更正。案例只在临时目录中改动副本。业务规则与文件回执分别判定，文件内容被批准后仍可能违反外键。
 
 ```sh
@@ -16,6 +18,8 @@
 ./moonfriction infer examples/producer/stations.csv
 ./moonfriction validate examples/shop/datapackage.json --external --memory-mib 4 --partitions 4
 ```
+
+校验结果中 `resources` 的 `rows` 按数据记录计数，跨行字段仍算一条记录。遇到字段错误时，内存模式可能省略出错的表，外存模式仍可列出已读取的行数。请根据退出码、`ok` 和 `error_count` 判断是否通过。
 
 换为自己的文件时，先看 [格式、限制及诊断](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/docs/NATIVE-VALIDATION.md)。外存校验可通过 `--errors-jsonl` 将本轮全部有效诊断写入一个新文件，字段错误修复后应重跑关联检查，`--max-errors` 只限制摘要数量。
 

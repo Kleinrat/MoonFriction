@@ -7,7 +7,7 @@ import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 const isCli = process.argv[1] && (await realpath(process.argv[1]).catch(() => null)) === fileURLToPath(import.meta.url);
 const apiUrl = new URL('../_build/js/release/build/src/api/api.js', import.meta.url);
-const {open_csv_recovery,bind_hidden_files_json,safe_resource_path:safeRelative,open_group_count_csv,compare_group_count_streams,compare_versions_json,reference_impact_json,diagnose_versions_json,open_lookup_csv,open_reconcile_master,open_reconcile_detail,open_reconcile_export,relationship_plan_json,schema_diff_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,open_csv_normalizer,push_csv_chunk,finish_csv_stream} = await import(apiUrl).catch(error => {
+const {open_csv_recovery,bind_hidden_files_json,safe_resource_path:safeRelative,open_group_count_csv,compare_group_count_streams,compare_versions_json,reference_impact_json,diagnose_versions_json,open_lookup_csv,open_reconcile_master,open_reconcile_detail,open_reconcile_export,relationship_plan_json,schema_diff_json,is_descriptor_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,open_csv_normalizer,push_csv_chunk,finish_csv_stream} = await import(apiUrl).catch(error => {
   if (!isCli || error.code !== 'ERR_MODULE_NOT_FOUND' || error.url !== apiUrl.href) throw error;
   console.error(JSON.stringify({ok:false, error:
     'MoonFriction CLI is not built. Run sh scripts/build.sh at the project root or extract the prebuilt transit-replay ZIP.'}));
@@ -56,23 +56,33 @@ async function readPackageFile(base, relative) {
   return readFile(file);
 }
 
-// Preserve number literals when expanding descriptors, including extension metadata.
-function parseDocument(text) {
-  return JSON.parse(text, (_key, value, context) =>
-    typeof value === 'number' ? JSON.rawJSON(context.source) : value);
+// A reviver only sees the last occurrence of a key. Check the original text
+// with the same parser as the core before expanding any references.
+function parseDocument(text, resource = '', field = '', file = '') {
+  if (!is_descriptor_json(text)) {
+    if (!field) return {report: JSON.parse(inspect_json(text))};
+    JSON.parse(text); // Preserve the caller's SyntaxError handling for malformed files.
+    return resourceError(resource, field, 'Invalid JSON or duplicate member in ' + file);
+  }
+  try {
+    // Preserve number literals, including extension metadata.
+    const document = JSON.parse(text, (_key, value, context) =>
+      typeof value === 'number' ? JSON.rawJSON(context.source) : value);
+    return {document};
+  } catch (error) {
+    // V8 walks the reviver recursively even when the JSON parser is stack safe.
+    if (!(error instanceof RangeError)) throw error;
+    return resourceError(resource, field, 'JSON nesting exceeds the host limit in ' + (file || 'descriptor'));
+  }
 }
 
 async function loadDescriptor(descriptorPath) {
   const full = await realpath(descriptorPath);
   const base = path.dirname(full);
   let text = decode(await readFile(full));
-  let descriptor;
-  try {
-    descriptor = parseDocument(text);
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error;
-    return {report: JSON.parse(inspect_json(text))};
-  }
+  const parsed = parseDocument(text);
+  if (parsed.report) return parsed;
+  const descriptor = parsed.document;
   const references = new Map();
   for (const item of Array.isArray(descriptor?.resources) ? descriptor.resources : []) {
     for (const field of ['schema', 'dialect']) {
@@ -86,7 +96,9 @@ async function loadDescriptor(descriptorPath) {
         const source = decode(await readPackageFile(base, ref));
         let document;
         try {
-          document = parseDocument(source);
+          const result = parseDocument(source, resource, field, ref);
+          if (result.report) return result;
+          document = result.document;
         } catch (error) {
           if (!(error instanceof SyntaxError)) throw error;
           return resourceError(resource, field, 'Invalid ' + field + ' JSON: ' + ref);
@@ -144,7 +156,18 @@ async function prepareBundle(descriptorPath, {allowRemote = false, profileSchema
   const {base, descriptorText, report: manifest, profileDocuments, bindings} =
     await loadDataPackage(descriptorPath, false, {allowRemote, profileSchemas, hidden});
   if (!manifest.ok) return {report: manifest};
-  const descriptor = parseDocument(descriptorText);
+  // Frictionless writes Python codec labels. Normalize only the read plan,
+  // leaving the original descriptor and bytes intact for package export.
+  for (const item of manifest.resources) {
+    switch (item.encoding?.toLowerCase()) {
+      case 'utf-8-sig': item.encoding = 'utf-8'; break;
+      case 'utf-16-le': item.encoding = 'utf-16le'; break;
+      case 'utf-16-be': item.encoding = 'utf-16be'; break;
+    }
+  }
+  const parsed = parseDocument(descriptorText);
+  if (parsed.report) return parsed;
+  const descriptor = parsed.document;
   const locations = new Map(manifest.resources.map(item => [item.name, item]));
   const cache = new Map();
   const files = new Map();
@@ -169,7 +192,9 @@ async function prepareBundle(descriptorPath, {allowRemote = false, profileSchema
       let document;
       const bytes = await read(ref);
       try {
-        document = parseDocument(decode(bytes));
+        const result = parseDocument(decode(bytes), item.name, field, ref);
+        if (result.report) return result;
+        document = result.document;
       } catch (error) {
         if (!(error instanceof SyntaxError)) throw error;
       }
@@ -287,7 +312,9 @@ async function loadDataPackage(descriptorPath, readLocalFiles, {allowRemote = fa
   if (report.ok && report.profiles) {
     const documents = Object.create(null);
     if (profileSchemas) {
-      const supplied = parseDocument(decode(await readFile(profileSchemas)));
+      const result = parseDocument(decode(await readFile(profileSchemas)), '', 'profile', '--profile-schemas');
+      if (result.report) return result;
+      const supplied = result.document;
       if (!supplied || typeof supplied !== 'object' || Array.isArray(supplied) || JSON.isRawJSON(supplied)) {
         throw Error('Expected a JSON object in --profile-schemas');
       }
@@ -295,7 +322,9 @@ async function loadDataPackage(descriptorPath, readLocalFiles, {allowRemote = fa
     }
     for (const id of report.profiles) {
       if (!Object.hasOwn(documents, id) && allowRemote && isRemote(id)) {
-        documents[id] = parseDocument(decode(await readRemoteResource(id)));
+        const result = parseDocument(decode(await readRemoteResource(id)), '', 'profile', id);
+        if (result.report) return result;
+        documents[id] = result.document;
       }
     }
     profileDocuments = JSON.stringify(documents);
@@ -309,11 +338,11 @@ async function loadDataPackage(descriptorPath, readLocalFiles, {allowRemote = fa
       if (resource.location === 'local') {
         for (const file of resource.paths) files.set(file, null);
       }
-      for (const ref of [resource.schemaReference, resource.dialectReference]) {
+      for (const [field, ref] of [['schema', resource.schemaReference], ['dialect', resource.dialectReference]]) {
         if (ref && !isRemote(ref)) {
           if (!safeRelative(ref)) throw Error('Invalid descriptor reference: ' + ref);
           files.set(ref, null);
-          references.set(ref, null);
+          if (!references.has(ref)) references.set(ref, {name: resource.name, field});
         }
       }
     }
@@ -323,7 +352,10 @@ async function loadDataPackage(descriptorPath, readLocalFiles, {allowRemote = fa
     for (const file of files.keys()) {
       const bytes = await readRelativePackageFile(base, file);
       if (references.has(file)) {
-        const schema = parseDocument(decode(bytes));
+        const {name, field} = references.get(file);
+        const result = parseDocument(decode(bytes), name, field, file);
+        if (result.report) return result;
+        const schema = result.document;
         if (!schema || typeof schema !== 'object' || Array.isArray(schema) || JSON.isRawJSON(schema)) {
           throw Error('Expected a JSON descriptor object in ' + file);
         }
@@ -334,7 +366,9 @@ async function loadDataPackage(descriptorPath, readLocalFiles, {allowRemote = fa
     if (references.size) {
       // Apply the same MoonBit checks as for inline Table Schemas. Keep the
       // original locators in the exported descriptor and the CLI report.
-      const expanded = parseDocument(descriptorText);
+      const parsed = parseDocument(descriptorText);
+      if (parsed.report) return parsed;
+      const expanded = parsed.document;
       let changed = false;
       for (const item of expanded.resources) {
         if (item.profile === 'tabular-data-resource' && references.has(item.schema)) {

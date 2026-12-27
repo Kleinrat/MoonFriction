@@ -104,6 +104,11 @@ async fn main {
         }
         ["validate-schema", schema, data, .. options] => {
           let flags = validation_options(options, true)
+          ensure(
+            !data.has_suffix("/") &&
+            !(@path.sep == '\\' && data.has_suffix("\\")),
+            "Expected a CSV filename without a trailing separator: " + data,
+          )
           render = flags.format
           origin = directory(data)
           validate_schema(schema, data, flags)

@@ -191,9 +191,16 @@ fn ResourceDigest::finish(
 
 ///|
 fn resource_encoding(r : @core.DataResource) -> String {
-  match json_field(r.metadata, "encoding") {
+  let encoding = match json_field(r.metadata, "encoding") {
     Some(String(name)) => name.to_lower()
     _ => "utf-8"
+  }
+  // Normalize Python codec labels only at the shared decoding boundary.
+  match encoding {
+    "utf-8-sig" => "utf-8"
+    "utf-16-le" => "utf-16le"
+    "utf-16-be" => "utf-16be"
+    _ => encoding
   }
 }
 

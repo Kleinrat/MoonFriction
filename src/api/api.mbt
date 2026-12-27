@@ -49,11 +49,35 @@ pub fn inspect_json(text : String) -> String {
 }
 
 ///|
+fn descriptor_document(text : String) -> Json? {
+  let value = @json.parse(
+    text,
+    preserve_number_repr=true,
+    reject_duplicate_keys=true,
+  ) catch {
+    _ => return None
+  }
+  Some(value)
+}
+
+///|
+/// Check the source before a host resolves references and rewrites the JSON.
+/// This checks syntax and unique member names, not the shape of the document.
+#export_name("is_descriptor_json")
+pub fn is_descriptor_json(text : String) -> Bool {
+  descriptor_document(text) is Some(_)
+}
+
+///|
+/// Callers expect an object and report their own input error on parse failure.
+fn descriptor_envelope(text : String) -> Json {
+  descriptor_document(text).unwrap_or(Json::null())
+}
+
+///|
 #export_name("validate_json")
 pub fn validate_json(text : String) -> String {
-  let input : BundleInput = @json.from_json(
-    @json.parse(text, preserve_number_repr=true),
-  ) catch {
+  let input : BundleInput = @json.from_json(descriptor_envelope(text)) catch {
     _ =>
       return (
         {
@@ -317,10 +341,7 @@ pub fn validate_data_package_profiles_json(
     Err(errors) =>
       ({ "ok": false, "errors": @json.to_json(errors) } : Json).stringify()
     Ok(descriptor) => {
-      guard (@json.parse(documents, preserve_number_repr=true) catch {
-          _ => Json::null()
-        })
-        is Object(schemas) else {
+      guard descriptor_envelope(documents) is Object(schemas) else {
         let error : Json = {
           "code": "descriptor",
           "resource": "",
@@ -445,14 +466,8 @@ fn resolved_descriptor(
   documents : String,
   references : String,
 ) -> Result[@core.Descriptor, Array[@core.Diagnostic]] {
-  guard (@json.parse(documents, preserve_number_repr=true) catch {
-      _ => Json::null()
-    })
-    is Object(profile_schemas) &&
-    (@json.parse(references, preserve_number_repr=true) catch {
-      _ => Json::null()
-    })
-    is Object(resolved_documents) else {
+  guard descriptor_envelope(documents) is Object(profile_schemas) &&
+    descriptor_envelope(references) is Object(resolved_documents) else {
     return Err([
       {
         code: "input",

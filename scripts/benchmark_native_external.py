@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 import platform
 import sqlite3
+import subprocess
+import sys
 import tempfile
 
 from benchmark_external import normalize_error
@@ -95,24 +97,45 @@ def checksum(path):
     return h.hexdigest()
 
 
+def diagnostic_digest(rows):
+    return sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()
+
+
+def input_digests(root):
+    inputs = {f.name: dict(bytes=f.stat().st_size, sha256=checksum(f))
+              for f in sorted(root.glob("*.csv"))}
+    return inputs, checksum(root / "datapackage.json")
+
+
 def run(exe, n, memory, rounds, compare, require_merge=False):
     with tempfile.TemporaryDirectory(prefix="mf-external-") as work:
         root = Path(work)
         generate(root, n)
         expected = oracle(root)
         assert 1 < len(expected) <= 10000
-        inputs = {f.name: dict(bytes=f.stat().st_size, sha256=checksum(f))
-                  for f in sorted(root.glob("*.csv"))}
-        evidence = dict(rows=n, memory_mib=memory, inputs=inputs, sqlite=sqlite3.sqlite_version,
+        inputs, descriptor = input_digests(root)
+        rss = "wait4 ru_maxrss (bytes)" if sys.platform == "darwin" else "wait4 ru_maxrss (KiB)"
+        if sys.platform == "linux":
+            rss = "GNU time %M (KiB)"
+        timing = dict(clock="perf_counter_ns", scope="Popen through wait4, including CLI output",
+                      includes_gnu_time=sys.platform == "linux", peak_rss=rss,
+                      input_check="SHA-256 before timing and after each CLI, outside timed intervals",
+                      cache="not cleared", order="alternate each round, native first in round 1")
+        evidence = dict(rows=n, rounds=rounds, memory_mib=memory, partitions=1, max_errors=10000,
+                        require_merge=require_merge, timing=timing, python=platform.python_version(),
+                        inputs=inputs, datapackage_sha256=descriptor, sqlite=sqlite3.sqlite_version,
                         machine=platform.machine(), system=platform.system(), kernel=platform.release(),
                         binary_sha256=checksum(exe), oracle_errors=len(expected),
-                        oracle_sha256=sha256(json.dumps(expected, separators=(",", ":")).encode()).hexdigest(),
-                        measurements={})
+                        oracle_sha256=diagnostic_digest(expected), diagnostics_sha256={}, measurements={})
         scratch = root / "scratch"
         scratch.mkdir()
         hosts = {"native": [exe, "validate", "datapackage.json", "--external"]}
         if compare:
+            evidence["node"] = subprocess.check_output(["node", "--version"], text=True).strip()
+            evidence["js_api_sha256"] = checksum(ROOT / "_build/js/release/build/src/api/api.js")
             hosts["node"] = ["node", ROOT / "scripts/cli.mjs", "validate-external", "datapackage.json"]
+        else:
+            timing["order"] = "native only"
         for i in range(rounds):
             for name in (list(hosts) if i % 2 == 0 else list(reversed(hosts))):
                 data, stats = measure([*hosts[name], "--temp-dir", scratch,
@@ -126,8 +149,14 @@ def run(exe, n, memory, rounds, compare, require_merge=False):
                         loc = err["firstOccurrence"]
                         key += (loc["path"], loc["startLine"], loc["endLine"])
                     actual.append(key)
-                assert sorted(actual) == expected, (len(actual), expected[:1], actual[:1])
+                actual.sort()
+                assert actual == expected, (len(actual), expected[:1], actual[:1])
+                evidence["diagnostics_sha256"].setdefault(name, []).append(diagnostic_digest(actual))
+                assert input_digests(root) == (inputs, descriptor), "Benchmark inputs changed"
                 assert not list(scratch.iterdir())
+                if name == "native":
+                    assert data["stats"]["partitions"] == evidence["partitions"]
+                    assert data["stats"]["sortBufferBytes"] == memory * 1048576
                 if require_merge:
                     assert data["stats"]["runs"] > 1 and data["stats"]["merges"] > 0, "Use more rows or a smaller buffer"
                 evidence["measurements"].setdefault(name, []).append({**stats, **data["stats"]})

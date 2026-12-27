@@ -375,6 +375,51 @@ def formats(host, validator=None):
     assert passed["runs"][0]["results"] == []
 
 
+def diagnostic_paths(host, validator=None):
+    # A schema error has no source location and must not trigger a lookup.
+    host.put("invalid.json", dict(fields=[field("id", "unknown-type")]))
+    for fmt in ("json", "text", "sarif"):
+        host.call("validate-schema", "bundle/invalid.json", "missing/../rows.csv",
+                  "--format", fmt, status=1, text=fmt == "text")
+    folder = Path("bundle") / "北 站"
+    real = host.root.resolve() / folder
+    leaf = "订单 #1%.csv"
+    host.put("schema.json", IDS)
+    host.put(f"北 站/{leaf}", "id\nbad\n")
+    host.put("北 站/package.json", dict(resources=[table(leaf)]))
+    (real / "deep").mkdir()
+    cases = [("./bundle//./北 站", folder), (str(folder / "deep" / ".."), folder),
+             (str(real), real)]
+    if os.name != "nt":
+        # Lexically removing "link/.." points to a different, valid CSV.
+        host.put(leaf, "id\n1\n")
+        link = Path("bundle/link")
+        (host.root / link).symlink_to("北 站/deep", target_is_directory=True)
+        (host.root / "alias").symlink_to(folder, target_is_directory=True)
+        cases.extend([("alias", Path("alias")), (str(link / ".."), folder),
+                      (str(host.root / link / ".."), real)])
+    elif real.drive.endswith(":"):
+        cases.extend([(real.drive + str(folder), real), (str(real)[2:], real),
+                      ("\\\\?\\" + str(real), real)])
+    for directory, expected in cases:
+        target = expected / leaf
+        assert (host.root / target).samefile(real / leaf)
+        uri = target.as_uri() if target.is_absolute() else quote(target.as_posix())
+        package = ("validate", os.path.join(directory, "package.json"))
+        standalone = ("validate-schema", "bundle/schema.json", os.path.join(directory, leaf))
+        for args in (package, standalone):
+            for mode in MODES:
+                report = host.call(*args, *mode, "--format", "sarif", status=1)
+                if validator:
+                    validator.validate(report)
+                result, = report["runs"][0]["results"]
+                assert result["properties"]["source"] == span(leaf, 2)
+                loc = result["locations"][0]["physicalLocation"]
+                assert loc["artifactLocation"]["uri"] == uri, (args, uri, loc)
+                text = host.call(*args, *mode, "--format", "text", status=1, text=True)
+                assert json.loads(text.splitlines()[-1]).startswith(target.as_posix() + ":2-2 "), text
+
+
 def spill(host):
     # Wide keys force multiple runs with few rows. The duplicate crosses runs.
     rows = [f"{i}🚊" + "x" * 1024 for i in range(1200)]
@@ -394,6 +439,11 @@ def spill(host):
 
 def failures(host):
     args = host.package(table(host.put("ok.csv", "id\n1\n")))
+    host.put("schema.json", IDS)
+    for suffix in {"/", os.sep}:
+        for mode in MODES:
+            host.call("validate-schema", "bundle/schema.json", "bundle/ok.csv" + suffix,
+                      *mode, status=2)
     for options in [("--memory-mib", "1"), ("--external", "--memory-mib", "0"),
                     ("--external", "--temp-dir", "bundle/ok.csv"), ("--external", "--external"),
                     ("--max-errors", "-1"), ("--max-errors", "10001"), ("--format", "xml"),
@@ -419,6 +469,7 @@ def run(exe, schema=None):
         for case in (infer, constraints, relationships, encodings, bindings, profiles, framing, failures):
             case(host)
         formats(host, validator)
+        diagnostic_paths(host, validator)
         stats = spill(host)
         return dict(calls=host.calls, spill=stats)
 

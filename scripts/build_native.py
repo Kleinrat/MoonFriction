@@ -1,6 +1,6 @@
 """Compile the standalone MoonBit host with local sources or check its published dependency."""
 import argparse
-from package_docs import markdown
+from package_docs import markdown, source_inventory
 import hashlib
 import json
 from pathlib import Path
@@ -36,12 +36,12 @@ def platform_name():
     raise ValueError(f"No release package defined for {target}")
 
 
-def compile_host(work, registry):
+def compile_host(work, registry, sources):
     release = version(ROOT)
     host = work / "host"
     host.mkdir()
-    for file in (ROOT / "native").iterdir():
-        if file.is_file() and (file.suffix in (".mbt", ".mbti", ".c") or file.name in ("moon.pkg", "moon.mod")):
+    for file in sources.values():
+        if file.parent == ROOT / "native" and (file.suffix in (".mbt", ".mbti", ".c") or file.name in ("moon.pkg", "moon.mod")):
             shutil.copyfile(file, host / file.name)
     manifest = (host / "moon.mod").read_text(encoding="utf-8")
     if version(host) != release or f'"Kleinrat/frictionless@{release}"' not in manifest:
@@ -51,8 +51,11 @@ def compile_host(work, registry):
         members.append("library")
         copy = work / "library"
         copy.mkdir()
-        shutil.copyfile(ROOT / "moon.mod", copy / "moon.mod")
-        shutil.copytree(ROOT / "src", copy / "src", ignore=shutil.ignore_patterns("_build", ".mooncakes"))
+        shutil.copyfile(sources["moon.mod"], copy / "moon.mod")
+        for key, path in sources.items():
+            if key.startswith("src/"):
+                (copy / key).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, copy / key)
     (work / "moon.work").write_text("members = [\n" + "".join("  " + json.dumps(m) + ",\n" for m in members) + "]\n", encoding="utf-8")
     # The executable is a separate module, outside the root library test run.
     for cmd in [
@@ -83,38 +86,38 @@ def compile_host(work, registry):
 def package(work, dest, registry):
     label = platform_name()
     release = version(ROOT)
-    binary = compile_host(work, registry)
+    sources = source_inventory(ROOT)
+    binary = compile_host(work, registry, sources)
     name = "moonfriction.exe" if label.startswith("windows") else "moonfriction"
     output = dest / f"MoonFriction-{release}-native-{label}.zip"
-    files = {name: binary, "README.md": ROOT / "native/README.md", "LICENSE": ROOT / "LICENSE",
-             "NOTICE.md": ROOT / "NOTICE.md", "notices/Go-LICENSE": ROOT / "third_party/go-LICENSE",
-             "notices/Unicode-LICENSE": ROOT / "third_party/unicode/LICENSE"}
+    files = {name: binary, "README.md": sources["native/README.md"], "LICENSE": sources["LICENSE"],
+             "NOTICE.md": sources["NOTICE.md"], "notices/Go-LICENSE": sources["third_party/go-LICENSE"],
+             "notices/Unicode-LICENSE": sources["third_party/unicode/LICENSE"]}
     for key in ("LICENSE", "NOTICE"):
-        files["notices/moonbit-core-" + key] = ROOT / "action/notices" / ("moonbit-core-" + key)
+        files["notices/moonbit-core-" + key] = sources["action/notices/moonbit-core-" + key]
     for dep in DEPENDENCIES:
         files["notices/" + dep.replace("/", "-") + "-LICENSE"] = work / ".mooncakes" / dep / "LICENSE"
     for sample in ("stations.csv","stations.schema.json"):
         key = "examples/producer/" + sample
-        files[key] = ROOT / key
-    for item in (ROOT / "examples" / "shop").iterdir():
-        if item.suffix in (".csv", ".json"):
-            files[item.relative_to(ROOT).as_posix()] = item
-    for example in ("csv-trace", "csv-versions", "csv-lineage"):
-        for item in (ROOT / "examples" / example).rglob("*"):
+        files[key] = sources[key]
+    for key, item in sources.items():
+        if item.parent == ROOT / "examples/shop" and item.suffix in (".csv", ".json"):
+            files[key] = item
+        if key.startswith(("examples/csv-trace/", "examples/csv-versions/", "examples/csv-lineage/")):
             if item.suffix == ".csv" or item.name == "plan.json":
-                files[item.relative_to(ROOT).as_posix()] = item
+                files[key] = item
     for file in ("prior.csv", "fixed.csv", "goals.csv", "goalscorers.json", "change.json"):
-        files["examples/pair-audit/" + file] = ROOT / "examples/pair-audit" / file
-    for example in ("before-runways.csv", "after-runways.csv", "extracts.json"):
+        files["examples/pair-audit/" + file] = sources["examples/pair-audit/" + file]
+    for example in ("before-airports.csv", "after-airports.csv", "before-runways.csv", "after-runways.csv", "extracts.json"):
         key = "examples/holdout/delivery/" + example
-        files[key] = ROOT / key
+        files[key] = sources[key]
     dest.mkdir(exist_ok=True, parents=True)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as out:
         for key, source in sorted(files.items()):
             info = zipfile.ZipInfo("MoonFriction/" + key)
             info.create_system = 3
             info.external_attr = (0o100755 if key == name else 0o100644) << 16
-            payload = markdown(ROOT, key, files, release).encode() if key.endswith(".md") else source.read_bytes()
+            payload = markdown(ROOT, key, files, release, sources).encode() if key.endswith(".md") else source.read_bytes()
             out.writestr(info, payload, compress_type=zipfile.ZIP_DEFLATED)
     print(json.dumps({"archive": output.name, "files": len(files), "platform": label, "version": release,
                       "sha256": hashlib.sha256(output.read_bytes()).hexdigest(),

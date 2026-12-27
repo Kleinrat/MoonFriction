@@ -37,6 +37,15 @@ fn IndexHead::page(self : IndexHead) -> PageRow {
 }
 
 ///|
+fn IndexHead::root_fits(self : IndexHead, limit : Int32) -> Bool {
+  limit >= 8192 &&
+  self.offset >= 8192 &&
+  self.length > 0 &&
+  self.length <= 524288 &&
+  self.offset <= limit - self.length
+}
+
+///|
 fn IndexHead::height(self : IndexHead) -> Int32 {
   let mut level = 1
   let mut capacity = 16
@@ -136,21 +145,18 @@ async fn open_index(
     (Some(a), None) | (None, Some(a)) => a
     (Some(a), Some(b)) => {
       let (older, newer) = if a.revision > b.revision { (b, a) } else { (a, b) }
+      // Every commit appends a new root after the previous committed prefix.
       ensure(
-        older.revision == newer.revision - 1 && older.count == newer.count,
+        older.revision == newer.revision - 1 &&
+        older.count == newer.count &&
+        older.root_fits(newer.offset),
         "Inconsistent index generations",
       )
       newer
     }
   }
   ensure(head.receipt() == expected, "Stale or untrusted index receipt")
-  ensure(
-    head.offset >= 8192 &&
-    head.length > 0 &&
-    head.length <= 524288 &&
-    head.offset <= size.to_int() - head.length,
-    "Truncated index root",
-  )
+  ensure(head.root_fits(size.to_int()), "Truncated index root")
   let result = DiskIndex::new(file, head, head.offset + head.length)
   result.read_bytes = 8192L
   result

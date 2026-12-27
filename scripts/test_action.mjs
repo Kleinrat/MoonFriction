@@ -166,6 +166,36 @@ try {
   assert.match(compare(2),/Maximum 10000/);
   await writeFile(file('cycles.csv'), 'id,n,label\n' + ('1,0,' + 'a'.repeat(900000) + '\n').repeat(5));
   assert.match(compare(2),/file=cycles\.csv,line=6,endLine=6::.*data row 5.*retained record budget/);
+  // A legacy width error must not hide newly repeated keys. Compare only
+  // present columns, and never evaluate row rules on malformed records.
+  const ragged = {
+    fields: [{name:'u',type:'integer',constraints:{unique:true}}, {name:'id',type:'integer'},
+      {name:'tenant'}, {name:'lo',type:'integer'}, {name:'hi',type:'integer'}, {name:'note'}],
+    primaryKey:['tenant','id'],
+    'x-moonfriction-rowRules': [{left:'lo',op:'<',right:'hi'}],
+  };
+  const headings = 'u,id,tenant,lo,hi,note\n';
+  const uneven = headings + '11,1,A,4,1\n12,2,B,4,1,ok,extra\n';
+  await writeFile(file('rules.json'), JSON.stringify(ragged));
+  await writeFile(file('baseline.csv'), uneven);
+  await writeFile(file('cycles.csv'), uneven + '011,01,A,1,2,ok\n012,02,B,1,2,ok\n');
+  assert.match(run(1), /2 validation errors/);
+  assert.match(compare(1), /Introduced 4, persistent 2, no longer observed 0/);
+  const unevenDelta = (await load())[1];
+  assert.deepEqual(unevenDelta.persistent.map(d=>d.code), ['row-width','row-width']);
+  assert.deepEqual(unevenDelta.introduced.map(d=>[d.row,d.code]), [
+    [3,'unique'], [3,'primary-key-duplicate'], [4,'unique'], [4,'primary-key-duplicate'],
+  ]);
+  const seed = headings + '11,1,A,1,2,ok\n';
+  await writeFile(file('baseline.csv'), seed);
+  await writeFile(file('cycles.csv'), seed + '011,1\n13,1,\n011,X,A\n011,1,A\n');
+  compare(1);
+  assert.deepEqual((await load())[1].introduced.map(d=>[d.row,d.code]), [
+    [2,'row-width'], [2,'unique'],
+    [3,'row-width'], [3,'primary-key-null'],
+    [4,'row-width'], [4,'unique'], [4,'type'],
+    [5,'row-width'], [5,'unique'], [5,'primary-key-duplicate'],
+  ]);
   await writeFile(file('rules.json'), '{"fields":[{"name":"id","constraints":{"minimum":1,"minim\\u0075m":0}}]}');
   assert.match(compare(2),/Invalid JSON table schema/);
   await writeFile(file('rules.json'),JSON.stringify(primary));

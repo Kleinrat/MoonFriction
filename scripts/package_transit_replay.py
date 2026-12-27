@@ -1,7 +1,7 @@
 """Bundle the offline transit exercise and verify it from a clean extraction."""
 import argparse
 import re
-from package_docs import markdown
+from package_docs import markdown, source_inventory
 from pathlib import Path
 import subprocess
 import sys
@@ -14,8 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def package(destination):
+    sources = source_inventory(ROOT)
     files = {
-        name: ROOT / name for name in [
+        name: sources[name] for name in [
             "docs/TEMPORAL-POLICY.md", "docs/EVENT-COMPARISON.md", "docs/benchmarks/event-comparison-0.44.8.json",
             "docs/NATIVE-VALIDATION.md", "docs/DISK-INDEX.md", "docs/benchmarks/native-exchange.json",
             "docs/benchmarks/native-external-0.45.0.json", "docs/benchmarks/native-index-0.45.0.json",
@@ -29,8 +30,10 @@ def package(destination):
             "docs/PUBLIC-BENCHMARK.md", "docs/benchmarks/public-0.33.0.json",
             "examples/austria-correction/before.csv.gz", "examples/austria-correction/after.csv.gz",
             "examples/austria-correction/DATA-LICENSE", "examples/austria-correction/README.md",
-            "examples/iana-tzdb/zones.csv", "examples/iana-tzdb/memberships.csv", "examples/iana-tzdb/README.md",
-            API, "package.json", "moon.mod", "NOTICE.md", "LICENSE",
+            "examples/iana-tzdb/zones.csv", "examples/iana-tzdb/memberships.csv", "examples/iana-tzdb/countries.csv",
+            "examples/iana-tzdb/README.md", "examples/iana-tzdb/datapackage.json", "examples/iana-tzdb/relations.json",
+            "examples/iana-tzdb/schema.json", "examples/iana-tzdb/single-country.schema.json", "examples/iana-tzdb/prepare.py",
+            "package.json", "moon.mod", "NOTICE.md", "LICENSE",
             "docs/TRANSIT-REPLAY.md", "docs/CSV-COUNTS.md", "docs/benchmarks/transit-replay-manifest.json",
             "docs/benchmarks/transit-replay-0.28.0.json", "docs/benchmarks/diagnosis-0.32.0.jsonl",
             "docs/benchmarks/diagnosis-mbta-0.32.0.json", "docs/CSV-DIAGNOSIS.md", *DIAGNOSIS_DOCS, *STORE_EXAMPLES,
@@ -48,22 +51,21 @@ def package(destination):
                  "test_manifest_external.py", "test_trace_external.py", "test_csv_monitor.py",
                  "test_monitor_transit.py", "test_monitor_series.py", "benchmark_delivery_scale.py",
                  "benchmark_public.py", "test_public_benchmark.py", "test_diagnosis_transit.py", "replay_delivery.py", "test_csv_manifest.py", "test_csv_trace.py", "test_diagnose_external.py", "benchmark_diagnose_external.py", "benchmark_external.py", "compare_transit_replay.py", "replay_transit.py", "fetch_transit_replay.py", "test_transit_replay.py", "test_csv_counts.py", "test_csv_diagnosis.py"):
-        files["scripts/" + name] = ROOT / "scripts" / name
+        files["scripts/" + name] = sources["scripts/" + name]
     for directory in ("examples/pair-audit", "examples/csv-lineage", "examples/holdout", "examples/annotated-csv", "examples/shop",
                       "examples/iris-correction", "examples/public-watch", "examples/corrections", "examples/csv-evidence", "examples/csv-monitor", "examples/public-benchmark", "examples/csv-trace", "examples/csv-manifest", "examples/transit-replay", "examples/store-counts", "third_party", "action/notices"):
-        for path in sorted((ROOT / directory).rglob("*")):
-            if path.is_file() and "__pycache__" not in path.parts:
-                files[path.relative_to(ROOT).as_posix()] = path
+        files.update((key, path) for key, path in sources.items() if key.startswith(directory + "/"))
+    files[API] = ROOT / API
     files["third_party/moonschema-LICENSE"] = ROOT / ".mooncakes/moonbitstack/moonschema/LICENSE"
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent) as temp:
         working = Path(temp)
         archive = working / "replay.zip"
         with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
-            version = re.search(r'^version = "([^"]+)"', (ROOT / "moon.mod").read_text(), re.M)[1]
+            version = re.search(r'^version = "([^"]+)"', sources["moon.mod"].read_text(), re.M)[1]
             for name, source in files.items():
                 if name.endswith(".md"):
-                    bundle.writestr(name, markdown(ROOT, name, files, version))
+                    bundle.writestr(name, markdown(ROOT, name, files, version, sources))
                 else:
                     bundle.write(source, name)
             bundle.writestr("README.txt", "需要 Node.js 24 和 Python 3.9 或更高版本。原生校验请另下载原生包，测站接入和原生基准复跑还需同版本源码。\n"
@@ -99,6 +101,9 @@ def package(destination):
         extracted = working / "extracted"
         with ZipFile(archive) as bundle:
             bundle.extractall(extracted)
+        subprocess.run(["node", "scripts/cli.mjs", "reconcile", "examples/iana-tzdb/countries.csv",
+                        "examples/iana-tzdb/memberships.csv", "--key", "country", "country", "--format", "csv"],
+                       cwd=extracted, check=True, stdout=subprocess.DEVNULL)
         subprocess.run([sys.executable, "scripts/test_import_policy.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/check_event_comparison.py"], cwd=extracted, check=True)
         subprocess.run([sys.executable, "scripts/interop_matrix.py"], cwd=extracted, check=True)

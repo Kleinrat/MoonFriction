@@ -18,9 +18,13 @@
 - `validate-schema` 适合单个 CSV，可传 `--dialect dialect.json`。自引用能在表内处理。若外键需要另一张表，报告 `foreign-key-scope`，请把两张表写入同一个包再执行 `validate`。
 - `infer` 使用默认 UTF-8 CSV，前 100 条记录用于推断，扫描至文件末尾检查语法与列数。单条记录按 Unicode 标量计数，上限 1 Mi，样本最多 4 Mi 个 UTF-16 码元，表头最多 4,096 列。`--schema-only` 只写出规则对象。先复核编号前导零、金额精度、主键和必填约束，再把规则作为长期契约。
 
-JSON 中的 `source.path` 相对于数据包目录，单表为文件名。文本与 SARIF 还会带上调用时指定的目录，便于编辑器定位。输入绝对路径时 SARIF 使用 `file:` URI，分享报告前请留意本地路径。
+## 读懂结果和文件位置
 
-两种校验命令的默认输出为 JSON，可加 `--format text` 或 `--format sarif`。`--max-errors N` 限制展示数量，默认 100，接受 0 到 10,000。设为零仍计算总数。退出码 0 表示本次检查通过，1 表示有校验问题，2 表示参数、输入、资源或运行错误。自动化应先检查退出码，不能把空列表当作成功。诊断中 `row` 是数据记录序号，`source.startLine` 和 `endLine` 可用于查看带跨行备注的源文件。
+两种校验命令默认输出 JSON，也可选 `--format text` 或 `--format sarif`。自动化先看退出码。0 表示通过，1 表示发现校验问题，2 表示未完成，此时从标准错误流读取 JSON。`--max-errors N` 限制展示数量，默认 100，接受 0 到 10,000。设为零仍计算 `error_count`，SARIF 在省略诊断时附加 `moonfriction.truncated` 提示。
+
+- `resources[].rows` 按资源统计数据记录，各分片合计，跳过表头，跨行字段仍算一条。遇到字段错误时，内存模式可能省略出错的表，外存模式仍可列出该表读到的记录数。判断是否通过请看退出码和 JSON 的 `ok`。
+- 诊断的 `row` 从第 1 条数据开始编号。`source.startLine` 和 `source.endLine` 指向所在文件的物理行。`source.path` 在包内相对于描述文件目录，单表为 CSV 文件名。
+- 文本和 SARIF 定位时会补上调用参数中的目录。SARIF 的 `artifactLocation.uri` 通常相对于启动命令的工作目录，空格、`#` 和 `%` 会转义。若目录含 `..`，先按文件系统解析，避免把 `link/..` 指向错误的父目录。绝对路径使用 `file:` URI，分享前请检查其中的本地路径。原始来源仍在 `properties.source` 中。
 
 ## 同时检查大表与关联键
 
@@ -59,12 +63,20 @@ python3 scripts/test_native_journal.py --binary "$BIN"
 
 ## 复核一致性与历史失败
 
-[差分记录](benchmarks/native-exchange.json)涵盖 22 个合法包、24 个单项错误包、7 个保留差异。对比原生内存、原生外存、Node 内存、Node 外存及 MoonBit API。用 Python Frictionless 做参考，对部分组合键再用 SQLite 和 DuckDB 独立计算。保留差异有独立分类，不能用一致率代替完整标准认证。[脚本和生成规则](../scripts/test_native_exchange.py) · [CI 依赖版本](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/.github/workflows/ci.yml)
+[差分记录](benchmarks/native-exchange.json)涵盖 22 个合法包、24 个单项错误包和 7 个[保留差异](INTEROP.md#七个保留差异)。[脚本](../scripts/test_native_exchange.py)对比原生与 Node 两端的内存和外存模式，以及 MoonBit API 的 JS 导出。样本限本地 UTF-8 CSV、内嵌 schema 和方言。参考端用 Python 3.12 和 Frictionless 5.21.0，其中 6 个包还用 SQLite 和 DuckDB 复核组合键。
+
+在源码根目录运行。先执行 `sh scripts/build.sh`，准备 Node.js 24，并将 `BIN` 设为原生程序路径。以下命令共用一个 Python 环境。
 
 ```sh
-python3 -m pip install -r scripts/requirements-reference.txt duckdb==1.3.2
-python3 scripts/test_native_exchange.py --binary "$BIN" --check --output exchange.json
-python3 scripts/test_native_exchange.py --binary "$BIN" --replay exchange.json
+python3.12 -m venv work/exchange-env
+PY=work/exchange-env/bin/python
+"$PY" -m pip install -r scripts/requirements-reference.txt duckdb==1.3.2
+"$PY" scripts/test_native_exchange.py --binary "$BIN" --check --output work/exchange.json
+"$PY" scripts/test_native_exchange.py --binary "$BIN" --replay work/exchange.json
 ```
 
-复验请使用 Python 3.12。较旧的 Python 3.9 对 `%I` 的空格补位处理不同，例如 ` 9:05 PM`。可用 `--reference-python PATH` 指定装有 Frictionless 的独立 3.12 解释器。重放历史日期时，生成和重放命令均需另传 `--baseline-cli PATH`，指向[按历史步骤](INTEROP.md)构建的 `b2f5e1534883ca317d0a9ec5519853f921a5d31a` 版本的 `scripts/cli.mjs`，会重放旧实现误拒的中文日期并缩减反例。历史用例最终只剩一条 `2024年2月9日`，当前五条路径都应接收相应格式。出现新分歧时保留 `--output` 的输入与判定记录，在修改前后分别运行 `--replay`。
+若分开安装依赖，主解释器需要 DuckDB 1.3.2，生成与重放命令都加 `--reference-python PATH`，指向装有 Frictionless 5.21.0 的 Python 3.12。选用此版本是为了复现 `%I` 对空格补位的处理，例如 ` 9:05 PM`。
+
+`--check` 比较整份快照。遇到新分歧时保留 `--output` 文件，修复后用 `--replay` 单独复验。它会逐项重跑 `unexpected` 中的全部失败用例及对应实现，包括没有缩减样例的失败，再检查 `reduced` 中的所有缩减样例。若仍有意外分歧，命令会失败。上面的正常快照没有意外分歧，只重放一条已知差异 `2024-1-1`，预期输出 `{"replayed": 1}`。
+
+要复核历史日期，在生成和重放时都加 `--baseline-cli work/baseline-018/scripts/cli.mjs`。按[历史版本构建步骤](INTEROP.md#复跑独立工具和旧版)准备该文件。旧实现误拒的样例缩减为一条 `2024年2月9日`，重放时还会验证当前五条路径均可接收。

@@ -24,16 +24,49 @@ pub struct TabularCsvSettings {
 }
 
 ///|
-pub fn parse_tabular_csv_settings(
-  value : Json,
-) -> Result[TabularCsvSettings, String] {
+/// Frictionless 5 exports the seven CSV controls under dialect.csv. Resolve
+/// them on a copy so profile checks and serialization see the original JSON.
+fn tabular_csv_fields(value : Json) -> Result[Map[String, Json], String] {
   if unsupported_standard(value, "", "$schema") is Some(error) {
     return Err(error.message)
   }
   let fields = match value {
-    Null => Map([])
+    Null => return Ok(Map([]))
     Object(fields) => fields
     _ => return Err("Expected a resolved CSV dialect object")
+  }
+  guard fields.get("csv") is Some(csv) else { return Ok(fields) }
+  guard csv is Object(controls) else {
+    return Err("Expected an object for dialect.csv")
+  }
+  let resolved = fields.copy()
+  resolved.remove("csv")
+  for key, setting in controls {
+    match key {
+      "delimiter"
+      | "lineTerminator"
+      | "quoteChar"
+      | "doubleQuote"
+      | "escapeChar"
+      | "nullSequence"
+      | "skipInitialSpace" => ()
+      _ => return Err("Unsupported CSV dialect option: csv." + key)
+    }
+    if fields.contains(key) {
+      return Err("CSV option declared in both dialect and dialect.csv: " + key)
+    }
+    resolved[key] = setting
+  }
+  Ok(resolved)
+}
+
+///|
+pub fn parse_tabular_csv_settings(
+  value : Json,
+) -> Result[TabularCsvSettings, String] {
+  let fields = match tabular_csv_fields(value) {
+    Ok(settings) => settings
+    Err(message) => return Err(message)
   }
   let mut delimiter = ","
   let mut terminator = None

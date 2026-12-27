@@ -1,6 +1,6 @@
 """Build the offline Windows x64 CLI with the exact Node runtime used to test it."""
 import argparse
-from package_docs import markdown
+from package_docs import markdown, source_inventory
 import json
 import os
 from pathlib import Path
@@ -59,21 +59,21 @@ def build(out):
     if b"OpenSSL" not in notices or b"Node.js" not in notices:
         raise ValueError("Expected the Node.js distribution license with third-party notices")
 
-    version = re.search(r'^version = "([^"]+)"', (ROOT / "moon.mod").read_text(), re.M)[1]
+    sources = source_inventory(ROOT)
+    version = re.search(r'^version = "([^"]+)"', sources["moon.mod"].read_text(), re.M)[1]
     core = Path(os.environ["MOON_HOME"]) / "lib/core"
-    files = {name: ROOT / name for name in ("LICENSE", "NOTICE.md", "package.json", API, "docs/CSV-DIAGNOSIS.md", *DIAGNOSIS_DOCS, *STORE_EXAMPLES)}
-    files.update({f"scripts/{name}": ROOT / "scripts" / name for name in HOST})
+    files = {name: sources[name] for name in ("LICENSE", "NOTICE.md", "package.json", "docs/CSV-DIAGNOSIS.md", *DIAGNOSIS_DOCS, *STORE_EXAMPLES)}
+    files.update({f"scripts/{name}": sources[f"scripts/{name}"] for name in HOST})
     for directory in ("examples/pair-audit", "examples/csv-lineage", "examples/corrections/timetable", "examples/csv-evidence", "examples/csv-monitor", "examples/csv-trace", "examples/csv-manifest", "examples/shop", "examples/broken-foreign-key", "examples/escaped-csv", "examples/row-rules",
                       "examples/csv-versions", "examples/store-counts", "examples/transit-replay/week-1",
                       "examples/transit-replay/missing-stop", "third_party"):
-        for path in sorted((ROOT / directory).rglob("*")):
-            if path.is_file():
-                files[path.relative_to(ROOT).as_posix()] = path
+        files.update((key, path) for key, path in sources.items() if key.startswith(directory + "/"))
     for name in ("schema.json", "single-country.schema.json", "zones.csv", "countries.csv", "memberships.csv"):
         sample = f"examples/iana-tzdb/{name}"
-        files[sample] = ROOT / sample
+        files[sample] = sources[sample]
     files.update({
-        "README.md": ROOT / "docs/zh/windows.md",
+        API: ROOT / API,
+        "README.md": sources["docs/zh/windows.md"],
         "runtime/node.exe": node,
         "third_party/moonbit-core-LICENSE": core / "LICENSE",
         "third_party/moonbit-core-NOTICE": core / "NOTICE",
@@ -86,7 +86,7 @@ def build(out):
     with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
         for name, path in files.items():
             if name.endswith(".md"):
-                text = markdown(ROOT, name, files, version)
+                text = markdown(ROOT, name, files, version, sources)
                 if name == "README.md":
                     text = "本压缩包自带 Node，请从下方 `.cmd` 命令开始。\n\n" + text
                 bundle.writestr("MoonFriction/" + name, text)

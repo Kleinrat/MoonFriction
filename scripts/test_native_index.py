@@ -12,6 +12,12 @@ import tempfile
 from test_native import encoded_state, execute, put, read, reference, digest
 
 
+def replace_header(raw, slot, **fields):
+    header = json.loads(raw[slot+64:slot+4096])
+    body = json.dumps({**header, **fields}, separators=(",", ":")).encode().ljust(4032, b" ")
+    return raw[:slot] + sha256(body).hexdigest().encode() + body + raw[slot+4096:]
+
+
 def exercise(exe, root, count, revision=1):
     root.mkdir()
     data = root / "data"
@@ -75,12 +81,10 @@ def exercise(exe, root, count, revision=1):
     if count == 1 and revision == 1:
         # A self-consistent but defective producer could seal an incorrect
         # size or add unknown fields. A full read recomputes the wire size.
-        header = json.loads(original[64:4096])
         broken_cache = root / "bad-metadata"
         for fields in (dict(extra=True), dict(json_bytes=1), dict(json_bytes=33554432),
                        dict(json_bytes=len(snapshot)+1)):
-            body = json.dumps({**header, **fields}, separators=(",", ":")).encode().ljust(4032,b" ")
-            broken_cache.write_bytes(sha256(body).hexdigest().encode() + body + original[4096:])
+            broken_cache.write_bytes(replace_header(original, 0, **fields))
             do("verify-index", *expected, status=2, index=broken_cache)
             do("export-index", *expected, "--out", root/"bad-export", status=2, index=broken_cache)
             assert not (root/"bad-export").exists()
@@ -158,6 +162,34 @@ def exercise(exe, root, count, revision=1):
                 torn.write_bytes(damaged)
                 do("verify-index","--expect",new,index=torn,status=2)
                 do("verify-index","--expect",last,index=torn,status=2)
+        if count == 1 and revision == 3:
+            # Mix real, intact headers from the compact and append-only files.
+            # The older root is either past EOF or after the newer root in a tail.
+            fresh = root / "fresh"
+            do("index", "--expect", new, "--out", fresh, index=root/"revised")
+            compact = fresh.read_bytes()
+            after = cache.read_bytes()
+            mixed = compact[:4096] + before[4096:8192] + compact[8192:]
+            conflict = root / "conflict"
+            plan = put(root/"same", dict(base=new, files=changes))
+            for raw in (mixed, mixed + before[len(mixed):]):
+                conflict.write_bytes(raw)
+                for receipt in (new, last):
+                    do("verify-index", "--expect", receipt, index=conflict, status=2)
+                do("export-index", "--expect", new, "--out", root/"invalid", index=conflict, status=2)
+                assert not (root/"invalid").exists()
+                do("update-index", "--trusted-changes", plan, index=conflict, status=2)
+                assert conflict.read_bytes() == raw
+            # A one-byte overlap, an offset into the headers, and invalid sizes
+            # must also fail even with a recomputed older header checksum.
+            older = json.loads(after[4096+64:8192])
+            for fields in (dict(offset=older["offset"]+1), dict(offset=8191),
+                           dict(offset=2147483647), dict(length=0), dict(length=-1),
+                           dict(length=524289)):
+                conflict.write_bytes(replace_header(after, 4096, **fields))
+                do("verify-index", "--expect", new, index=conflict, status=2)
+            assert do("update-index", "--trusted-changes", plan)["index"]["bytesWritten"] == 0
+            assert cache.read_bytes() == after
         shadow = root / ("export-%d"%j)
         assert do("export-index","--expect",new,"--out",shadow)["checkedFiles"] == 0
         assert_wire(shadow,values,revision)

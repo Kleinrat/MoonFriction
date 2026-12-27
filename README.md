@@ -11,7 +11,7 @@ MoonFriction 是 MoonBit 的表格数据校验库。它读取 Frictionless 数�
 | 校验自己的数据包、检查大 CSV | [`validate` 和 `validate-schema`](docs/NATIVE-VALIDATION.md) · [一千万行与 SQLite 对照](docs/benchmarks/native-external-0.45.0.json) |
 | 十万个文件只改十个 | [按可信清单局部更新](docs/DISK-INDEX.md) · [跨机交换回执](docs/SHARD-INTEGRITY.md) |
 | PR 只拦截新增错误 | [双检出模板](examples/producer/check-changes.yml) · [独立 MoonBit 导出实验](docs/producer.md) |
-| 查兼容性与局限 | [五条路径对照](docs/benchmarks/native-exchange.json) · [七项保留差异](docs/INTEROP.md) |
+| 查兼容性与局限 | [五条路径对照](docs/benchmarks/native-exchange.json) · [七项保留差异](docs/INTEROP.md) · [下载独立复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.45.0/MoonFriction-0.45.0-quality-evidence.zip) |
 
 **从源码运行完整校验**　从 Git 或源码 ZIP 打开项目时，在根目录运行 `moon update` 和 `sh scripts/build.sh`，再试 `node scripts/cli.mjs validate examples/shop/datapackage.json`。预期返回 `"ok": true`。环境要求见[构建与运行](#运行)。只有文件名含 `transit-replay` 的离线复验包预置了以下示例所需的 JavaScript，解压后可跳过编译。
 
@@ -252,7 +252,7 @@ Tab 分隔用 `"delimiter": "\t"`。各资源可以分别配置；省略选项�
 node scripts/cli.mjs validate examples/annotated-csv/datapackage.json
 ```
 
-预期结果为 `ok: true`，资源 `observations` 有 2 条记录。批量包校验按方言跳过记录开头的注释，引号内的 `#` 保留在备注中。`skipInitialSpace` 控制分隔符后的普通空格。`nullSequence` 可声明额外缺失值，例如 `"NULL"`。表头默认忽略大小写，如需严格匹配，可在方言里设置 `"caseSensitiveHeader": true`。
+预期结果为 `ok: true`，资源 `observations` 有 2 条记录。批量包校验按方言跳过记录开头的注释，引号内的 `#` 保留在备注中。`skipInitialSpace` 控制分隔符后的普通空格。`nullSequence` 可声明额外缺失值，例如 `"NULL"`。表头匹配默认忽略 ASCII 字母的大小写，如需严格匹配，可在方言里设置 `"caseSensitiveHeader": true`。
 
 同一测站文件也可逐块校验。以下命令应返回 2 条记录和 0 个错误：
 

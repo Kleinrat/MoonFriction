@@ -2,37 +2,51 @@
 
 只有交付内容的字节变动，路径集合固定且生产方能给出可信变更表时，可以用原生 `shards` 的本地索引。原有 JSON 仍是交换与备份格式。一个回执对应一版清单，接收方需要从独立的可信渠道取得回执。
 
-## 从解压目录开始
+## 用解压包里的四份 CSV 试一次
 
-以下命令在每次输出后手工代入对应的 `receipt`。首次输出文件须使用新路径，放在数据目录外。用副本练习，避免修改原样例。
-
-```sh
-./moonfriction shards build examples/csv-versions base.json
-./moonfriction shards index examples/csv-versions base.json --expect RECEIPT --out cache.mfdi
-./moonfriction shards verify-index examples/csv-versions cache.mfdi --expect RECEIPT
-./moonfriction shards prove-index examples/csv-versions cache.mfdi --expect RECEIPT --path old-products.csv
-```
-
-`index` 从清单构建索引，并核对清单回执。之后的完整 `verify-index` 核对整个目录。`prove-index` 的结果可以交给原有 `shards check-proof`，接收方无需接触索引文件。
-
-假设生产者只改动 `old-products.csv`。收到的 `changes.json` 应包含变更前的回执和修改后文件内容的 SHA-256 小写十六进制摘要。
-
-```json
-{"base":"RECEIPT","files":[["old-products.csv","SHA256"]]}
-```
+在 macOS 或 Linux 的解压目录里整段执行。命令会打印临时目录，只改其中的副本。这里用随包的 `new-products.csv` 模拟生产方批准的新版商品表。两版回执和新版文件的 SHA-256 仅适用于这四份原始样例。
 
 ```sh
-./moonfriction shards update-index examples/csv-versions cache.mfdi --trusted-changes changes.json
-./moonfriction shards verify-index examples/csv-versions cache.mfdi --expect NEW_RECEIPT --paths paths.json
-./moonfriction shards verify-index examples/csv-versions cache.mfdi --expect NEW_RECEIPT
-./moonfriction shards export-index examples/csv-versions cache.mfdi --expect NEW_RECEIPT --out next.json
+(
+set -eu
+bin="$PWD/moonfriction"
+src="$PWD/examples/csv-versions"
+work=$(mktemp -d)
+printf '临时目录 %s\n' "$work"
+mkdir "$work/data"
+cp "$src"/*.csv "$work/data/"
+cd "$work"
+before=4d0b3e321e4118be91de80f2a728da365431baf71e307d06d2a2850c23795f13
+after=27d104677258f3d600f3a301c1376f96aff50a7f3e92b70892d513f32e2a8a51
+digest=a3ed0607e5555ef7f47b3c919e3471a471321fac495bf27421db7b2a7ae12f7a
+
+"$bin" shards build data base.json
+"$bin" shards index data base.json --expect "$before" --out cache.mfdi
+"$bin" shards verify-index data cache.mfdi --expect "$before"
+
+printf '{"base":"%s","files":[["old-products.csv","%s"]]}\n' "$before" "$digest" > changes.json
+printf '["old-products.csv"]\n' > paths.json
+cp "$src/new-products.csv" data/old-products.csv
+"$bin" shards update-index data cache.mfdi --trusted-changes changes.json
+"$bin" shards verify-index data cache.mfdi --expect "$after" --paths paths.json
+"$bin" shards verify-index data cache.mfdi --expect "$after"
+"$bin" shards prove-index data cache.mfdi --expect "$after" --path old-products.csv > proof.json
+"$bin" shards check-proof data/old-products.csv proof.json --expect "$after" --path old-products.csv
+"$bin" shards export-index data cache.mfdi --expect "$after" --out next.json
+"$bin" shards verify data next.json --expect "$after"
+)
 ```
 
-`paths.json` 可写为 `["old-products.csv"]`。`NEW_RECEIPT` 取自已核实的新版本。局部操作返回的 `portableBytes` 来自索引元数据。读取全部叶页或导出时才会重新计算并核对该长度。完整核验通过后再交付 `next.json`。没有变更清单、路径增删或改名时，请对新快照重新 `build`。不要用待验目录临时计算的摘要去替代生产方承诺。
+更新后应看到 `revision=2`、`changedFiles=1`。抽查只读 1 份文件，最后的全量核验应显示 `coverage="full"` 和 `checkedFiles=4`。接收方可以只拿文件、原路径、`proof.json` 和独立取得的新回执运行 `check-proof`。
+
+**从 0.44.9 升级时**，已有原生 JSON 清单和可信回执就跳过 `build`。在 `index` 命令中填入实际数据目录、原清单路径和原回执。导入只核对清单，随后用 `verify-index` 核对整个目录。清单和索引放在数据目录外，首次输出使用新文件名。旧版可用最后一条 `verify` 命令回读导出的 `next.json`。
+
+实际交付时，`changes.json` 由生产方提供，`base` 是原回执，`files` 列出每个变更的相对路径和已批准的新文件 SHA-256 小写十六进制摘要。不要从待验目录生成这份承诺。全量核验通过后再交付。缺少可信变更表或路径增删、改名时，重新审定快照并执行 `build`。
 
 ## 哪些内容获得了验证
 
 - 更新只检查声明的文件与所经过的分支，局部校验只查指定路径。变更表漏填、未访问的分支损坏、目录额外文件需要全量验证。文件内容是否符合业务规则还要单独执行 [validate](NATIVE-VALIDATION.md)。
+- 局部操作返回的 `portableBytes` 来自索引元数据。读取全部叶页或导出时才会重新计算并核对该长度。
 - `MFDI1` 将 16 叉树保存在磁盘。更新 k 条路径只改写这些叶子和去重后的祖先，访问页数随路径数和树高变化，还需散列实际变动的文件。首次导入、导出及完整校验仍需读取全部元数据。完整校验另外核对文件内容。回执和证明与 [MFD1](SHARD-INTEGRITY.md) 兼容。
 - 读操作用共享锁，更新用独占锁并检查基线回执。遇到忙或过期请重读可信回执，不能把旧计划直接改为新回执重放。输入文件须保持稳定，索引锁不锁定用户目录。
 - 追加新页，先同步数据，再交替写入两个 4 KiB 头部之一并同步。中断可能留下未提交尾部。重新打开时用可信回执判定可用版本，残缺的最新头部不能证明本次提交成功。若新头完整而引用页被截断，会报告失败。保持旧版快照与清单备份，出现冲突时从已核实的版本重建。测试模拟截断、损坏和并发写入，未做硬件断电认证。

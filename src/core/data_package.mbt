@@ -253,7 +253,7 @@ fn check_tabular_profile(
 pub fn parse_data_package(
   text : String,
 ) -> Result[DataPackage, Array[Diagnostic]] {
-  let original = @json.parse(text, preserve_number_repr=true) catch {
+  let original = parse_descriptor_document(text) catch {
     _ => return Err([issue("json", "", 0, "", "Invalid JSON descriptor")])
   }
   if unsupported_package_standard(original) is Some(error) {
@@ -426,10 +426,7 @@ pub fn DataResource::resolve_schema(
         Ok(bytes) => bytes
         Err(message) => return Err(location + ": " + message)
       }
-      let schema = @json.parse(
-        @utf8.decode(bytes[:]),
-        preserve_number_repr=true,
-      ) catch {
+      let schema = parse_descriptor_document(@utf8.decode(bytes[:])) catch {
         _ => return Err("Referenced schema must be a JSON object")
       }
       if schema is Object(_) {

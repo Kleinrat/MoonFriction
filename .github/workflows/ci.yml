@@ -110,6 +110,8 @@ jobs:
           curl -fsSL --retry 3 https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json -o "$RUNNER_TEMP/sarif-schema.json"
           echo "c3b4bb2d6093897483348925aaa73af03b3e3f4bd4ca38cef26dcb4212a2682e  $RUNNER_TEMP/sarif-schema.json" | sha256sum --check
           python scripts/test_native_validation.py --binary "$MF_BIN" --sarif-schema "$RUNNER_TEMP/sarif-schema.json"
+          python scripts/test_exchange_replay.py --binary "$MF_BIN"
+          python scripts/test_frictionless_reexport.py --binary "$MF_BIN" > work/native-release/reexport.txt
           python scripts/test_native_exchange.py --binary "$MF_BIN" --check --output work/native-release/exchange.json
           python scripts/test_native_exchange.py --binary "$MF_BIN" --replay work/native-release/exchange.json
           python scripts/benchmark_native_external.py --binary "$MF_BIN" --rows 100000 --memory-mib 1 --compare-node --require-merge > work/native-release/external.json
@@ -270,6 +272,7 @@ jobs:
           moon test . --target wasm-gc
           test "$(moon run examples/check-csv --target js)" = "stock row 3: sku (primary-key-duplicate)"
           node scripts/test_host.mjs
+          node scripts/test_descriptor_members.mjs
           python scripts/test_path_policy.py
           node scripts/test_csv_framing.mjs --full
           node scripts/test_csv_parity.mjs

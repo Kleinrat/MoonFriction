@@ -8,6 +8,7 @@ jobs:
   compare:
     runs-on: ubuntu-latest
     steps:
+      # The default pull_request checkout reads GitHub's merge result.
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -25,6 +26,8 @@ jobs:
           baseline: .moonfriction-base/examples/producer/stations.csv
           csv: examples/producer/stations.csv
           schema: .moonfriction-base/examples/producer/stations.schema.json
+          # If needed, set dialect to a file under .moonfriction-base/ too.
+          # For a new CSV without a baseline, omit baseline and use fail-on: any.
           fail-on: new
       - uses: actions/upload-artifact@v4
         if: always() && steps.check.outputs.report != ''

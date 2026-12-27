@@ -2,7 +2,8 @@
 
 Build the JS API and native binary first. Use Python 3.12, frictionless==5.21.0 and
 duckdb==1.3.2. Use --output FILE to save results and --replay FILE to re-run
-the reduced witnesses. Pass --baseline-cli PATH for the November regression.
+all unexpected cases and reduced witnesses. Pass --baseline-cli PATH for the
+November regression.
 """
 import argparse
 from copy import deepcopy
@@ -341,6 +342,16 @@ def policy(code, row, spans):
     return [item]
 
 
+def verdict(opts, case, group, code, row, manifest, spans, records):
+    ref = expected(opts, case, manifest, spans, records)
+    name = case["name"]
+    if group == "policy":
+        check(ref == (policy("type", 1, spans) if name == "expanded-gYear" else []), (name, ref))
+        return ref, policy(code, row, spans)
+    check([e["code"] for e in ref] == ([code] if code else []), (name, ref, code))
+    return ref, ref
+
+
 def observe(opts, root, case, host):
     manifest, payload, spans, records = write(root, case)
     reference_errors = expected(opts, case, manifest, spans, records)
@@ -405,12 +416,41 @@ def reduce_case(opts, root, case, host, source):
                 data=small["data"], **result)
 
 
-def replay(opts, root, witnesses):
+def replay(opts, root, report):
     # Never use a saved descriptor or a saved path to direct file operations.
-    catalog = {c["name"]: c for c, _, _, _ in fixtures()}
-    check(witnesses, "no reduced inputs in the report")
+    catalog = {entry[0]["name"]: entry for entry in fixtures()}
+    witnesses, unexpected = report["reduced"], report["unexpected"]
+    check(report["summary"]["unexpected"] == len(unexpected), "incomplete unexpected cases")
+    check(witnesses or unexpected, "no replay inputs in the report")
+    if any("data" not in item for item in unexpected):
+        # Older reports only pinned the full set of generated inputs.
+        digest = sha256()
+        for case, _, _, _ in catalog.values():
+            digest.update(write(root, case)[1] + b"\n")
+        check(digest.hexdigest() == report.get("inputs_sha256"),
+              "cannot reproduce legacy inputs: use the original fixture generator")
+
+    failures = []
+    for item in unexpected:
+        name, host = item["case"], item["host"]
+        check(name in catalog and host in HOSTS, ("unknown case or host", name, host))
+        case, group, code, row = catalog[name]
+        if "data" in item:
+            check(case["data"].keys() == item["data"].keys(), ("input paths changed", name))
+            case = dict(case, data=item["data"])
+        manifest, payload, spans, records = write(root, case)
+        if "data" in item or "input_sha256" in item:
+            check(sha256(payload).hexdigest() == item.get("input_sha256"),
+                  ("cannot reproduce original input", name, host))
+        _, wanted = verdict(opts, case, group, code, row, manifest, spans, records)
+        check(wanted == item["expected"] and wanted != item["observed"],
+              ("unexpected case no longer has the same oracle", name, host, wanted))
+        observed = run(opts, host, manifest, payload, records)
+        if observed != wanted:
+            failures.append(dict(case=name, host=host, expected=wanted, observed=observed))
+
     for witness in witnesses:
-        case = deepcopy(catalog[witness["case"]])
+        case = deepcopy(catalog[witness["case"]][0])
         check(case["data"].keys() == witness["data"].keys(), witness)
         case["data"] = witness["data"]
         host = witness["host"]
@@ -418,13 +458,16 @@ def replay(opts, root, witnesses):
         result = observe(opts, root, case, host)
         if witness["source"] == "unexpected":
             check(result["reference"] == witness["reference"], (witness, result))
-            check(result["observed"] == result["reference"], ("still failing", result))
+            if result["observed"] != result["reference"]:
+                failures.append(dict(case=case["name"], host=host, reduced=True, **result))
             continue
         check(result == {k: witness[k] for k in result}, (witness, result))
         if host == "baseline":
             check(not result["reference"] and result["observed"][0]["code"] == "unsupported", result)
             for current in HOSTS:
                 check(not observe(opts, root, case, current)["observed"], current)
+    check(not failures, ("still failing", failures))
+    return len(unexpected) + len(witnesses)
 
 
 def suite(opts, root):
@@ -440,18 +483,13 @@ def suite(opts, root):
         manifest, payload, spans, records = write(root, case)
         digest.update(payload + b"\n")
         sql_packages += int(len(records) > 1)
-        ref = expected(opts, case, manifest, spans, records)
-        wanted = ref
-        if group == "policy":
-            wanted = policy(code, row, spans)
-            check(ref == (policy("type", 1, spans) if name == "expanded-gYear" else []), (name, ref))
-        else:
-            check([e["code"] for e in ref] == ([code] if code else []), (name, ref, code))
+        ref, wanted = verdict(opts, case, group, code, row, manifest, spans, records)
         protocol = {}
         for host in HOSTS:
             observed = run(opts, host, manifest, payload, records, protocol)
             if observed != wanted:
-                report["unexpected"].append(dict(case=name, host=host, expected=wanted, observed=observed))
+                report["unexpected"].append(dict(case=name, host=host, expected=wanted, observed=observed,
+                                                 data=case["data"], input_sha256=sha256(payload).hexdigest()))
                 if group != "policy" and not any(w["source"] == "unexpected" for w in report["reduced"]):
                     report["reduced"].append(reduce_case(opts, root, case, host, "unexpected"))
                     write(root, case)
@@ -485,7 +523,7 @@ def main():
     p.add_argument("--baseline-cli", type=Path, help="built November CLI to reduce and retest")
     p.add_argument("--output", type=Path)
     p.add_argument("--check", action="store_true")
-    p.add_argument("--replay", type=Path, help="repeat the reduced inputs in an earlier --output")
+    p.add_argument("--replay", type=Path, help="repeat all unexpected cases and reduced inputs from --output")
     opts = p.parse_args()
     opts.binary = opts.binary.resolve()
     if opts.reference_python:
@@ -497,9 +535,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="mf-exchange-") as work:
         root = Path(work)
         if opts.replay:
-            witnesses = json.loads(opts.replay.read_bytes())["reduced"]
-            replay(opts, root, witnesses)
-            print(json.dumps(dict(replayed=len(witnesses))))
+            count = replay(opts, root, json.loads(opts.replay.read_bytes()))
+            print(json.dumps(dict(replayed=count)))
             return
         report = suite(opts, root)
         if opts.output:
@@ -507,7 +544,7 @@ def main():
             opts.output.write_bytes((json.dumps(report, indent=2, ensure_ascii=False) + "\n").encode())
         print(json.dumps(report["summary"]))
         check(not report["unexpected"], report["unexpected"][:2])
-        replay(opts, root, report["reduced"])
+        replay(opts, root, report)
         if opts.check:
             report["reduced"] = [w for w in report["reduced"] if w["source"] != "historical"]
             check(report == json.loads(SNAPSHOT.read_bytes()), "review the native exchange snapshot diff")

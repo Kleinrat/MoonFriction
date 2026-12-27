@@ -258,16 +258,25 @@ fn RowValidator::consume(
 ) -> Unit {
   self.unique_origin = None
   self.key_origin = None
-  if width != self.fields.length() {
+  let width_ok = width == self.fields.length()
+  let mut bad_key = false
+  if !width_ok {
     self.field_errors.record(
       issue("row-width", self.name, self.rows, "", width_message),
     )
-    return
+    if !self.independent_keys {
+      return
+    }
+    // A missing column is not an explicit null. Reviews still track keys
+    // and unique values whose columns are present in this record.
+    bad_key = self.positions.any(i => i >= width)
   }
   let cells = []
   let errors = []
-  let mut bad_key = false
   for i, f in self.fields {
+    if i >= width {
+      break
+    }
     match cast(i, f) {
       Err(message) => {
         if self.independent_keys && self.positions.contains(i) {
@@ -295,7 +304,9 @@ fn RowValidator::consume(
       }
     }
   }
-  check_row_rules(self.name, self.rows, cells, self.row_rules, errors)
+  if width_ok {
+    check_row_rules(self.name, self.rows, cells, self.row_rules, errors)
+  }
   for error in errors {
     self.field_errors.record(error)
   }

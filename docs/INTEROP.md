@@ -22,6 +22,36 @@ python3 scripts/interop_matrix.py
 
 11 月对照取自 [2026-11-30 截止前的最后提交](https://github.com/Kleinrat/MoonFriction/commit/b2f5e1534883ca317d0a9ec5519853f921a5d31a)。根据已知失败类别独立构造输入，没有获得评审原始文件。另用 [0.44.4](https://github.com/Kleinrat/MoonFriction/tree/v0.44.4) 检验本次修复。新旧工具使用同一个描述符及 CSV。
 
+## 一列同时写了月日和年内序号
+
+旧版 0.45.0 的两个 Node 校验入口在读取首行前就拒绝 `%Y-%m-%d (%j)`。现在 `date` 与 `datetime` 按 Python 3.12 的 `strptime` 和 Frictionless 5.21.0 的实测行为解析这些组合。只对显式格式采用以下规则。上面的 16 组历史对照保持原样。
+
+| 格式 | 输入 | 用于约束和外键的值 |
+| --- | --- | --- |
+| `%Y-%m-%d (%j)` | `2024-02-29 (060)` 或 `2024-03-01 (060)` | 都是 2024-02-29。两个值作为同一列的唯一键会冲突 |
+| `%Y-%m-%d (%j)` | `2023-02-29 (060)` | 2023-03-01。月和日分别在取值范围内，最终由年内序号确定日期 |
+| `%Y-%m-%d (%j) %H:%M%z` | `2023-12-31 (366) 00:15+0100` | 先得到当地 2024-01-01，再换算成 2023-12-31T23:15:00Z |
+| `%j %y年%m月` | `060 24年02月` | 2024-02-29，允许只写部分日历分量 |
+| `%Y-%m-%d %U %w` | `2024-02-29 11 5` | 2024-03-22。有星期时按周推算，缺少星期时保留月日 |
+
+显式 `%j` 优先于月日和 `%U`、`%W`。月份 13、日 32、序号 000 或 367，以及计算后超出 0001 至 9999 年的日期仍然报错。没有序号或完整周信息时，`2023-02-29` 仍是无效日期。需要检查月日与序号是否一致时，请分成两列分别解析后再比较。缺少年份时默认使用 1900。遇到无年份的 2 月 29 日时，Python 3.12 先用 1904 计算再恢复 1900，因此 `%m-%d (%j)` 的 `02-29 (060)` 无效，`02-29 (061)` 对应 1900-03-01。建议写明年份。
+
+下列限制保留。ISO 周日期要求 `%G`、`%V` 和星期齐全，不能与 `%j` 混用。单独的 `%U` 或 `%W` 缺少星期和日历分量时，两个参考工具都返回 1900-01-01。混用两套周数时，`%G-W%V-%u %W` 的 `2024-W09-4 11` 在两者中都得到 1900-03-15。为避免无意采用缺省日期或忽略 ISO 周年，本库拒绝这两类格式。
+
+按下文准备 Python 3.12 环境并构建 Node 入口。将 `BIN` 设为原生程序路径，运行[日期组合对照](../scripts/test_calendar_combinations.py)。
+
+```sh
+work/interop-env/bin/python scripts/test_calendar_combinations.py --binary "$BIN"
+```
+
+## 英文日期和独立时钟
+
+`format: "any"` 的 `date` 允许英文月份、带序数后缀的日期和四位年份一起使用。例如 `10th Jan 1969` 和 `January 10th, 1969` 都匹配 1969-01-10。月份可用全称或三字母缩写。后缀必须与日期相符，11、12、13 都用 `th`。仍按日历检查闰日。
+
+`format: "any"` 的 `time` 允许 1 至 12 点加 `am` 或 `pm`，忽略标记的大小写。可指定分钟、秒和 1 至 6 位小数秒。例子包括 `3:00 am`、`3PM` 和 `12:01:02.5 pm`。这些时间没有时区，`3:00 am` 匹配 `03:00:00`，不会匹配 `03:00:00Z`。带偏移的 ISO 时钟仍用原有规则比较。
+
+这两项只扩展各自的 `any` 入口。Frictionless 5.21.0 也会读取 `11st May 2024` 和 `0 am`，这里保留后缀与小时的检查。它将 `10th Jan 1969 9 am` 读成无时区的日期时间，本库的 `datetime` 默认和 `any` 均要求时区。只有确定数据提供方采用 UTC 时，才可为该列声明显式格式，例如 `%dth %b %Y %I %p` 只适用于后缀固定为 `th` 的数据。
+
 ## 按条款查证据
 
 | 官方范围 | 实验与判定依据 | 观察边界 |
@@ -60,7 +90,7 @@ python3 scripts/interop_matrix.py
 
 ## 复跑独立工具和旧版
 
-在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.0/.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，执行前两行后运行 `work/interop-env/bin/python scripts/interop_matrix.py --reference`。
+在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.1/.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，执行前两行后运行 `work/interop-env/bin/python scripts/interop_matrix.py --reference`。
 
 ```sh
 python3.12 -m venv work/interop-env

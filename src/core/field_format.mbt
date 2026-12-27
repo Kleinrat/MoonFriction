@@ -162,13 +162,13 @@ fn normalize_physical_number(
         }
       }
     }
-    // Keep punctuation touching a digit for the strict parser. A period in
-    // "Rs. 95" and spaces around a unit are not part of the number.
+    // Declared separators belong to the number. Preserve a leading dot
+    // even in comma locales: stripping it could turn a fraction into 5.
+    fn separator(c : Char) -> Bool {
+      c == decimal || (group == Some(c) && !c.is_whitespace())
+    }
     fn mark(c : Char) -> Bool {
-      c == decimal ||
-      c == '.' ||
-      c == '．' ||
-      (group == Some(c) && !c.is_whitespace())
+      separator(c) || c == '.' || c == '．'
     }
     while start < end && !digit(chars[start]) {
       let c = chars[start]
@@ -204,7 +204,9 @@ fn normalize_physical_number(
           digit(before) &&
           end < suffix_end &&
           chars[end].is_ascii_alphabetic()
-        if (mark(c) && (digit(before) || mark(before))) ||
+        // An undeclared period after the last digit is unit punctuation.
+        // The scan stops at that digit, preserving any interior marks.
+        if (separator(c) && (digit(before) || mark(before))) ||
           (
             (c == '+' || c == '-') &&
             !unit_join &&

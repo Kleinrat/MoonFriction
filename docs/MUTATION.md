@@ -34,6 +34,10 @@ python3 scripts/test_mutation.py --source "$base" --replay examples/mutation/0.3
 
 旧版两条 Python 命令都应返回 1，第二条应显示 `baseline reproduced`。如显示 `changed`，表示本次与判据仍有差异，但具体结果已变。只想检查新输入时，可在当前版本使用 `--probe-only --seed 379 --out work/0380/mutation/seed-379`。不同运行请分开输出目录。
 
+## 0.45.1 增加解码错误分类检查
+
+在下方七个 MoonBit 变体之外，`utf16-code` 让 Node 适配器重建异常，丢掉原始解码错误码。对 UTF-16LE 和 UTF-16BE 各检查完整数据、尾部截断、孤立字节。有效数据应继续通过，四个错误样例必须保留编码错误分类。运行器将两个最小反例写到输出目录，可用 `--replay` 分别重放。该检查覆盖的是宿主错误传播。
+
 ## 用故障变体验证检测能力
 
 [运行器](../scripts/test_mutation.py)先对原始源码做差分，再为每个变体复制一份独立模块，在一个明确的位置替换一段 MoonBit 源码，重新编译成 JS，并通过 [Node 适配器](../scripts/differential.mjs)调用 `validate_json`。它没有修改产品工作区或过滤返回的错误。定位不到唯一替换点、编译失败、适配器异常、未检出预期方向的错误都会使测试失败。阴性对照额外加上数据行号至少为 1 的条件，在该输入域内不改变语义，200 组 Schema 输入全部一致。

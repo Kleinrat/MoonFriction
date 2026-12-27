@@ -14,7 +14,14 @@ const {open_csv_recovery,bind_hidden_files_json,safe_resource_path:safeRelative,
   process.exit(2);
 });
 const packageFileLimit = 16 * 1024 * 1024;
-const decode = (bytes, encoding = 'utf-8') => new TextDecoder(encoding, {fatal: true}).decode(bytes);
+function decode(bytes, file) {
+  try {
+    return new TextDecoder('utf-8', {fatal: true}).decode(bytes);
+  } catch (error) {
+    if (file && !isRemote(file)) error.message += ' in ' + file;
+    throw error;
+  }
+}
 // A BOM selects the order for UTF-16, but cannot override an explicit LE/BE.
 // Resolve only the first two bytes of each part, even across short reads.
 function tableDecoder(encoding = 'utf-8', file, ignoreBOM = false) {
@@ -92,7 +99,9 @@ async function readPackageFile(base, relative) {
 function parseDocument(text, resource = '', field = '', file = '') {
   if (!is_descriptor_json(text)) {
     if (!field) return {report: JSON.parse(inspect_json(text))};
-    JSON.parse(text); // Preserve the caller's SyntaxError handling for malformed files.
+    // A malformed profile registry is a command configuration error. A
+    // syntactically valid registry with ambiguous keys is a descriptor error.
+    if (field === 'profile' && file === '--profile-schemas') JSON.parse(text);
     return resourceError(resource, field, 'Invalid JSON or duplicate member in ' + file);
   }
   try {
@@ -107,10 +116,20 @@ function parseDocument(text, resource = '', field = '', file = '') {
   }
 }
 
+function parseReference(bytes, resource, field, locator) {
+  const result = parseDocument(decode(bytes, locator), resource, field, locator);
+  if (result.report) return result;
+  const value = result.document;
+  if (!value || typeof value !== 'object' || Array.isArray(value) || JSON.isRawJSON(value)) {
+    return resourceError(resource, field, 'Expected a JSON object in ' + locator);
+  }
+  return result;
+}
+
 async function loadDescriptor(descriptorPath) {
   const full = await realpath(descriptorPath);
   const base = path.dirname(full);
-  let text = decode(await readFile(full));
+  let text = decode(await readFile(full), descriptorPath);
   const parsed = parseDocument(text);
   if (parsed.report) return parsed;
   const descriptor = parsed.document;
@@ -124,21 +143,9 @@ async function loadDescriptor(descriptorPath) {
         return resourceError(resource, field, 'Expected a local relative ' + field + ' path inside the package');
       }
       if (!references.has(ref)) {
-        const source = decode(await readPackageFile(base, ref));
-        let document;
-        try {
-          const result = parseDocument(source, resource, field, ref);
-          if (result.report) return result;
-          document = result.document;
-        } catch (error) {
-          if (!(error instanceof SyntaxError)) throw error;
-          return resourceError(resource, field, 'Invalid ' + field + ' JSON: ' + ref);
-        }
-        if (!document || typeof document !== 'object' || Array.isArray(document) || JSON.isRawJSON(document)) {
-          const label = field === 'schema' ? 'Table Schema' : 'CSV Dialect';
-          return resourceError(resource, field, 'Expected a ' + label + ' object in ' + ref);
-        }
-        references.set(ref, document);
+        const result = parseReference(await readPackageFile(base, ref), resource, field, ref);
+        if (result.report) return result;
+        references.set(ref, result.document);
       }
       item[field] = references.get(ref);
     }
@@ -220,18 +227,10 @@ async function prepareBundle(descriptorPath, {allowRemote = false, profileSchema
       if (!(isRemote(ref) ? allowRemote : safeRelative(ref))) {
         return resourceError(item.name, field, 'Expected a contained relative path or an enabled remote reference');
       }
-      let document;
       const bytes = await read(ref);
-      try {
-        const result = parseDocument(decode(bytes), item.name, field, ref);
-        if (result.report) return result;
-        document = result.document;
-      } catch (error) {
-        if (!(error instanceof SyntaxError)) throw error;
-      }
-      if (!document || typeof document !== 'object' || Array.isArray(document) || JSON.isRawJSON(document)) {
-        return resourceError(item.name, field, 'Expected a JSON object in ' + ref);
-      }
+      const result = parseReference(bytes, item.name, field, bindings?.get(ref) ?? ref);
+      if (result.report) return result;
+      const {document} = result;
       if (profileDocuments) {
         references[ref] = document;
         if (!isRemote(ref)) {
@@ -334,20 +333,23 @@ async function loadDataPackage(descriptorPath, readLocalFiles, {allowRemote = fa
     base = path.dirname(full);
     descriptorBytes = await readFile(full);
   }
-  let descriptorText = decode(descriptorBytes);
+  let descriptorText = decode(descriptorBytes, descriptorPath);
   let bindings;
   if (hidden) {
     const plan = JSON.parse(bind_hidden_files_json(descriptorText, JSON.stringify(hidden)));
-    if (plan.error) throw Error(plan.error);
+    if (plan.error) {
+      if (!is_descriptor_json(descriptorText)) return {report: JSON.parse(inspect_data_package_json(descriptorText))};
+      throw Error(plan.error);
+    }
     descriptorText = plan.descriptor;
     bindings = new Map(Object.entries(plan.files));
   }
   let report = JSON.parse(inspect_data_package_json(descriptorText));
   let profileDocuments;
-  if (report.ok && report.profiles) {
+  if (report.ok && (report.profiles || profileSchemas)) {
     const documents = Object.create(null);
     if (profileSchemas) {
-      const result = parseDocument(decode(await readFile(profileSchemas)), '', 'profile', '--profile-schemas');
+      const result = parseDocument(decode(await readFile(profileSchemas), profileSchemas), '', 'profile', '--profile-schemas');
       if (result.report) return result;
       const supplied = result.document;
       if (!supplied || typeof supplied !== 'object' || Array.isArray(supplied) || JSON.isRawJSON(supplied)) {
@@ -355,16 +357,18 @@ async function loadDataPackage(descriptorPath, readLocalFiles, {allowRemote = fa
       }
       Object.assign(documents, supplied);
     }
-    for (const id of report.profiles) {
+    for (const id of report.profiles ?? []) {
       if (!Object.hasOwn(documents, id) && allowRemote && isRemote(id)) {
         const result = parseDocument(decode(await readRemoteResource(id)), '', 'profile', id);
         if (result.report) return result;
         documents[id] = result.document;
       }
     }
-    profileDocuments = JSON.stringify(documents);
-    const validation = JSON.parse(validate_data_package_profiles_json(descriptorText, profileDocuments));
-    if (!validation.ok) report = validation;
+    if (report.profiles) {
+      profileDocuments = JSON.stringify(documents);
+      const validation = JSON.parse(validate_data_package_profiles_json(descriptorText, profileDocuments));
+      if (!validation.ok) report = validation;
+    }
   }
   const files = new Map();
   if (report.ok && readLocalFiles) {
@@ -388,13 +392,9 @@ async function loadDataPackage(descriptorPath, readLocalFiles, {allowRemote = fa
       const bytes = await readRelativePackageFile(base, file);
       if (references.has(file)) {
         const {name, field} = references.get(file);
-        const result = parseDocument(decode(bytes), name, field, file);
+        const result = parseReference(bytes, name, field, file);
         if (result.report) return result;
-        const schema = result.document;
-        if (!schema || typeof schema !== 'object' || Array.isArray(schema) || JSON.isRawJSON(schema)) {
-          throw Error('Expected a JSON descriptor object in ' + file);
-        }
-        references.set(file, schema);
+        references.set(file, result.document);
       }
       files.set(file, {path: file, bytes});
     }
@@ -832,6 +832,13 @@ function packageOptions(options, planning = false, allowBindings = false) {
   return {allowRemote, profileSchemas, analyze, countsFile, hidden: hidden.length ? hidden : undefined};
 }
 
+// Preserve the Node error field for existing automation. Validation failures
+// caused by the host also expose the same stderr fields as the native CLI.
+function validationFailure(error) {
+  console.error(JSON.stringify({ok:false, complete:false, message:error.message, error:error.message}));
+  process.exitCode = 2;
+}
+
 if (isCli) {
   const [command,file,...args]=process.argv.slice(2);
   const [destination] = args;
@@ -951,8 +958,7 @@ if (isCli) {
       console.log(JSON.stringify(report));
       process.exitCode = report.ok ? 0 : 1;
     } catch (error) {
-      console.error(JSON.stringify({ok:false, complete:false, error:error.message}));
-      process.exitCode = 2;
+      validationFailure(error);
     }
   } else if (['inspect-package', 'export-package'].includes(command) && file) {
     try {
@@ -990,6 +996,8 @@ if (isCli) {
       }
       if(command==='export'&&bundle.report.ok) await exportBundle(bundle,destination);
       console.log(JSON.stringify(bundle.report,null,2));process.exitCode=bundle.report.ok?0:1;
-    }catch(error){console.error(JSON.stringify({ok:false,error:error.message}));process.exitCode=2;}
+    } catch (error) {
+      validationFailure(error);
+    }
   }
 }

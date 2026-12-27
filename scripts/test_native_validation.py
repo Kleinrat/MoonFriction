@@ -39,6 +39,7 @@ class Host:
         self.sentinel = self.scratch / "keep"
         self.sentinel.write_bytes(b"existing file")
         self.calls = 0
+        self.node_calls = 0
 
     def put(self, name, value):
         path = self.root / "bundle" / name
@@ -61,12 +62,17 @@ class Host:
             args += ("--dialect", "bundle/dialect.json")
         return args
 
-    def call(self, *args, status=0, text=False):
-        result = subprocess.run([self.exe, *args], env={**os.environ, "PATH": ""},
+    def call(self, *args, status=0, text=False, node=False):
+        if node:
+            command = ["node", Path(__file__).resolve().with_name("cli.mjs"), *args]
+            self.node_calls += 1
+        else:
+            command = [self.exe, *args]
+            self.calls += 1
+        result = subprocess.run(command, env=None if node else {**os.environ, "PATH": ""},
                                 cwd=self.root, capture_output=True, timeout=30)
-        self.calls += 1
         assert result.returncode == status, (
-            args, status, result.returncode, result.stdout[:600], result.stderr[:600])
+            command, status, result.returncode, result.stdout[:600], result.stderr[:600])
         assert list(self.scratch.iterdir()) == [self.sentinel], args
         assert self.sentinel.read_bytes() == b"existing file"
         if status == 2:
@@ -74,6 +80,8 @@ class Host:
             data = json.loads(result.stderr.decode("utf-8"))
             assert data["ok"] is False and data["complete"] is False, data
             assert data.get("message") or data.get("errors"), data
+            if node:
+                assert data["error"] == data["message"], data
             return data
         assert not result.stderr, (args, result.stderr[:600])
         raw = result.stdout.decode("utf-8")
@@ -453,12 +461,110 @@ def failures(host):
         args = host.package(table(path))
         for mode in MODES:
             host.call(*args, *mode, status=2)
-    for raw in ('{"resources":[],"resources":[]}', b'{"bad":"\xff"}', "{"):
+
+
+def descriptors(host, compare_node):
+    """Use the same bytes for all validators, including escaped member names."""
+    manifest = "bundle/datapackage.json"
+
+    def verify(status, finding=None, *, path=manifest, options=(), locator=None):
+        reports = [host.call("validate", path, *mode, *options, status=status) for mode in MODES]
+        if compare_node:
+            reports.append(host.call("validate", path, *options, status=status, node=True))
+            # The Node external CLI does not accept binding or profile options.
+            if not options:
+                reports.append(host.call("validate-external", path, *EXTERNAL[1:], status=status, node=True))
+        for report in reports:
+            assert report["ok"] is (status == 0), report
+            if status == 0:
+                assert report["resources"] == [dict(name="items", rows=1)], report
+            elif status == 2:
+                if locator:
+                    assert Path(locator).name in report["message"], report
+            else:
+                error, = report["errors"]
+                assert tuple(error[k] for k in ("code", "resource", "field", "row")) == finding, report
+                if locator:
+                    assert locator in error["message"], error
+                assert error == reports[0]["errors"][0], reports
+
+    root = ("json", "", "", 0)
+    verify(2, path="bundle/missing.json", locator="missing.json")
+    for raw in ("{", '{"resources":[],"resources":[]}', r'{"resources":[],"res\u006furces":[]}',
+                r'{"meta":{"😀":1,"\ud83d\ude00":2},"resources":[]}'):
         host.put("datapackage.json", raw)
-        host.call("validate", "bundle/datapackage.json", status=2)
+        verify(1, root)
+    verify(1, root, options=("--bind-hidden", ".entry.csv"))
+    # Truncation only affects the summary. Even a preflight diagnostic must
+    # reach a requested JSONL file and must not overwrite an existing file.
+    flags = ("--errors-jsonl", "findings.jsonl", "--max-errors", "0")
+    summary = host.call("validate", manifest, *EXTERNAL, *flags, status=1)
+    assert summary["error_count"] == 1 and summary["errors"] == [], summary
+    output = host.root / "findings.jsonl"
+    previous = output.read_bytes()
+    assert json.loads(previous)["code"] == "json"
+    host.call("validate", manifest, *EXTERNAL, *flags, status=2)
+    assert output.read_bytes() == previous
+    host.put("datapackage.json", b'{"bad":"\xff"}')
+    verify(2, locator="datapackage.json")
+    host.put("datapackage.json", "null")
+    verify(1, ("descriptor", "", "", 0))
+
+    data = host.put("valid.csv", "id\n42\n")
+    (host.root / "bundle" / "references").mkdir()
+    for key, valid, escaped in [
+        ("schema", IDS, r'{"fields":[{"name":"id","type":"string","t\u0079pe":"integer"}]}'),
+        ("dialect", dict(delimiter=","), r'{"delimiter":";","delim\u0069ter":","}'),
+    ]:
+        locator = "references/" + key + ".json"
+        resource = {**table(data), key: locator}
+        descriptor = json.dumps(dict(resources=[resource]))
+        host.put("datapackage.json", "\ufeff" + descriptor)
+        verify(2, locator=locator)  # missing reference
+        host.put(locator, b"\xff")
+        verify(2, locator=locator)
+        for raw in ("{", "null", "[]", "1", '{"x":1,"x":2}', escaped):
+            host.put(locator, raw)
+            verify(1, ("descriptor", "items", key, 0), locator=locator)
+        host.put(locator, "\ufeff" + json.dumps(valid))
+        verify(0)
+        host.put("datapackage.json", descriptor.replace(json.dumps(locator), escaped))
+        verify(1, root)
+
+    # An invalid grant, missing file or malformed configuration is not data.
+    host.package(table("missing.csv"))
+    verify(2, locator="missing.csv")
+    host.package(table(data, "../outside.json"))
+    verify(1, ("descriptor", "items", "schema", 0))
+    host.package(table(data, host.put(".hidden/rules.json", "{")))
+    verify(1, ("descriptor", "items", "schema", 0), options=("--bind-hidden", ".hidden/rules.json"),
+           locator=".hidden/rules.json")
+    profiles = ("--profile-schemas", "bundle/registry.json")
+    host.package(table(data))
+    verify(2, options=profiles, locator="registry.json")
+    # Validate the profile against the original manifest before following a
+    # missing locator, even when the profile belongs only to the resource.
+    host.package(table(data, "missing.json", profile="inventory"))
+    verify(1, ("unsupported", "items", "profile", 0))
+    host.package(table(data), profile="inventory")
+    verify(2, options=profiles)
+    for raw in ("{", "null"):
+        host.put("registry.json", raw)
+        verify(2, options=profiles)
+    host.put("registry.json", r'{"inventory":{},"inv\u0065ntory":{}}')
+    verify(1, ("descriptor", "", "profile", 0), options=profiles)
+    host.put("registry.json", {"inventory": {"type": "object"}})
+    verify(0, options=profiles)
+
+    for raw in ("{", r'{"fields":[],"fi\u0065lds":[]}'):
+        for report in host.check(host.standalone(raw, "id\n1\n"), 1):
+            assert report["errors"][0]["code"] == "json", report
+        for report in host.check(host.standalone(IDS, "id\n1\n", raw), 1):
+            error, = report["errors"]
+            assert (error["code"], error["field"]) == ("descriptor", "dialect"), report
 
 
-def run(exe, schema=None):
+def run(exe, schema=None, compare_node=False):
     validator = None
     if schema:
         from jsonschema.validators import validator_for
@@ -468,17 +574,20 @@ def run(exe, schema=None):
         host = Host(exe, Path(tmp))
         for case in (infer, constraints, relationships, encodings, bindings, profiles, framing, failures):
             case(host)
+        descriptors(host, compare_node)
         formats(host, validator)
         diagnostic_paths(host, validator)
         stats = spill(host)
-        return dict(calls=host.calls, spill=stats)
+        return dict(calls=host.calls, node_calls=host.node_calls, spill=stats)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
+    parser.add_argument("--compare-node", action="store_true",
+                        help="Also compare descriptor diagnostics with both built Node CLI modes")
     if not __debug__:
         parser.error("Enable Python assertions")
     parser.add_argument("--sarif-schema", type=Path, help="Check reports against the SARIF 2.1.0 schema")
     options = parser.parse_args()
-    print(json.dumps(run(options.binary.resolve(), options.sarif_schema), sort_keys=True))
+    print(json.dumps(run(options.binary.resolve(), options.sarif_schema, options.compare_node), sort_keys=True))

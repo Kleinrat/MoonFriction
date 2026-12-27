@@ -1,5 +1,6 @@
-"""Compile isolated MoonBit mutants, test with independent oracles and reduce witnesses."""
+"""Test isolated MoonBit and host mutants against independent oracles."""
 import argparse
+import base64
 from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
@@ -43,6 +44,11 @@ CHANGES = {
                             "[positions[0]].map(p => {\n    match row[p]", "missing", "foreign-key"),
     "fk-reject-null": Change("relations", "keys", "!key.contains(Missing) && !self.keys.contains(key)",
                              "!self.keys.contains(key)", "extra", "foreign-key"),
+    # Keep the rejection, message and exception type. Lose only the error
+    # code that loadBundle callers rely on when classifying a truncated file.
+    "utf16-code": Change("csv", "cli", "error.message += ' in ' + file;\n      throw error;",
+                         "error.message += ' in ' + file;\n      delete error.code;\n      throw error;",
+                         "missing", "ERR_ENCODING_INVALID_ENCODED_DATA"),
 }
 # This edit has no effect in the generated domain. All data rows are 1-based.
 CONTROL = Change("schema", "validate", "if f.required {",
@@ -130,7 +136,8 @@ def engine(source, change=None):
         for script in (ROOT / "scripts").glob("*.mjs"):
             shutil.copyfile(script, root / "scripts" / script.name)
         if change:
-            file = root / "src/core" / (change.file + ".mbt")
+            file = (root / "scripts" / (change.file + ".mjs") if change.kind == "csv"
+                    else root / "src/core" / (change.file + ".mbt"))
             code = file.read_text(encoding="utf8")
             if code.count(change.old) != 1:
                 raise RuntimeError("Expected exactly one mutation site in " + file.name)
@@ -177,6 +184,16 @@ def save_witness(out, label, seed, kind, index, job, truth, observed, run, contr
 
 def replay(saved, run, control):
     job, kind = saved["input"], saved["kind"]
+    if kind == "csv":
+        truth = diff.oracle(kind, job)
+        check(control and control(kind, [job])[0] == truth == saved["expected"], "Clean decoder changed")
+        observed = csv_result(run, job)
+        if observed == truth:
+            return "agrees"
+        if truth == dict(ok=False, error="encoding") and observed == saved["actual"] == dict(
+                ok=False, error="unclassified-decoder"):
+            return "reproduced"
+        return "changed"
     check(kind in KINDS, "Unknown suite")
     ids = row_ids(job)
     mapping = saved["original_rows"]
@@ -192,6 +209,45 @@ def replay(saved, run, control):
             truth == saved["expected"] and actual == saved["actual"]):
         return "reproduced"
     return "changed"
+
+
+def csv_result(run, job):
+    # differential.mjs only classifies the exact Node decoder code. A worker
+    # crash or a different exception must not count as a detected mutation.
+    result = run("csv", [job])[0]
+    if "exception" in result:
+        message = result["exception"].splitlines()[0]
+        check(message.startswith("TypeError") and "x.csv" in message and job["encoding"] in message,
+              result["exception"])
+        return dict(ok=False, error="unclassified-decoder")
+    return result
+
+
+def decoder_mutation(out, label, baseline, run):
+    witnesses = []
+    total = hits = 0
+    for encoding in ("utf-16be", "utf-16le"):
+        complete = "c0\r\n北\r\n".encode(encoding)
+        for raw in (complete, complete + b"\xff", b"\xff"):
+            job = dict(encoding=encoding, data=base64.b64encode(raw).decode(),
+                       width=1, dialect=dict(header=True, delimiter=",", doubleQuote=True), chunk=1)
+            total += 1
+            truth = diff.oracle("csv", job)
+            check(baseline("csv", [job])[0] == truth, ("Clean decoder", job, truth))
+            observed = csv_result(run, job)
+            if raw == complete:
+                check(truth["ok"] and observed == truth, ("Valid UTF-16 changed", job))
+                continue
+            check(truth == dict(ok=False, error="encoding") and
+                  observed == dict(ok=False, error="unclassified-decoder"), (job, truth, observed))
+            hits += 1
+            if len(raw) == 1:
+                name = f"{label}-{encoding}.reduced.json"
+                diff.write(out / name, dict(kind="csv", mutant=label, input=job, expected=truth, actual=observed))
+                check(replay(json.loads((out / name).read_bytes()), run, baseline) == "reproduced", name)
+                witnesses.append(name)
+    return dict(kind="csv", site="scripts/cli.mjs", cases=total, mismatches=hits,
+                code=CHANGES[label].code, replay=witnesses)
 
 
 def self_test():
@@ -237,6 +293,13 @@ def suite(args, baseline):
         return int(bool(errors))
     for label, change in [("row-index-control", CONTROL), *CHANGES.items()]:
         kind = change.kind
+        if kind == "csv":
+            with engine(args.source, change) as run:
+                summary = decoder_mutation(args.out, label, baseline, run)
+                report["mutants"][label] = summary
+                report["baseline"][kind] = dict(cases=summary["cases"], mismatches=0)
+                print(label, summary["mismatches"], "mismatches in", summary["cases"], flush=True)
+            continue
         jobs, truth = inputs[kind]
         with engine(args.source, change) as run:
             observed = run(kind, jobs)

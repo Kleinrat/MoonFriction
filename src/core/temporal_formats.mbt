@@ -2,7 +2,7 @@
 /// Parsed components for one custom temporal format. The parser only runs
 /// after supports_temporal_format. Omitted components start at 1900-01-01 00:00.
 priv struct ParsedTemporal {
-  mut year : Int32
+  mut year : Int32?
   mut month : Int32
   mut day : Int32
   mut hour : Int32
@@ -23,7 +23,7 @@ priv struct ParsedTemporal {
 ///|
 fn empty_parsed_temporal() -> ParsedTemporal {
   {
-    year: 1900,
+    year: None,
     month: 1,
     day: 1,
     hour: 0,
@@ -232,8 +232,8 @@ fn set_numeric_part(
   }
   guard in_range else { return false }
   match directive {
-    89 => parts.year = value
-    121 => parts.year = expand_two_digit_year(value)
+    89 => parts.year = Some(value)
+    121 => parts.year = Some(expand_two_digit_year(value))
     109 => parts.month = value
     100 | 101 => parts.day = value
     72 | 73 => {
@@ -549,19 +549,33 @@ fn date_from_ordinal(year : Int32, ordinal : Int32) -> (Int32, Int32, Int32) {
 fn parsed_calendar_date(
   parts : ParsedTemporal,
 ) -> Result[(Int32, Int32, Int32), String] {
-  let year = if parts.week_kind == 86 { parts.iso_year } else { parts.year }
+  // Python 3.12 computes yearless February 29 in a leap year, then restores
+  // 1900 before constructing a date. This matters when %j replaces the day.
+  let leap_default = parts.year is None && parts.month == 2 && parts.day == 29
+  let year = if parts.week_kind == 86 {
+    parts.iso_year
+  } else if leap_default {
+    1904
+  } else {
+    parts.year.unwrap_or(1900)
+  }
   if year < 1 || year > 9999 {
     return Err("Invalid calendar year")
   }
   let first = jan_first_weekday(year)
-  let (y, m, d) = if parts.week_kind == 86 { // ISO week one contains Jan 4.
+  // Explicit %j takes precedence over calendar components and %U/%W in
+  // strptime. Each field must still match its lexical range. Day 366 in
+  // an ordinary year is January 1 of the next year.
+  let (resolved_year, m, d) = if parts.ordinal != 0 {
+    date_from_ordinal(year, parts.ordinal)
+  } else if parts.week_kind == 86 { // ISO week one contains Jan 4.
     let has_week_53 = first == 4 || (first == 3 && is_leap_year(year))
     if parts.week < 1 || parts.week > (if has_week_53 { 53 } else { 52 }) {
       return Err("Invalid ISO week number")
     }
     let monday = 4 - (first + 2) % 7
     date_from_ordinal(year, monday + (parts.week - 1) * 7 + parts.weekday - 1)
-  } else if parts.week_kind != 0 {
+  } else if parts.week_kind != 0 && parts.weekday != 0 {
     if parts.week > 53 {
       return Err("Invalid week number")
     }
@@ -576,14 +590,10 @@ fn parsed_calendar_date(
       first_start + (parts.week - 1) * 7 + day_offset
     }
     date_from_ordinal(year, ordinal)
-  } else if parts.ordinal != 0 {
-    // Explicit %j follows Python strptime: 001..366 is the lexical
-    // range. Day 366 in an ordinary year is January 1 of the next year.
-    // The final calendar check still rejects overflow past year 9999.
-    date_from_ordinal(year, parts.ordinal)
   } else {
     (year, parts.month, parts.day)
   }
+  let y = if leap_default { 1900 } else { resolved_year }
   if !valid_date(y, m, d) {
     return Err("Invalid calendar date")
   }
@@ -728,10 +738,15 @@ fn supports_pattern(type_name : String, pattern : String) -> Bool {
   }
   let calendar = seen & (1 | 2 | 4 | 1024 | 2048 | 4096 | 8192)
   let weekday = (seen & 16384) != 0
-  let has_date = match calendar {
-    1..<=7 | 1024 | 1025 => true
-    6144 | 8193 => weekday
-    _ => false
+  let iso = calendar & (2048 | 4096)
+  let has_date = if iso != 0 {
+    // ISO week dates need %G, %V and a weekday. Calendar fields may be
+    // descriptive, but %j is incompatible and mixing week systems is ambiguous.
+    iso == (2048 | 4096) && weekday && (calendar & (1024 | 8192)) == 0
+  } else {
+    // %j may accompany any subset of year/month/day. With no weekday, a
+    // %U/%W token is descriptive only and cannot supply a date by itself.
+    (calendar & (1 | 2 | 4 | 1024)) != 0 || ((calendar & 8192) != 0 && weekday)
   }
   let clock = seen & (8 | 256 | 512)
   let valid_clock = clock == 0 || clock == 8 || clock == 256 || clock == 768
@@ -765,6 +780,39 @@ pub fn supports_temporal_format(type_name : String, format : String) -> Bool {
   } else {
     temporal_policy_base(type_name, format) is Some(_) ||
     supports_pattern(type_name, format)
+  }
+}
+
+///|
+// Only the day can carry an English ordinal suffix. Leave malformed text
+// unchanged so the full pattern, including month and year, still has to match.
+fn strip_day_ordinal(text : String) -> String {
+  let mut start = 0
+  while start < text.length() && !is_ascii_digit(text, start) {
+    start += 1
+  }
+  let width = if is_ascii_digit(text, start + 1) { 2 } else { 1 }
+  let end = start + width
+  guard end + 2 < text.length() &&
+    parse_digits(text, start, width) is Ok(day) &&
+    day >= 1 &&
+    day <= 31 else {
+    return text
+  }
+  let suffix = if day >= 11 && day <= 13 {
+    "th"
+  } else {
+    match day % 10 {
+      1 => "st"
+      2 => "nd"
+      3 => "rd"
+      _ => "th"
+    }
+  }
+  if text[end:end + 2].to_owned().to_lower() == suffix {
+    text[:end].to_owned() + text[end + 2:].to_owned()
+  } else {
+    text
   }
 }
 
@@ -808,11 +856,13 @@ fn normalize_any_date(
     }
   }
   if text.iter().any(c => c.is_whitespace()) {
+    let named_date = strip_day_ordinal(text)
     for
       pattern in [
-        "%d %B %Y", "%d %b %Y", "%B %d, %Y", "%b %d, %Y", "%B %d %Y", "%b %d %Y",
+        "%d %B %Y", "%d %b %Y", "%d %B, %Y", "%d %b, %Y", "%B %d, %Y", "%b %d, %Y",
+        "%B %d %Y", "%b %d %Y",
       ] {
-      if normalize_pattern("date", text, pattern) is Ok(value) {
+      if normalize_pattern("date", named_date, pattern) is Ok(value) {
         return Ok(value)
       }
     }
@@ -821,15 +871,41 @@ fn normalize_any_date(
 }
 
 ///|
+fn normalize_any_clock(raw : String, for_key~ : Bool) -> Result[String, String] {
+  let end = raw.length()
+  if end >= 3 &&
+    temporal_literal_code(raw.code_unit_at(end - 1).to_int()) == 'm'.to_int() &&
+    temporal_literal_code(raw.code_unit_at(end - 2).to_int()).to_char()
+    is Some('a' | 'p') {
+    if raw.iter().any(ch => ch.to_int() > 127 && unicode_decimal(ch) is Some(_)) {
+      return Err("Expected ASCII digits for this temporal format")
+    }
+    let marker = if temporal_space(raw.code_unit_at(end - 3).to_int()) {
+      " %p"
+    } else {
+      "%p"
+    }
+    for clock in ["%I", "%I:%M", "%I:%M:%S", "%I:%M:%S.%f"] {
+      if normalize_pattern("time", raw, clock + marker) is Ok(value) {
+        return Ok(value)
+      }
+    }
+  }
+  normalize_iso_time(raw, for_key~)
+}
+
+///|
 fn normalize_any(type_name : String, raw : String) -> Result[String, String] {
   if type_name == "date" {
     return normalize_any_date(raw)
+  }
+  if type_name == "time" {
+    return normalize_any_clock(raw, for_key=false)
   }
   if raw.iter().any(ch => ch.to_int() > 127 && unicode_decimal(ch) is Some(_)) {
     return Err("Expected ASCII digits for this temporal format")
   }
   match type_name {
-    "time" => normalize_temporal("time", raw)
     "datetime" =>
       match normalize_temporal("datetime", raw) {
         Ok(value) => Ok(value)
@@ -850,7 +926,8 @@ fn normalize_any(type_name : String, raw : String) -> Result[String, String] {
 /// Supports calendar, ordinal, week-date, 12/24-hour and timezone patterns.
 /// Formats use the C locale and %Z accepts UTC or GMT. Unknown directives
 /// and duplicate components are rejected. Missing calendar or clock components
-/// default to 1900-01-01 at midnight. ASCII literal letters ignore case.
+/// default to 1900-01-01 at midnight. An explicit %j resolves the date even
+/// when month/day or %U/%W disagree. ASCII literal letters ignore case.
 /// Numeric directives use their own ASCII and Unicode digit positions. `%y` uses the
 /// POSIX 69/68 pivot; `%f` accepts one to six fractional digits and trims trailing
 /// zeroes. %z accepts seconds and fractional seconds. An offset time preserves

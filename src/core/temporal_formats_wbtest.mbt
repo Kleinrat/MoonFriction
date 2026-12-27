@@ -308,6 +308,87 @@ test "any accepts only documented unambiguous forms" {
 }
 
 ///|
+test "any dates recognize English ordinal days with a month name and full year" {
+  for
+    (raw, expected) in [
+      ("10th Jan 1969", "1969-01-10"),
+      ("1st January, 2024", "2024-01-01"),
+      ("02nd Feb 2024", "2024-02-02"),
+      ("March 3rd, 2024", "2024-03-03"),
+      ("April 11th 2024", "2024-04-11"),
+      ("12th May 2024", "2024-05-12"),
+      ("13th Jun 2024", "2024-06-13"),
+      ("July 21st 2024", "2024-07-21"),
+      ("22nd Aug 2024", "2024-08-22"),
+      ("23rd September 2024", "2024-09-23"),
+      ("29th February 2024", "2024-02-29"),
+      ("31ST DEC 2024", "2024-12-31"),
+    ] {
+    assert_eq(normalize_temporal_format("date", raw, "any"), Ok(expected))
+    assert_true(normalize_temporal_format("date", raw, "default") is Err(_))
+  }
+  for
+    raw in [
+      "0th Jan 2024", "Jan 1th, 2024", "11st May 2024", "June 12nd 2024", "13rd Jan 2024",
+      "Feb 29th 2023", "Apr 31st 2024", "32nd May 2024", "Jan 1 2024th", "10th Jan nineteen sixty nine",
+      "10th Jan 69", "10th Jan 1969 9 am", "1st/2/2024", "1thth May 2024",
+    ] {
+    assert_true(normalize_temporal_format("date", raw, "any") is Err(_))
+  }
+}
+
+///|
+test "any clocks accept standalone AM and PM without guessing datetime zones" {
+  for
+    (raw, expected) in [
+      ("3:00 am", "03:00:00"),
+      ("12 AM", "00:00:00"),
+      ("12pm", "12:00:00"),
+      ("3:09PM", "15:09:00"),
+      ("09:12:15\tPm", "21:12:15"),
+      ("1:02:03.004500 pm", "13:02:03.0045"),
+    ] {
+    assert_eq(normalize_temporal_format("time", raw, "any"), Ok(expected))
+    assert_true(normalize_temporal_format("time", raw, "default") is Err(_))
+  }
+  for
+    raw in [
+      "0 am", "00:00 PM", "13:00 pm", "3:60 am", "3:59:60 pm", "3:00", "3:00 am UTC",
+      "3:00 pm+0100", "3:00 pm pm", "3:00:00.1234567 pm",
+    ] {
+    assert_true(normalize_temporal_format("time", raw, "any") is Err(_))
+  }
+  for raw in ["10th Jan 1969 9 am", "2014-01-01T06:00:00"] {
+    assert_true(normalize_temporal_format("datetime", raw, "any") is Err(_))
+    assert_true(normalize_temporal_format("datetime", raw, "default") is Err(_))
+  }
+}
+
+///|
+test "any clock and ordinal fields preserve typed keys and ISO offsets" {
+  let descriptor =
+    #|{"fields":[{"name":"day","type":"date"},{"name":"time","type":"time"},{"name":"observed","type":"date","format":"any"},{"name":"at","type":"time","format":"any"}],"primaryKey":["day","time"],"foreignKeys":[{"fields":["observed","at"],"reference":{"resource":"","fields":["day","time"]}}]}
+  let schema = parse_table_schema(descriptor).unwrap()
+  let rows = [
+    ["1969-01-10", "03:00:00", "10th Jan 1969", "3:00 am"],
+    ["1969-01-10", "15:00:00", "Jan 10th, 1969", "3 PM"],
+    ["1969-01-10", "00:15:00+08:00", "10th Jan 1969", "00:00:00+07:45"],
+    ["1969-01-10", "03:00:00Z", "10th Jan 1969", "11:00:00+08:00"],
+    ["1969-01-11", "03:00:00", "11th Jan 1969", "3:00 pm"],
+    ["1969-01-12", "03:00:00Z", "12th Jan 1969", "3 am"],
+  ]
+  let report = schema.validate(
+    "events",
+    ["day", "time", "observed", "at"],
+    rows,
+  )
+  assert_eq(report.errors.map(e => (e.row, e.code)), [
+    (5, "foreign-key"),
+    (6, "foreign-key"),
+  ])
+}
+
+///|
 test "unsupported type and format combinations fail explicitly" {
   assert_true(normalize_temporal_format("year", "2024", "any") is Err(_))
   assert_true(normalize_temporal_format("date", "2024-01-01", "%b") is Err(_))
@@ -371,6 +452,91 @@ test "calendar names, ordinal dates, week dates and locale time formats normaliz
       ("datetime", "2024-02-29 12:05 EST", "%F %R %Z"),
     ] {
     assert_true(normalize_temporal_format(kind, raw, format) is Err(_))
+  }
+}
+
+///|
+test "explicit ordinal resolves redundant, partial and contradictory calendar fields" {
+  for
+    (raw, format, expected) in [
+      ("2024-02-29 (060)", "%Y-%m-%d (%j)", "2024-02-29"),
+      ("2024-03-01 (060)", "%Y-%m-%d (%j)", "2024-02-29"),
+      ("2023-02-29 (060)", "%Y-%m-%d (%j)", "2023-03-01"),
+      ("2023-12-31 (366)", "%Y-%m-%d (%j)", "2024-01-01"),
+      ("060 24年02月", "%j %y年%m月", "2024-02-29"),
+      ("2024 30 60", "%Y %d %j", "2024-02-29"),
+      ("20240229060", "%Y%m%d%j", "2024-02-29"),
+      ("Feb 060", "%b %j", "1900-03-01"),
+      ("29 060", "%d %j", "1900-03-01"),
+      ("02-29 (061)", "%m-%d (%j)", "1900-03-01"),
+      ("02-28 (366)", "%m-%d (%j)", "1901-01-01"),
+      ("1900-02-29 060", "%Y-%m-%d %j", "1900-03-01"),
+      ("2024-02-29 060 11 5", "%Y-%m-%d %j %U %w", "2024-02-29"),
+      ("2024-02-29 11 5", "%Y-%m-%d %U %w", "2024-03-22"),
+      ("2024-02-29 11", "%Y-%m-%d %W", "2024-02-29"),
+      ("11 5", "%U %w", "1900-03-23"),
+      ("2024-02-29 2025-W11-5", "%Y-%m-%d %G-W%V-%u", "2025-03-14"),
+    ] {
+    assert_eq(normalize_temporal_format("date", raw, format), Ok(expected))
+  }
+  assert_eq(
+    normalize_temporal_format(
+      "datetime", "2023-12-31 (366) 00:15+0100", "%Y-%m-%d (%j) %H:%M%z",
+    ),
+    Ok("2023-12-31T23:15:00Z"),
+  )
+}
+
+///|
+test "an ordinal cannot relax field ranges, defaults or ISO week requirements" {
+  for
+    raw in [
+      "2024-02-29 (000)", "2024-02-29 (367)", "0000-02-29 (060)", "9999-12-31 (366)",
+      "2024-13-01 (060)", "2024-01-32 (060)",
+    ] {
+    assert_true(
+      normalize_temporal_format("date", raw, "%Y-%m-%d (%j)") is Err(_),
+    )
+  }
+  for
+    (raw, format) in [
+      ("2023-02-29", "default"),
+      ("2023-02-29", "%Y-%m-%d"),
+      ("02-29 (060)", "%m-%d (%j)"),
+      ("2024 060 54 1", "%Y %j %U %w"),
+      ("2024-02-29 2021-W53-1", "%Y-%m-%d %G-W%V-%u"),
+    ] {
+    assert_true(normalize_temporal_format("date", raw, format) is Err(_))
+  }
+  for format in ["%G-W%V-%u %j", "%G-W%V-%u %W", "%Y-%m %V", "%j %j", "%U"] {
+    assert_false(supports_temporal_format("date", format))
+  }
+  assert_false(supports_temporal_format("time", "%H:%M %j"))
+}
+
+///|
+test "ordinal date and datetime foreign keys compare the resolved day and instant" {
+  let descriptor =
+    #|{"fields":[{"name":"day","type":"date"},{"name":"time","type":"datetime"},{"name":"observed","type":"date","format":"%Y-%m-%d (%j)"},{"name":"at","type":"datetime","format":"%Y-%m-%d (%j) %H:%M%z"}],"primaryKey":["day","time"],"foreignKeys":[{"fields":["observed","at"],"reference":{"resource":"","fields":["day","time"]}}]}
+  let schema = parse_table_schema(descriptor).unwrap()
+  let header = ["day", "time", "observed", "at"]
+  for
+    (day, time, valid) in [
+      ("2024-02-29", "2023-12-31T23:15:00Z", true),
+      ("2024-03-01", "2023-12-31T23:15:00Z", false),
+      ("2024-02-29", "2023-12-31T23:15:00.000001Z", false),
+    ] {
+    let report = schema.validate("events", header, [
+      [day, time, "2024-03-01 (060)", "2023-12-31 (366) 00:15+0100"],
+    ])
+    assert_eq(
+      report.errors.map(e => e.code),
+      if valid {
+        []
+      } else {
+        ["foreign-key"]
+      },
+    )
   }
 }
 

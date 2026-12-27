@@ -200,6 +200,66 @@ test "do not truncate decimals or strip digits hidden behind punctuation" {
 }
 
 ///|
+test "undeclared trailing punctuation leaves localized values and keys intact" {
+  let schema = parse_table_schema(
+    (
+      #|{"fields":[{"name":"v","type":"number","bareNumber":false,"decimalChar":",","constraints":{"maximum":"1234.","unique":true}}]}
+    ),
+  ).unwrap()
+  let rows = [
+    ["1234."],
+    ["1234"],
+    ["€-12,5."],
+    ["１２,２５．"],
+    ["1,25E+2."],
+    ["1235."],
+    ["1.234."],
+    ["1.234"],
+    ["1,2,3."],
+    [".5"],
+  ]
+  let result = schema.validate("a", ["v"], rows)
+  assert_eq(result.errors.map(e => (e.code, e.row)), [
+    ("unique", 2),
+    ("maximum", 6),
+    ("type", 7),
+    ("type", 8),
+    ("type", 9),
+    ("type", 10),
+  ])
+  assert_eq(result.table.rows[0][0], NumberValue(1234.0))
+  assert_eq(result.table.rows[2][0], NumberValue(-12.5))
+  assert_eq(result.table.rows[3][0], NumberValue(12.25))
+  assert_eq(result.table.rows[4][0], NumberValue(125.0))
+  let input = input_from_json("a", @json.to_json(rows).stringify()).unwrap()
+  assert_eq(schema.validate_json("a", input).errors, result.errors)
+  let stream = RowValidator::new("a", schema, ["v"]).unwrap()
+  for row in rows {
+    stream.feed(row)
+  }
+  assert_eq(stream.finish().errors, result.errors)
+}
+
+///|
+test "declared numeric separators and strict inputs are never trimmed as units" {
+  let custom : NumericFormat = { bare: false, decimal: "@", group: Some("#"), }
+  assert_eq(normalize_physical_number("1#234@50.", custom), Ok("1234.50"))
+  for raw in ["1#234#", "1#23@4#", "1.23@4.", "1.234."] {
+    assert_true(normalize_physical_number(raw, custom) is Err(_))
+  }
+  let grouped = { ..custom, group: Some("."), }
+  assert_eq(normalize_physical_number("1.234@5", grouped), Ok("1234.5"))
+  assert_true(normalize_physical_number("1.234.", grouped) is Err(_))
+  let strict = { ..custom, bare: true, decimal: ",", }
+  for raw in ["1234.", "1.234.", "1.234"] {
+    assert_true(normalize_physical_number(raw, strict) is Err(_))
+  }
+  for kind in [Number, Integer] {
+    assert_true(cast_cell(" 01 ", kind, []) is Err(_))
+  }
+}
+
+///|
 test "unit signs and decimal marks have the same meaning in bounds and keys" {
   let schema = parse_table_schema(
     (

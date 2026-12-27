@@ -524,8 +524,10 @@ fn temporal_cell_key(
   raw : String,
   format : String,
 ) -> Result[String, String] {
-  if kind is Time && (format == "default" || format == "any") {
+  if kind is Time && format == "default" {
     normalize_iso_time(raw, for_key=true)
+  } else if kind is Time && format == "any" {
+    normalize_any_clock(raw, for_key=true)
   } else {
     normalize_temporal_format(kind_label(kind), raw, format)
   }

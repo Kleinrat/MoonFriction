@@ -1,11 +1,47 @@
 ///|
-/// Read a descriptor without applying the integer-only control-file grammar.
-/// Bounds such as 0.01 and very large exact numbers retain their spelling.
-async fn document(path : String) -> Json {
-  let text = decode(read_bytes(path, 4194304), path)
-  @json.parse(text, preserve_number_repr=true, reject_duplicate_keys=true) catch {
-    e => raise Invalid("Invalid JSON in " + path + ": " + e.to_string())
+/// Only file access and decoding failures belong to the host. Pass the
+/// original text, including number spellings and escaped keys, to the core.
+async fn document_text(path : String) -> String {
+  decode(read_bytes(path, 4194304), path)
+}
+
+///|
+fn reference_issue(
+  resource : String,
+  field : String,
+  message : String,
+) -> @core.Diagnostic {
+  { code: "descriptor", resource, field, row: 0, message, }
+}
+
+///|
+async fn read_reference(
+  path : String,
+  locator : String,
+  resource : String,
+  field : String,
+) -> Result[Json, @core.Diagnostic] {
+  let text = document_text(path)
+  let value = @json.parse(
+    text,
+    preserve_number_repr=true,
+    reject_duplicate_keys=true,
+  ) catch {
+    _ =>
+      return Err(
+        reference_issue(
+          resource,
+          field,
+          "Invalid JSON or duplicate member in " + locator,
+        ),
+      )
   }
+  guard value is Object(_) else {
+    return Err(
+      reference_issue(resource, field, "Expected a JSON object in " + locator),
+    )
+  }
+  Ok(value)
 }
 
 ///|
@@ -19,12 +55,20 @@ priv struct PackageFiles {
 ///|
 async fn validate_package(path : String, flags : ValidationFlags) -> Json {
   let base = @fs.realpath(directory(path))
-  let mut text = document(path).stringify()
+  let mut text = document_text(path)
   let bindings = if flags.hidden.is_empty() {
     Map([])
   } else {
     match @core.bind_hidden_files(text, flags.hidden) {
-      Err(message) => raise Invalid(message)
+      Err(message) => {
+        // Binding runs before package validation. Keep malformed JSON a
+        // descriptor finding while invalid grants remain argument errors.
+        if !@api.is_descriptor_json(text) &&
+          @core.parse_data_package(text) is Err(errors) {
+          return report_errors(errors, flags)
+        }
+        raise Invalid(message)
+      }
       Ok(plan) => {
         text = plan.descriptor
         plan.files
@@ -38,10 +82,41 @@ async fn validate_package(path : String, flags : ValidationFlags) -> Json {
   let profiles = match flags.profiles {
     None => Map([])
     Some(file) => {
-      guard document(file) is Object(profiles) else {
+      let source = document_text(file)
+      let map = @json.parse(
+        source,
+        preserve_number_repr=true,
+        reject_duplicate_keys=true,
+      ) catch {
+        _ => {
+          // A malformed option file is a configuration error. A second
+          // syntax check distinguishes ambiguous keys without using their
+          // values or relying on a particular JSON parser error message.
+          ignore(@json.parse(source)) catch {
+            e => raise Invalid("Invalid JSON in " + file + ": " + e.to_string())
+          }
+          return report_errors(
+            [
+              reference_issue(
+                "", "profile", "Invalid JSON or duplicate member in --profile-schemas",
+              ),
+            ],
+            flags,
+          )
+        }
+      }
+      guard map is Object(profiles) else {
         raise Invalid("--profile-schemas requires a JSON object")
       }
       profiles
+    }
+  }
+  // A profile applies to the original manifest. Check it before opening
+  // referenced files, so an unrelated I/O failure cannot mask the finding.
+  if !manifest.custom_profiles().is_empty() {
+    let errors = manifest.validate_profiles(profiles)
+    if !errors.is_empty() {
+      return report_errors(errors, flags)
     }
   }
   let refs : Map[String, Json] = Map([])
@@ -55,8 +130,11 @@ async fn validate_package(path : String, flags : ValidationFlags) -> Json {
       if json_field(r.metadata, key) is Some(String(name)) &&
         !refs.contains(name) {
         let source = contained(base, name, bindings~)
-        let value = document(source)
-        ensure(value is Object(_), "Expected an object in " + name)
+        let locator = bindings.get(name).unwrap_or(name)
+        let value = match read_reference(source, locator, r.name, key) {
+          Ok(document) => document
+          Err(error) => return report_errors([error], flags)
+        }
         budget -= value.stringify().length()
         ensure(budget >= 0, "Too many reference documents")
         refs[name] = value
@@ -79,8 +157,8 @@ async fn validate_schema(
   data : String,
   flags : ValidationFlags,
 ) -> Json {
-  let rules = document(schema)
-  match @core.parse_table_schema(rules.stringify()) {
+  let source = document_text(schema)
+  match @core.parse_table_schema(source) {
     Err(errors) => return report_errors(errors, flags)
     Ok(parsed) =>
       if parsed.foreign_keys.any(fk => fk.resource != "") {
@@ -98,12 +176,17 @@ async fn validate_schema(
         )
       }
   }
+  let rules = @json.parse(
+    source,
+    preserve_number_repr=true,
+    reject_duplicate_keys=true,
+  )
   let dialect = match flags.dialect {
-    Some(path) => {
-      let value = document(path)
-      ensure(value is Object(_), "Expected CSV dialect object in " + path)
-      value
-    }
+    Some(path) =>
+      match read_reference(path, path, "table", "dialect") {
+        Ok(document) => document
+        Err(error) => return report_errors([error], flags)
+      }
     None => Json::empty_object()
   }
   let name = @path.Path(data).basename().to_owned()

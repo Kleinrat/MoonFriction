@@ -19,12 +19,15 @@ KEY = ["id", "label"]
 ROWS = [(1, "西岸"), (2, '北；"港'), (3, '东；「"\r\n码头🎯')]
 QUOTED = dict(header=True, commentChar="#", delimiter="；", quoteChar="「", doubleQuote=True,
               lineTerminator="\r\n", skipInitialSpace=True, nullSequence="NA")
-ESCAPED = dict(header=False, delimiter="；", escapeChar="§", doubleQuote=False)
+ESCAPED = dict(header=False, delimiter="；", escapeChar="§", doubleQuote=False,
+               name="ports/escaped", title="港口表", description="Exported CSV dialect")
 # Input encoding, Python codec / expected serialized encoding, source dialect.
 CASES = [
     ("UTF-8", "utf-8-sig", {}),
     ("UTF-16LE", "utf-16-le", {}),
     ("UTF-16BE", "utf-16-be", {}),
+    *(("UTF-8", codec, {"delimiter": delimiter})
+      for delimiter in (";", "；") for codec in ("utf-8", "utf-8-sig")),
     ("UTF-8", "utf-8", QUOTED),
     ("UTF-8", "utf-8", ESCAPED),
     ("UTF-8", "utf-8-sig", QUOTED),
@@ -100,7 +103,8 @@ def inspect_export(path, codec, dialect):
     check(parent["scheme"] == "multipart" and parent["extrapaths"] == ["b.csv"], parent)
     check(child["encoding"] == codec, child)
     if dialect:
-        outer = {k: v for k, v in dialect.items() if k in ("header", "commentChar")}
+        metadata = ("header", "commentChar", "name", "title", "description")
+        outer = {k: v for k, v in dialect.items() if k in metadata}
         nested = {k: v for k, v in dialect.items() if k not in outer}
         check(child["dialect"] == dict(**outer, csv=nested), child)
 
@@ -139,9 +143,9 @@ def run(binary):
     check(version("frictionless") == "5.21.0", "Install frictionless==5.21.0 for reference exports")
     failures = []
     with tempfile.TemporaryDirectory(prefix="moonfriction-reexport-") as tmp:
-        for encoding, codec, dialect in CASES:
+        for case, (encoding, codec, dialect) in enumerate(CASES):
             style = "quote" if "quoteChar" in dialect else "escape" if dialect else "default"
-            folder = Path(tmp) / f"{codec}-{style}"
+            folder = Path(tmp) / f"{case}-{codec}-{style}"
             folder.mkdir()
             source = prepare(folder, encoding, codec, dialect)
             export = folder / "reexport.json"

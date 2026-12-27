@@ -28,6 +28,9 @@ test "resolved dialect documents retain CSV controls and exact header matching" 
     #|{"resources":[{"name":"ports","path":"a.csv","dialect":"d.json","schema":{"fields":[{"name":"id"},{"name":"label"}]}}]}
   let dialect : Json = {
     "header": true,
+    "name": "ports/semicolons",
+    "title": "港口表",
+    "description": "Exported CSV dialect",
     "caseSensitiveHeader": true,
     "csvddfVersion": 1.2,
     "csv": { "delimiter": ";", "quoteChar": "「", "lineTerminator": "||" },
@@ -52,6 +55,11 @@ test "resolved dialect documents retain CSV controls and exact header matching" 
 test "nested CSV controls reject duplicate, conflicting and unsupported declarations" {
   let v2 = "https://datapackage.org/profiles/2.0/tabledialect.json"
   let invalid : Array[Json] = [
+    { "name": "", "csv": { "delimiter": ";" } },
+    { "name": "bad name", "csv": { "delimiter": ";" } },
+    { "title": false, "csv": { "delimiter": ";" } },
+    { "description": [], "csv": { "delimiter": ";" } },
+    { "csv": { "name": "ports" } },
     { "csv": null },
     { "csv": [] },
     { "csv": "d.json" },

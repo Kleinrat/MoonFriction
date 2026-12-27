@@ -1,0 +1,150 @@
+{
+  "design": "retrospective",
+  "frozen": {
+    "input_sha256": "e5267a085b209373f5026d107a0c636976ae567af4a26297a34434419bc3ccff",
+    "samples": 150,
+    "rule": "review every member of duplicate_key",
+    "keys": [
+      "sepal_length",
+      "sepal_width",
+      "petal_length",
+      "petal_width",
+      "class"
+    ],
+    "groups": [
+      [
+        10,
+        35,
+        38
+      ],
+      [
+        102,
+        143
+      ]
+    ],
+    "decisions_sha256": "5a210cf248bbe3cdffa1badaecc015ceea029c6e89c0cd12eb024ab7f3277a52"
+  },
+  "evidence": {
+    "before": "7db0ca4081fc85c654dce5dcb4b2e386902a15c1",
+    "after": "399f1b27615aa0f4b0901e7164fe043c7f5ecf5b",
+    "case_sha256": "7cdf9c61b0746fbf4fae7cc9d63879c1ccf3b6d91346792c1bc4e67143d32248",
+    "uci_errata": [
+      35,
+      38
+    ],
+    "changes": [
+      {
+        "sample": 35,
+        "field": "petal_width",
+        "before": "0.1",
+        "after": "0.2"
+      },
+      {
+        "sample": 38,
+        "field": "sepal_width",
+        "before": "3.1",
+        "after": "3.6"
+      },
+      {
+        "sample": 38,
+        "field": "petal_length",
+        "before": "1.5",
+        "after": "1.4"
+      }
+    ]
+  },
+  "revision": {
+    "moonfriction": {
+      "review": 5,
+      "tp": 2,
+      "fp": 3,
+      "fn": 0,
+      "tn": 145,
+      "unknown": 0,
+      "unknown_review": 0
+    },
+    "except_first": {
+      "review": 3,
+      "tp": 2,
+      "fp": 1,
+      "fn": 0,
+      "tn": 147,
+      "unknown": 0,
+      "unknown_review": 0
+    },
+    "except_last": {
+      "review": 3,
+      "tp": 1,
+      "fp": 2,
+      "fn": 1,
+      "tn": 146,
+      "unknown": 0,
+      "unknown_review": 0
+    },
+    "sample_key": {
+      "review": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "tn": 148,
+      "unknown": 0,
+      "unknown_review": 0
+    },
+    "review_all": {
+      "review": 150,
+      "tp": 2,
+      "fp": 148,
+      "fn": 0,
+      "tn": 0,
+      "unknown": 0,
+      "unknown_review": 0
+    }
+  },
+  "errata_only": {
+    "moonfriction": {
+      "review": 5,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0,
+      "unknown": 148,
+      "unknown_review": 3
+    },
+    "except_first": {
+      "review": 3,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0,
+      "unknown": 148,
+      "unknown_review": 1
+    },
+    "except_last": {
+      "review": 3,
+      "tp": 1,
+      "fp": 0,
+      "fn": 1,
+      "tn": 0,
+      "unknown": 148,
+      "unknown_review": 2
+    },
+    "sample_key": {
+      "review": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "tn": 0,
+      "unknown": 148,
+      "unknown_review": 0
+    },
+    "review_all": {
+      "review": 150,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0,
+      "unknown": 148,
+      "unknown_review": 148
+    }
+  }
+}

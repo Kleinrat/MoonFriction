@@ -1,9 +1,15 @@
 #!/usr/bin/env sh
 set -eu
 
+case "$#:${1-}" in
+  0:) minimum=1 ;;
+  1:--release) minimum=3 ;;
+  *) echo "Usage: sh scripts/check_moonc.sh [--release]" >&2; exit 2 ;;
+esac
+
 version=$(moonc -v)
 printf '%s\n' "$version"
-if ! printf '%s\n' "$version" | awk '
+if ! printf '%s\n' "$version" | awk -v minimum="$minimum" '
 NR == 1 && $1 ~ /^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?([+][0-9A-Za-z.-]+)?$/ {
   version = $1
   sub(/^v/, "", version)
@@ -16,15 +22,14 @@ NR == 1 && $1 ~ /^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?([+][0-9A-Za-z.-]+)?
   }
   later_core = (v[1] > 1 || (v[1] == 1 && (v[2] > 0 || v[3] > 0)))
   release_core = (v[1] == 1 && v[2] == 0 && v[3] == 0)
-  # Compare SemVer prerelease identifiers with the minimum identifier rc1.
-  # Numeric identifiers sort before alphabetic ones. Build metadata is ignored.
+  # MoonBit uses rcN. Compare the counter numerically so rc10 follows rc3.
   split(prerelease, pre, /[.]/)
   release_candidate = prerelease == "" ||
-    (pre[1] !~ /^[0-9]+$/ && ("x" pre[1]) >= "xrc1")
+    (pre[1] ~ /^rc[0-9]+$/ && substr(pre[1], 3) + 0 >= minimum)
   supported = later_core || (release_core && release_candidate)
 }
 END { exit !supported }'
 then
-  printf '%s\n' 'MoonFriction requires moonc 1.0.0-rc1 or later.' >&2
+  printf '%s\n' "MoonFriction requires moonc 1.0.0-rc$minimum or later." >&2
   exit 1
 fi

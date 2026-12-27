@@ -11,9 +11,12 @@ MoonFriction 是 MoonBit 的表格数据校验库。它读取 Frictionless 数�
 | 校验自己的数据包、检查大 CSV | [`validate` 和 `validate-schema`](docs/NATIVE-VALIDATION.md) · [一千万行与 SQLite 对照](docs/benchmarks/native-external-0.45.0.json) |
 | 十万个文件只改十个 | [按可信清单局部更新](docs/DISK-INDEX.md) · [跨机交换回执](docs/SHARD-INTEGRITY.md) |
 | PR 只拦截新增错误 | [双检出模板](examples/producer/check-changes.yml) · [独立 MoonBit 导出实验](docs/producer.md) |
+| 150 条观测能否少查一些？ | [Iris 旧表筛出 5 条，核对历史修订的 2 条更正](docs/IRIS-AUDIT.md) · 同时报告 3 条未更改样本 |
 | 查兼容性与局限 | [五条路径对照](docs/benchmarks/native-exchange.json) · [七项保留差异](docs/INTEROP.md) · [下载独立复验包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.45.0/MoonFriction-0.45.0-quality-evidence.zip) |
 
 **从源码运行完整校验**　从 Git 或源码 ZIP 打开项目时，在根目录运行 `moon update` 和 `sh scripts/build.sh`，再试 `node scripts/cli.mjs validate examples/shop/datapackage.json`。预期返回 `"ok": true`。环境要求见[构建与运行](#运行)。只有文件名含 `transit-replay` 的离线复验包预置了以下示例所需的 JavaScript，解压后可跳过编译。
+
+**升级提示**　显式 UTF-16LE/BE 和文件头标记相反时，程序会停止并指出文件。旧版 UTF-16 目标表的 [SQLite 索引需重建](docs/INDEX-SNAPSHOTS.md)。[Frictionless 重新导出的 CSV 方言](docs/INTEROP.md#读回-frictionless-重导出的数据包)现在可直接读入。
 
 [本版变化与升级](CHANGELOG.md) · [选择原生或 Node 命令](docs/NATIVE-CLI.md) · [两次交付之间哪些异常恢复了](docs/EVENT-COMPARISON.md)
 
@@ -155,7 +158,7 @@ MoonRainflow 的样例含七条循环记录。第 4 行的起点是 `4`、终点
 
 ## 运行
 
-从源码构建 Node CLI 需要 MoonBit（`moonc >= 1.0.0-rc1`）和 Node.js 22+。SQLite 持久化索引命令需要 Node.js 22.13 或更高版本。构建脚本和 CI 都会检查最低编译器版本。本地已用 `moonc 1.0.0-rc1` 通过构建、MoonBit 测试及跨工具验证。
+从源码构建 Node CLI 需要 MoonBit（`moonc >= 1.0.0-rc1`）和 Node.js 22+。SQLite 持久化索引命令需要 Node.js 22.13 或更高版本。发布和 CI 以 `moonc 1.0.0-rc3` 为最低版本，使用 `sh scripts/check_moonc.sh --release` 检查。普通源码构建仍兼容 RC1。
 
 ```sh
 moon update

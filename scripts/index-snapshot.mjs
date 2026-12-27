@@ -33,8 +33,10 @@ function checkedPlan(bundle, target, fields) {
   if (!info.ok) throw Error(info.errors.map(e => e.message).join('; '));
   const item = bundle.descriptor.resources[info.target];
   const targetResource = bundle.manifest.resources[info.target];
-  const contract = sha(JSON.stringify(contractJSON([validationVersion(item.schema),target,fields,item.schema,item.dialect ?? {},
-    targetResource.encoding ?? 'utf-8'])));
+  // Older snapshots may have certified a UTF-16 shard under reversed byte order.
+  const encoding = targetResource.encoding ?? 'utf-8';
+  const version = new TextDecoder(encoding).encoding.startsWith('utf-16') ? 4 : validationVersion(item.schema);
+  const contract = sha(JSON.stringify(contractJSON([version,target,fields,item.schema,item.dialect ?? {},encoding])));
   return {...info,handle,contract};
 }
 
@@ -98,7 +100,7 @@ async function projectFile(ctx, index, part, reference, offset, start, onKey, on
   const session = open_snapshot_csv(ctx.plan.handle,index,reference,offset,
     JSON.stringify(start ? {...dialect,header:false} : dialect), onKey,
     (text,startLine,endLine) => onError({...JSON.parse(text),source:{path:part.path,startLine,endLine}}));
-  const decoder = new TextDecoder(encoding,{fatal:true,ignoreBOM:start > 0});
+  const decoder = ctx.tableDecoder(encoding, part.path, start > 0);
   for await (const bytes of createReadStream(part.file,{start})) {
     onBytes(bytes);
     if (!push_csv_chunk(session,decoder.decode(bytes,{stream:true}))) break;

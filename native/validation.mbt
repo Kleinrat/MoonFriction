@@ -205,11 +205,37 @@ fn resource_encoding(r : @core.DataResource) -> String {
 }
 
 ///|
+/// Resolve a signature once per physical part. A reversed signature must not
+/// turn newline code units into ordinary text in a headerless file.
+fn part_encoding(
+  bytes : BytesView,
+  requested : String,
+  path : String,
+) -> String raise HostError {
+  match requested {
+    "utf-16" | "utf-16le" | "utf-16be" => {
+      let signed = match bytes {
+        [.. b"\xff\xfe", ..] => "utf-16le"
+        [.. b"\xfe\xff", ..] => "utf-16be"
+        _ => return if requested == "utf-16" { "utf-16le" } else { requested }
+      }
+      ensure(
+        requested == "utf-16" || requested == signed,
+        "Byte order mark contradicts " + requested + " in " + path,
+      )
+      signed
+    }
+    _ => requested
+  }
+}
+
+///|
 fn decode_part(
   data : Bytes,
   name : String,
   encoding : String,
 ) -> String raise HostError {
+  let encoding = part_encoding(data[:], encoding, name)
   match encoding {
     "utf8" | "utf-8" => decode(data, name, strip_bom=false)
     "utf-16" | "utf-16le" | "utf-16be" =>
@@ -242,7 +268,8 @@ async fn run_validation(bundle : PackageFiles, flags : ValidationFlags) -> Json 
         remaining -= data.length()
         total += data.length().to_int64()
         hash.add(data)
-        parts.push(decode_part(data, name, resource_encoding(resource)))
+        let relative = bundle.bindings.get(name).unwrap_or(name)
+        parts.push(decode_part(data, relative, resource_encoding(resource)))
       }
       hash.finish(resource, total)
     }

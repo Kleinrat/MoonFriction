@@ -1,5 +1,7 @@
 # 保存商品目录索引，反复校验新订单
 
+**从 0.44.9 或更早版本升级**　如果目标表使用 UTF-16、UTF-16LE 或 UTF-16BE，请用新文件名重建 SQLite 索引。旧版可能把字节序相反的多行无表头文本误当一行。`index verify` 仍可检查旧索引本身，`update` 和 `validate` 会拒绝复用这种目标表的旧索引。UTF-8 目标表不受这项变化影响。[字节序及升级测试](../scripts/test_utf16_order.py)
+
 **从 0.43.0 升级。** 如果目标表任一 `integer` 或 `number` 列设置了 `bareNumber: false`，请用新文件名重建索引。旧版可能丢掉 `−９５元` 的负号，或者错误地认证非键列。`index verify` 仍能核对旧文件的完整性，`validate` 和 `update` 会拒绝复用受影响的索引。其他目标表继续按原有契约检查。[升级回归脚本](../scripts/test_numeric_boundaries.py)
 
 从 0.26.0 升级时，如果被索引目标表声明了非空 `x-moonfriction-rowRules`，或其 `number` 字段声明了 `minimum` 或 `maximum`，请在新文件名上运行 `index build`。新规则和小数比较修复改变了哪些目标行可通过。普通目标表的旧索引可以继续复用。

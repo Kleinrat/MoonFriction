@@ -2,12 +2,14 @@
 
 ## 0.45.0 — 2026-12-27
 
+- [Iris 历史复验](docs/IRIS-AUDIT.md)先用旧表生成复核名单，再用 SQLite 和修订记录核对。保留未更改的候选及不同选择规则的结果。
 - [原生程序](docs/NATIVE-VALIDATION.md)可在本地校验数据包、单表及跨表引用，推断 CSV 规则，输出 JSON、文本与 SARIF。`replay` 一次演示订单异常、清单变更、站点导出与历史比分更正。
 - [磁盘索引](docs/DISK-INDEX.md)支持按可信变更表局部更新、选路核验、证明与可交换 JSON 导出。新增并发、损坏与中断恢复测试。
 - 外存校验按需投影、分区和归并键值，支持完整 JSONL 诊断。[一千万行测试](docs/benchmarks/native-external-0.45.0.json)按原始 CSV 行号和独立 SQLite 结果逐项核对。
 - [五条校验路径](docs/benchmarks/native-exchange.json)与外部工具对照，记录已知差异、自动缩减反例并支持重放。
 - [GitHub Action](docs/ROW-RULES-CI.md)能区分新增、延续及消失的异常。[独立导出实验](docs/producer.md)保留模板与可重跑输入。公开数据监测收到截断的下载时，丢弃残缺响应并有限重试。
 - 修复显式 12 小时制格式对空格补位小时的误拒。SARIF 现在保留调用时指定的相对目录，绝对路径转换为文件 URI。写出完整诊断时，重新读取临时文件并核对内容后才安装到新位置。
+- 修复无表头 UTF-16 输入可能将多行误当一行的问题。通用 UTF-16 按每个文件的标记选择字节序，显式 LE 或 BE 与标记冲突时指出文件并停止。使用 UTF-16 目标表的 [旧版 SQLite 索引需重建](docs/INDEX-SNAPSHOTS.md)。
 - 兼容 Frictionless 5.21.0 重导出时生成的 `dialect.csv` 和编码别名，保留原始描述符。显式 v2 声明、内外层冲突、描述文件或引用对象中的重复成员名会报错。[兼容范围](docs/INTEROP.md)
 - GitHub Action 按实际存在的列核对键值，缺列不再遮住同一行中的重复编号。磁盘索引拒绝双头记录中相交或越界的根页。修正带目录别名的打包路径和缺失的离线文件。
 

@@ -192,13 +192,17 @@ async fn read_external(
   let size = file.size()
   let before = file.mtime()
   let mut position = 0L
+  let mut wire = encoding
   while position < size {
     let remaining = size - position
     let take = if remaining > 4096L { 4096 } else { remaining.to_int() }
     let raw = file.peek_exactly(take)
+    if position == 0L {
+      wire = part_encoding(raw, encoding, relative)
+    }
     let (used, text) = decoded_chunk(
       raw,
-      encoding,
+      wire,
       relative,
       position == 0L,
       remaining <= 4096L,

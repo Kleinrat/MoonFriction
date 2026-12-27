@@ -81,6 +81,7 @@ jobs:
           if (!$IsWindows) { chmod +x $bin }
           python scripts/test_native_state_limit.py --binary $bin > work/native-release/native-limits.json
           python scripts/test_native_validation.py --binary $bin > work/native-release/validation.json
+          python scripts/test_utf16_order.py --binary $bin
           python scripts/test_native_index.py --binary $bin > work/native-release/index.json
           python scripts/test_native_journal.py --binary $bin > work/native-release/journal.json
           python scripts/test_producer.py --binary $bin > work/native-release/producer.txt
@@ -259,12 +260,14 @@ jobs:
         run: |
           moon version --all
           sh scripts/test_compiler.sh
-          sh scripts/check_moonc.sh
+          sh scripts/check_moonc.sh --release
           moon fmt --check
       - name: Check, build and test
         run: |
           moon update
           python scripts/check_distribution.py
+          python scripts/check_native_bench.py docs/benchmarks/native-index-0.45.0.json
+          python scripts/check_native_bench.py docs/benchmarks/native-external-0.45.0.json
           python scripts/check_warnings.py
           sh scripts/build.sh
           moon test --target js
@@ -324,6 +327,7 @@ jobs:
           python scripts/test_evidence.py
           python scripts/replay_corrections.py --report corrections.json
           python examples/iris-correction/run.py --check
+          python scripts/audit_iris.py
           python scripts/test_monitor_causes.py > monitor-causes.json
           python scripts/test_diagnose_external.py > csv-diagnose-external.json
           python scripts/replay_delivery.py
@@ -469,6 +473,7 @@ jobs:
         run: |
           (cd work/baseline-044 && moon update && sh scripts/build.sh)
           python scripts/test_dialect_tokens.py --reference --baseline-cli work/baseline-044/scripts/cli.mjs
+          python scripts/test_utf16_order.py --baseline-cli work/baseline-044/scripts/cli.mjs
       - name: Check out the last pre-1.0 release
         uses: actions/checkout@v4
         with:
@@ -635,7 +640,7 @@ jobs:
       - name: Rebuild the shipped validator with the release compiler
         run: |
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/install-moonbit.sh"
-          bash "$RUNNER_TEMP/install-moonbit.sh" '1.0.0-rc1+3c0520448'
+          bash "$RUNNER_TEMP/install-moonbit.sh" '1.0.0-rc3+59b6157b9'
           export PATH="$HOME/.moon/bin:$PATH"
           moon update
           moon version --all
@@ -743,6 +748,7 @@ jobs:
           python scripts/test_evidence.py
           python scripts/replay_corrections.py --report corrections.json
           python examples/iris-correction/run.py --check
+          python scripts/audit_iris.py
           python scripts/test_monitor_causes.py > monitor-causes.json
           python scripts/test_diagnose_external.py > csv-diagnose-external.json
           python scripts/replay_delivery.py

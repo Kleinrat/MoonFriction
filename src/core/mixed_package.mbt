@@ -80,6 +80,12 @@ pub fn parse_tabular_csv_settings(
   let mut escape = None
   for key, setting in fields {
     match (key, setting) {
+      // Descriptive fields stay on the outer dialect. Frictionless allows
+      // slash in dialect names. This identifier is never opened as a path.
+      ("name", String(s)) if valid_resource_name(
+          s.replace_all(old="/", new="_"),
+        ) => ()
+      ("title" | "description", String(_)) => ()
       ("nullSequence", String(s)) => null_sequence = Some(s)
       ("header", True | False) => header = setting is True
       ("caseSensitiveHeader", True | False) => case_sensitive = setting is True

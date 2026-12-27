@@ -76,7 +76,7 @@ export async function validateExternal(prepared, {budget,limit,parent}, containe
           line => store.add(line), (rule, json, startLine, endLine) => {
             findings.add(rule, {...JSON.parse(json),source:{path:relative,startLine,endLine}});
           });
-        const decoder = new TextDecoder(resource.encoding ?? 'utf-8', {fatal:true});
+        const decoder = prepared.tableDecoder(resource.encoding, relative);
         for await (const chunk of createReadStream(file)) {
           bytesRead += chunk.length;
           if (hash) hash.update(chunk);

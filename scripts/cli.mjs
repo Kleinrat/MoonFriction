@@ -15,9 +15,39 @@ const {open_csv_recovery,bind_hidden_files_json,safe_resource_path:safeRelative,
 });
 const packageFileLimit = 16 * 1024 * 1024;
 const decode = (bytes, encoding = 'utf-8') => new TextDecoder(encoding, {fatal: true}).decode(bytes);
+// A BOM selects the order for UTF-16, but cannot override an explicit LE/BE.
+// Resolve only the first two bytes of each part, even across short reads.
+function tableDecoder(encoding = 'utf-8', file, ignoreBOM = false) {
+  const options = {fatal: true, ignoreBOM};
+  let decoder = new TextDecoder(encoding, options);
+  if (!decoder.encoding.startsWith('utf-16')) return decoder;
+  const auto = encoding.trim().toLowerCase() === 'utf-16';
+  let first = true, prefix;
+  return {decode(bytes, mode) {
+    if (first) {
+      if (prefix) bytes = bytes ? Buffer.concat([prefix, bytes]) : prefix;
+      if (mode?.stream && bytes.length < 2) {
+        prefix = bytes;
+        return '';
+      }
+      first = false;
+      const signature = bytes?.[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be'
+        : bytes?.[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : null;
+      if (signature && signature !== decoder.encoding) {
+        if (!auto) throw Error('Byte order mark contradicts ' + encoding + ' in ' + file);
+        decoder = new TextDecoder(signature, options);
+      }
+    }
+    try {
+      return decoder.decode(bytes, mode);
+    } catch (error) {
+      if (isRemote(file)) throw error;
+      throw Error(error.message + ' in ' + file, {cause: error});
+    }
+  }};
+}
 // Batch table parsers consume one leading signature themselves.
-const decodeTable = (bytes, encoding = 'utf-8') =>
-  new TextDecoder(encoding, {fatal: true, ignoreBOM: true}).decode(bytes);
+const decodeTable = (bytes, encoding, file) => tableDecoder(encoding, file, true).decode(bytes);
 const isRemote = value => /^https?:\/\//i.test(value);
 const isPackageDescriptor = relative => path.posix.normalize(relative) === 'datapackage.json';
 // The core accepts POSIX filenames. Win32 cannot store some of them; report a
@@ -220,7 +250,7 @@ async function prepareBundle(descriptorPath, {allowRemote = false, profileSchema
   const preflight = JSON.parse(profiled ? profiled('') : check_mixed_descriptor_json(text));
   if (!preflight.ok) return {report: preflight};
   const relationships = (inputs, counts = '') => relationship_plan_json(text, profileDocuments || '{}', resolved || '{}', inputs, counts);
-  return {base, descriptor, manifest, text, files, read, profiled, relationships};
+  return {base, descriptor, manifest, text, files, read, profiled, relationships, tableDecoder, bindings};
 }
 
 export async function loadBundle(descriptorPath, {allowRemote = false, profileSchemas, analyze = false, exporting = false, hidden} = {}) {
@@ -243,7 +273,11 @@ export async function loadBundle(descriptorPath, {allowRemote = false, profileSc
       parts.push(bytes);
     }
     if (resource.location !== 'inline') verifyResource(resource, parts);
-    inputs.push({name: resource.name, parts: parts.map(bytes => decodeTable(bytes, resource.encoding))});
+    const decoded = parts.map((bytes, i) => {
+      const file = resource.paths[i];
+      return decodeTable(bytes, resource.encoding, prepared.bindings?.get(file) ?? file);
+    });
+    inputs.push({name: resource.name, parts: decoded});
   }
   const data = JSON.stringify(inputs);
   const check = analyze ? relationships : profiled;

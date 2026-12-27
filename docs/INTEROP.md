@@ -83,11 +83,17 @@ work/interop-env/bin/python scripts/interop_matrix.py --reference --check \
 
 Frictionless 5.21.0 用 `Package.to_json()` 重写描述文件时，可能把分隔符放进 `"dialect":{"header":true,"csv":{"delimiter":"；"}}`。MoonFriction 按 v1 规则校验，兼容这种重导出写法和编码名 `utf-8-sig`、`utf-16-le`、`utf-16-be`。包、资源、表结构或方言通过官方 `$schema` 显式声明 v2 时仍会拒绝。
 
-`dialect.csv` 只接受 `delimiter`、`lineTerminator`、`quoteChar`、`doubleQuote`、`escapeChar`、`nullSequence`、`skipInitialSpace`。`header` 和 `commentChar` 留在外层。同一选项在内外层同时出现时，即使值相同也会报错。[方言边界用例](../src/core/reexport_wbtest.mbt)
+`dialect.csv` 只接受 `delimiter`、`lineTerminator`、`quoteChar`、`doubleQuote`、`escapeChar`、`nullSequence`、`skipInitialSpace`。`header` 和 `commentChar` 留在外层。方言的 `name`、`title` 和 `description` 也保留在外层，不参与分列。同一选项在内外层同时出现时，即使值相同也会报错。[方言边界用例](../src/core/reexport_wbtest.mbt)
+
+注意 `skipInitialSpace` 只忽略分隔符后的 ASCII 空格。第一列开头的空格仍是数据，带前导空格的首列引号可能被拒绝。与 Python 交换文件时，请让首列引号紧贴行首。
+
+设置 `commentChar` 为 `#` 时，首列带引号的 `"#1"` 在本库是普通字段，Frictionless 5.21.0 会跳过该行。设置 `nullSequence` 为 `NA` 时，本库把 `NA` 视为缺失，Frictionless 5.21.0 在字符串列中保留原文。引号和转义符的组合限制见[输入契约](CSV-EXCHANGE.md#输入契约)。
+
+UTF-16 按每个物理文件开头的字节序标记分别解码，无标记时默认小端。显式 LE 或 BE 与起始标记相反时，原生与 Node 校验均拒绝读取。此处采用更严格的导入策略，避免无表头单列文件把两行读成一行。Frictionless 5.21.0 在这组反例上按声明顺序读取，仍报告有效。未带标记的错误字节序无法可靠识别。旧版 UTF-16 目标表的 [SQLite 索引需重建](INDEX-SNAPSHOTS.md)。
 
 校验时读取的包描述文件、schema、dialect 和 profile 映射中，同一 JSON 对象内的成员名必须唯一。例如 `type` 和 `t\u0079pe` 解码后重名。Node 的 `inspect-package` 仅读取包描述和所需的 profile，引用文件中的重名要在读取它们时才能发现。[重复成员用例](../scripts/test_descriptor_members.mjs)
 
-在已构建的源码根目录，将 `BIN` 设为原生程序路径。下面的[独立脚本](../scripts/test_frictionless_reexport.py)沿用上节的 Python 3.12 环境，只需其中的 Frictionless 5.21.0。它用原生和 Node 各自的内存、外存模式分别检查 6 个包重导出前后的行数，再破坏一条跨行记录的组合外键，核对错误字段、记录号和物理行范围。
+在已构建的源码根目录，将 `BIN` 设为原生程序路径。下面的[独立脚本](../scripts/test_frictionless_reexport.py)沿用上节的 Python 3.12 环境，只需其中的 Frictionless 5.21.0。它用原生和 Node 各自的内存、外存模式分别检查 10 个包重导出前后的行数（包括分号和全角分号，分别带或不带 UTF-8 BOM），再破坏一条跨行记录的组合外键，核对错误字段、记录号和物理行范围。
 
 ```sh
 python3 scripts/test_frictionless_reexport.py --binary "$BIN" --reference-python work/interop-env/bin/python

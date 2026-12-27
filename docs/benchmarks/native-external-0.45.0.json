@@ -1,5 +1,18 @@
 {
-  "binary_sha256": "d989b6712322b565c75be0b5b0e741c633533c9d040ef9336f33cdbd5cd6425b",
+  "binary_sha256": "4c7cc09506a46463b5428f9dc4e18354c2249ca70a8bd2fecabc3ace0809deab",
+  "datapackage_sha256": "51aa95c596fdca42e8b54ff7ad064b1a7ea816f4be290b18384850e03687d4d6",
+  "diagnostics_sha256": {
+    "native": [
+      "4c6a4a18790a346b6e46927f2661c535a650337e3ef1a01fd353012223d0ad81",
+      "4c6a4a18790a346b6e46927f2661c535a650337e3ef1a01fd353012223d0ad81",
+      "4c6a4a18790a346b6e46927f2661c535a650337e3ef1a01fd353012223d0ad81"
+    ],
+    "node": [
+      "4c6a4a18790a346b6e46927f2661c535a650337e3ef1a01fd353012223d0ad81",
+      "4c6a4a18790a346b6e46927f2661c535a650337e3ef1a01fd353012223d0ad81",
+      "4c6a4a18790a346b6e46927f2661c535a650337e3ef1a01fd353012223d0ad81"
+    ]
+  },
   "inputs": {
     "catalog.csv": {
       "bytes": 26572240,
@@ -10,37 +23,39 @@
       "sha256": "33c6e486cb142a503589ed083c6a3903de6a222727f7797af1d991470b87b445"
     }
   },
+  "js_api_sha256": "86e9df8cce21e2096f601e8c4f86e5cd83d90e34eac393d8528ea16ea7cdce87",
   "kernel": "27.0.0",
   "machine": "arm64",
+  "max_errors": 10000,
   "measurements": {
     "native": [
       {
         "journalBytes": 225228,
         "merges": 71,
-        "ms": 53444.656,
+        "ms": 135595.307,
         "partitions": 1,
         "peakTempBytes": 1146160594,
-        "rss_mib": 14.188,
+        "rss_mib": 13.547,
         "runs": 494,
         "sortBufferBytes": 4194304
       },
       {
         "journalBytes": 225228,
         "merges": 71,
-        "ms": 55848.58,
+        "ms": 221638.629,
         "partitions": 1,
         "peakTempBytes": 1146160594,
-        "rss_mib": 14.203,
+        "rss_mib": 12.359,
         "runs": 494,
         "sortBufferBytes": 4194304
       },
       {
         "journalBytes": 225228,
         "merges": 71,
-        "ms": 50544.706,
+        "ms": 94434.802,
         "partitions": 1,
         "peakTempBytes": 1146160594,
-        "rss_mib": 14.141,
+        "rss_mib": 14.562,
         "runs": 494,
         "sortBufferBytes": 4194304
       }
@@ -48,31 +63,45 @@
     "node": [
       {
         "merges": 72,
-        "ms": 59492.27,
+        "ms": 124011.788,
         "peakTempBytes": 1179560156,
-        "rss_mib": 242.922,
+        "rss_mib": 246.016,
         "runs": 496
       },
       {
         "merges": 72,
-        "ms": 63269.552,
+        "ms": 298060.519,
         "peakTempBytes": 1179560156,
-        "rss_mib": 270.672,
+        "rss_mib": 214.766,
         "runs": 496
       },
       {
         "merges": 72,
-        "ms": 66762.809,
+        "ms": 62636.017,
         "peakTempBytes": 1179560156,
-        "rss_mib": 251.781,
+        "rss_mib": 254.75,
         "runs": 496
       }
     ]
   },
   "memory_mib": 4,
+  "node": "v24.24.0",
   "oracle_errors": 1191,
   "oracle_sha256": "4c6a4a18790a346b6e46927f2661c535a650337e3ef1a01fd353012223d0ad81",
+  "partitions": 1,
+  "python": "3.9.6",
+  "require_merge": true,
+  "rounds": 3,
   "rows": 10000000,
   "sqlite": "3.54.0",
-  "system": "Darwin"
+  "system": "Darwin",
+  "timing": {
+    "cache": "not cleared",
+    "clock": "perf_counter_ns",
+    "includes_gnu_time": false,
+    "input_check": "SHA-256 before timing and after each CLI, outside timed intervals",
+    "order": "alternate each round, native first in round 1",
+    "peak_rss": "wait4 ru_maxrss (bytes)",
+    "scope": "Popen through wait4, including CLI output"
+  }
 }

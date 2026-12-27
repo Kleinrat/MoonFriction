@@ -53,6 +53,17 @@ try{
  assert.equal(checkJson('orders').status, 2);
  assert.equal(checkJson('orders=' + path.join(temp, 'missing.json')).status, 2);
  const original=await loadBundle('examples/shop/datapackage.json');assert.equal(original.report.ok,true);
+ // Callers must be able to classify a decode failure without parsing its message.
+ const brokenManifest = path.join(temp, 'broken.json');
+ for (const encoding of ['utf-16be', 'utf-16le']) {
+   await writeFile(brokenManifest, JSON.stringify({resources:[{
+     name:'broken', path:'short.csv', encoding, schema:{fields:[{name:'id',type:'string'}]}
+   }]}));
+   await writeFile(path.join(temp,'short.csv'), Buffer.of(0xff));
+   await assert.rejects(loadBundle(brokenManifest), {
+     code:'ERR_ENCODING_INVALID_ENCODED_DATA', message:/short\.csv/
+   });
+ }
  // Both resources share external schema and dialect documents across all CLI readers.
  const shared = path.join(temp, 'shared');
  await mkdir(shared);

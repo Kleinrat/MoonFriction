@@ -41,8 +41,9 @@ function tableDecoder(encoding = 'utf-8', file, ignoreBOM = false) {
     try {
       return decoder.decode(bytes, mode);
     } catch (error) {
-      if (isRemote(file)) throw error;
-      throw Error(error.message + ' in ' + file, {cause: error});
+      // Keep the decoder's error type and code for programmatic callers.
+      if (file && !isRemote(file)) error.message += ' in ' + file;
+      throw error;
     }
   }};
 }

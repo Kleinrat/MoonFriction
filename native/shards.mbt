@@ -496,6 +496,16 @@ async fn shards(args : ArrayView[String]) -> Json {
       )
     ["prove-index", dir, path, "--expect", expected, "--path", name] =>
       process_index(dir, path, expected, Prove(name))
+    ["edit-index", dir, path, "--trusted-changes", changes] => {
+      let raw = read_json(changes, maximum=16777216)
+      shape(
+        raw,
+        ["base", "files", "add", "remove", "rename"],
+        "Trusted edit plan",
+      )
+      let plan : IndexEdits = @json.from_json(raw)
+      process_index(dir, path, plan.base, Edit(plan))
+    }
     ["update-index", dir, path, "--trusted-changes", changes] => {
       let raw = read_json(changes, maximum=16777216)
       shape(raw, ["base", "files"], "Trusted change list")

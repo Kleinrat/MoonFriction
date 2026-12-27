@@ -1,0 +1,8 @@
+import {
+  "example/embedded_audit" @audit,
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+}
+
+pkgtype(kind: "executable")

@@ -43,6 +43,12 @@ pub fn explain_monitor_causes(MonitorCauseFacts) -> Result[MonitorCauseReview, S
 
 pub fn field(String, FieldType) -> Field
 
+pub fn index_base_bytes(Int32) -> Int32
+
+pub fn index_entry_bytes(String) -> Int32
+
+pub fn index_page_hash(Array[(String, String, Int32, Int32, String)], Int32, Int32, (String) -> String) -> Result[String, String]
+
 pub fn infer_table_schema(Array[String], Array[Array[String]], sample_limit? : Int32, missing_values? : Array[String]) -> SchemaInference
 
 pub fn input_from_csv(String, String, dialect? : CsvDialect) -> Result[InputTable, String]
@@ -68,6 +74,8 @@ pub fn monitor_csv_step(Array[TraceTableInput], Array[TraceRelationship], Array[
 pub fn normalize_temporal(String, String) -> Result[String, String]
 
 pub fn normalize_temporal_format(String, String, String) -> Result[String, String]
+
+pub fn parse_control_json(String) -> Result[@json.Json, String]
 
 pub fn parse_data_package(String) -> Result[DataPackage, Array[Diagnostic]]
 
@@ -466,6 +474,8 @@ pub(all) struct DataResource {
 pub fn DataResource::read(Self, (String) -> Result[Bytes, String], (String) -> Result[Bytes, String], max_bytes? : Int32) -> Result[ResourceContent, String]
 pub fn DataResource::resolve_schema(Self, (String) -> Result[Bytes, String], (String) -> Result[Bytes, String]) -> Result[@json.Json?, String]
 
+type DeliveryAnchor
+
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct DeliveryBatch {
   period : Int32
@@ -494,16 +504,20 @@ pub(all) struct DeliveryEvidence {
 }
 
 type DeliveryMonitor
+pub fn DeliveryMonitor::anchor(Self) -> DeliveryAnchor
 pub fn DeliveryMonitor::apply(Self, DeliveryBatch) -> Result[DeliveryReport, String]
 pub fn DeliveryMonitor::apply_many(Self, Array[DeliveryBatch]) -> Result[Array[DeliveryReport], String]
+pub fn DeliveryMonitor::batch_at(Self, Int32) -> Result[DeliveryBatch, String]
 pub fn DeliveryMonitor::checkpoint(Self) -> String
 pub fn DeliveryMonitor::latest(Self) -> DeliveryPoint?
 pub fn DeliveryMonitor::new(window? : Int32, min_history? : Int32, min_drop? : Int32, mad_multiplier? : Int32, stable_keys? : Bool) -> Result[Self, String]
 pub fn DeliveryMonitor::open(DeliveryStore, window? : Int32, min_history? : Int32, min_drop? : Int32, mad_multiplier? : Int32, stable_keys? : Bool) -> Result[Self, String]
 pub fn DeliveryMonitor::restore(String) -> Result[Self, String]
+pub fn DeliveryMonitor::revise(Self, DeliveryBatch, anchor? : DeliveryAnchor, cancelled? : () -> Bool) -> Result[DeliveryRevision, String]
 pub fn DeliveryMonitor::row(Self, Array[String]) -> DeliveryRow?
 pub fn DeliveryMonitor::stage_index(DeliveryProjection, DeliveryBatch, window? : Int32, min_history? : Int32, min_drop? : Int32, mad_multiplier? : Int32, stable_keys? : Bool) -> Result[DeliveryPatch, String]
 pub fn DeliveryMonitor::target(Self, Array[String]) -> Array[String]?
+pub fn DeliveryMonitor::verify_revision(Self, Self, DeliveryBatch, DeliveryRevisionReceipt) -> Result[Unit, String]
 
 #derive(@json.ToJson)
 pub(all) struct DeliveryPatch {
@@ -547,6 +561,24 @@ pub(all) struct DeliveryReport {
   checked_links : Int32
   open_count : Int32
   evidence : Array[DeliveryEvidence]
+}
+
+pub struct DeliveryRevision {
+  monitor : DeliveryMonitor
+  receipt : DeliveryRevisionReceipt
+  reports : Array[DeliveryReport]
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct DeliveryRevisionReceipt {
+  parent_length : Int32
+  parent_tail : Int32
+  prior : DeliveryPoint
+  correction : DeliveryPoint
+  reused : Int32
+  restored : Int32
+  replayed : Int32
+  branch_tail : Int32
 }
 
 #derive(Eq, @json.FromJson, @json.ToJson)
@@ -812,6 +844,25 @@ pub(all) struct ImpactSummary {
   regressions : Array[ImpactExample]
   recoveries : Array[ImpactExample]
 }
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct IndexHeader {
+  format : String
+  count : Int32
+  revision : Int32
+  root : String
+  offset : Int32
+  length : Int32
+  seal : String
+  json_bytes : Int32
+}
+pub fn IndexHeader::decode_page(Self, (String, String, Int32, Int32, String), Int32, Int32, Bytes, (String) -> String) -> Result[Array[(String, String, Int32, Int32, String)], String]
+pub fn IndexHeader::encode(Self, (String) -> String) -> Result[Bytes, String]
+pub fn IndexHeader::height(Self) -> Int32
+pub fn IndexHeader::page(Self) -> (String, String, Int32, Int32, String)
+pub fn IndexHeader::receipt(Self, (String) -> String) -> Result[String, String]
+pub fn IndexHeader::recover(Bytes, Int32, String, (String) -> String) -> Result[Self, String]
+pub fn IndexHeader::slot(Self) -> Int32
 
 #derive(@debug.Debug, @json.ToJson)
 pub(all) struct InferenceHint {
@@ -1137,6 +1188,17 @@ pub(all) struct PackageReport {
   errors : Array[Diagnostic]
 }
 pub fn PackageReport::valid(Self) -> Bool
+
+type PageStore
+pub fn PageStore::new(() -> Result[Int32, String], (Int32, Int32) -> Result[Bytes, String], (Int32, Bytes) -> Result[Unit, String], () -> Result[Unit, String]) -> Self
+
+type PagedIndex
+pub fn PagedIndex::apply(Self, String, Array[(String, String)]) -> Result[ShardUpdate, String]
+pub fn PagedIndex::create(PageStore, ShardTree, (String) -> String) -> Result[Self, String]
+pub fn PagedIndex::digest(Self, String) -> Result[String, String]
+pub fn PagedIndex::materialize(Self) -> Result[ShardTree, String]
+pub fn PagedIndex::open(PageStore, String, (String) -> String) -> Result[Self, String]
+pub fn PagedIndex::receipt(Self) -> String
 
 type Projection
 

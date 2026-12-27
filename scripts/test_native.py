@@ -527,32 +527,113 @@ def airport_records(exe, home):
     return dict(records=len(rows), changed_cells=21, source_line=32530)
 
 
+def check_shop_replay(shop, folder):
+    stages = shop["stages"]
+    original, unapproved, approved, restored = stages
+    assert [stage["phase"] for stage in stages] == [
+        "original", "unapproved", "approved", "restored"
+    ]
+    # Derive the expected receipts from the inputs, independent of both the
+    # incremental index and the native inventory rebuild.
+    files = {name: (folder / name).read_bytes()
+             for name in ("datapackage.json", "orders.csv", "products.csv")}
+    entries = {name: digest(data) for name, data in files.items()}
+    changed = files["orders.csv"].replace(b"102,2,1", b"102,999,1")
+    edited = {**entries, "orders.csv": digest(changed)}
+    expected = {1: reference(entries, 1), 2: reference(edited, 2), 3: reference(entries, 3)}
+    total = sum(map(len, files.values()))
+    changed_total = total + len(changed) - len(files["orders.csv"])
+
+    def verify(report, revision, size, ok):
+        assert report["action"] == "verify-index" and report["ok"] is ok
+        assert report["coverage"] == "full" and report["checkedFiles"] == 3
+        assert report["checkedBytes"] == size and report["revision"] == revision
+        assert (report["root"], report["receipt"]) == expected[revision]
+        if not ok:
+            assert report["errors"] == 1
+            assert report["mismatches"] == [{"path": "orders.csv", "reason": "checksum"}]
+
+    verify(original["integrity"], 1, total, True)
+    verify(unapproved["integrity"], 1, changed_total, False)
+    verify(approved["integrity"], 2, changed_total, True)
+    verify(restored["previousVerification"], 2, total, False)
+    verify(restored["integrity"], 3, total, True)
+    for stage, revision in ((approved, 2), (restored, 3)):
+        update = stage["update"]
+        assert update["ok"] and update["action"] == "update-index"
+        assert update["coverage"] == "selected" and update["revision"] == revision
+        assert update["changedFiles"] == update["checkedFiles"] == 1
+        assert (update["root"], update["receipt"]) == expected[revision]
+        assert stage["freshRoot"] == update["root"]
+
+    for stage in stages:
+        report = stage["validation"]
+        assert report["complete"]
+        if stage["phase"] in ("unapproved", "approved"):
+            assert report["ok"] is False and report["error_count"] == 1
+            fault, = report["errors"]
+            assert fault == shop["injected"]
+            assert (fault["code"], fault["resource"], fault["field"], fault["row"]) == (
+                "foreign-key", "orders", "product_id", 2
+            )
+            assert fault["source"] == {"path": "orders.csv", "startLine": 3, "endLine": 3}
+        else:
+            assert report["ok"] and report["error_count"] == 0 and report["errors"] == []
+            assert [(r["name"], r["rows"]) for r in report["resources"]] == [
+                ("products", 2), ("orders", 2)
+            ]
+
+    # Existing fields still describe the first approved update.
+    assert shop["original"] == original["validation"]
+    assert shop["uncheckedChangeDetected"]
+    assert shop["authorizedUpdate"] == approved["update"]
+    assert shop["fullVerification"] == approved["integrity"]
+    assert shop["freshRoot"] == approved["freshRoot"]
+
+
 def offline_replay(exe, home, tmp):
     # The archive is read-only input. A successful demonstration must include
     # actual failures and a full read, not just a success flag.
-    before = {p.relative_to(home): digest(p.read_bytes()) for name in ("shop","producer","pair-audit")
-              for p in (home/"examples"/name).glob("*") if p.is_file()}
-    first = execute([exe,"replay"], 0, native=True, cwd=home)
-    assert first == execute([exe,"replay",home/"examples"], 0, native=True, cwd=tmp)
-    after = {p.relative_to(home): digest(p.read_bytes()) for name in ("shop","producer","pair-audit")
-             for p in (home/"examples"/name).glob("*") if p.is_file()}
-    assert before == after
+    examples = home / "examples"
+    folders = ("shop", "producer", "pair-audit")
+
+    def snapshot():
+        return {p.relative_to(examples): digest(p.read_bytes()) for name in folders
+                for p in (examples / name).glob("*") if p.is_file()}
+
+    before = snapshot()
+    first = execute([exe, "replay"], 0, native=True, cwd=home)
+    assert first == execute([exe, "replay", examples], 0, native=True, cwd=tmp)
+    assert before == snapshot()
     shop = first["shop"]
-    fault = shop["injected"]
-    assert (fault["code"],fault["row"],fault["source"]["startLine"]) == ("foreign-key",2,3)
-    assert shop["authorizedUpdate"]["coverage"] == "selected"
-    assert shop["authorizedUpdate"]["checkedFiles"] == 1
-    assert shop["fullVerification"]["coverage"] == "full"
-    assert shop["fullVerification"]["root"] == shop["freshRoot"]
-    assert first["football"]["incident"]["phase"] == "restored"
+    assert first["complete"]
+    check_shop_replay(shop, examples / "shop")
+    football = first["football"]["incident"]
+    assert football["phase"] == "restored"
+    assert football["before"]["declared"] == [4, 0]
+    assert football["after"]["declared"] == football["after"]["observed"] == [5, 0]
     assert first["stations"]["validation"]["resources"][0]["rows"] == 3
-    sample = tmp/"replay-failure"
-    (sample/"shop").mkdir(parents=True)
-    for filename in ("orders.csv","products.csv","datapackage.json"):
-        shutil.copyfile(home/"examples"/"shop"/filename,sample/"shop"/filename)
-    (sample/"shop"/"orders.csv").write_bytes(b"id,product_id,quantity\\n101,9,2\\n102,2,1\\n")
-    execute([exe,"replay",sample],2,native=True,cwd=tmp)
-    return dict(phase="restored", checked=3, injected=fault["code"], source_line=3)
+    # Exercise a different valid input. Restoration must preserve the BOM
+    # and CRLFs as well as the original quantity.
+    sample = tmp / "replay-copy"
+    for name in folders:
+        shutil.copytree(examples / name, sample / name)
+    orders = sample / "shop" / "orders.csv"
+    raw = b"\xef\xbb\xbfid,product_id,quantity\r\n101,1,3\r\n102,2,1\r\n"
+    orders.write_bytes(raw)
+    other = execute([exe, "replay", sample], 0, native=True, cwd=tmp)
+    assert orders.read_bytes() == raw
+    check_shop_replay(other["shop"], sample / "shop")
+    orders.write_bytes(raw.replace(b"101,1,3", b"101,9,3"))
+    failure = execute([exe, "replay", sample], 2, native=True, cwd=tmp)
+    assert "two valid orders" in failure["message"]
+    fault = shop["injected"]
+    return dict(phase=football["phase"], checked=shop["fullVerification"]["checkedFiles"],
+                injected=fault["code"], source_line=fault["source"]["startLine"],
+                football_phase=football["phase"],
+                shop_stages=[dict(phase=s["phase"], integrity=s["integrity"]["ok"],
+                                  validation=s["validation"]["ok"], revision=s["integrity"]["revision"])
+                             for s in shop["stages"]])
 
 
 def check(exe, home, version):

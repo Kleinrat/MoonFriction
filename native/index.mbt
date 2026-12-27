@@ -24,7 +24,7 @@ async fn DiskIndex::select(
   if level == 1 {
     query.inspected += rows.length()
     for row in rows {
-      query.inventory_bytes += inventory_entry_bytes(row.0)
+      query.inventory_bytes += @core.index_entry_bytes(row.0)
     }
   }
   let limits = rows.map(row => @utf8.encode(row.0))
@@ -125,14 +125,14 @@ async fn DiskIndex::materialize(self : DiskIndex) -> @core.ShardTree {
   self.collect(self.head.page(), self.head.height(), 0, files)
   // The portable receipt authenticates the ordered inventory and revision,
   // not cached byte counts. Derive that metadata again on every full read.
-  let mut size = inventory_base_bytes(self.head.revision)
+  let mut size = @core.index_base_bytes(self.head.revision)
   for entry in files {
-    size += inventory_entry_bytes(entry.0)
+    size += @core.index_entry_bytes(entry.0)
   }
   ensure(size == self.head.json_bytes, "Index portable byte count mismatch")
   let tree = load_tree(files, self.head.revision)
   ensure(
-    tree.receipt() == self.head.receipt(),
+    tree.receipt() == checked_index(self.head.receipt(sha)),
     "Full inventory receipt mismatch",
   )
   tree
@@ -181,7 +181,7 @@ fn DiskIndex::response(
     "branches": self.writes,
     "revision": self.head.revision,
     "root": self.head.root,
-    "receipt": self.head.receipt(),
+    "receipt": checked_index(self.head.receipt(sha)),
   }
   if value is Object(fields) {
     if errors > 0 {
@@ -212,6 +212,7 @@ priv enum IndexTask {
   Paths(Array[String])
   Prove(String)
   Update(Changes)
+  Edit(IndexEdits)
   Export(String)
 }
 
@@ -224,7 +225,7 @@ async fn process_index(
 ) -> Json {
   let delivery = Delivery::open(dir)
   let filename = regular(delivery.state_path(path))
-  let write = task is Update(_)
+  let write = task is Update(_) || task is Edit(_)
   let file = @fs.open(
     filename,
     mode=if write { ReadWrite } else { ReadOnly },
@@ -236,6 +237,7 @@ async fn process_index(
   let head = index.head
   let changes = Map([])
   let names = match task {
+    Edit(plan) => return index.edit(delivery, plan)
     VerifyAll => {
       let tree = index.materialize()
       let output = verify_tree(delivery, tree)
@@ -278,7 +280,7 @@ async fn process_index(
     changed: 0,
     proof: None,
     inspected: 0,
-    inventory_bytes: inventory_base_bytes(head.revision),
+    inventory_bytes: @core.index_base_bytes(head.revision),
   }
   let page = index.select(head.page(), head.height(), 0, names, query)
   if query.inspected == head.count {

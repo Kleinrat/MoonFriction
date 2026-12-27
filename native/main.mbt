@@ -41,7 +41,7 @@ fn command_help() -> String {
     "moonfriction csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key K --child-key K --ref FK",
     "moonfriction csv trace PLAN.json", "moonfriction csv lineage PLAN.json", "moonfriction csv events MASTER DETAILS RULE.json [--previous OLD_MASTER OLD_DETAILS [--require-coverage]]",
     "moonfriction shards index DIR STATE.json --expect RECEIPT --out INDEX", "moonfriction shards verify-index DIR INDEX --expect RECEIPT [--paths LIST.json]",
-    "moonfriction shards update-index DIR INDEX --trusted-changes CHANGES.json",
+    "moonfriction shards edit-index DIR INDEX --trusted-changes PLAN.json", "moonfriction shards update-index DIR INDEX --trusted-changes CHANGES.json",
     "moonfriction shards prove-index DIR INDEX --expect RECEIPT --path FILE", "moonfriction shards export-index DIR INDEX --expect RECEIPT --out NEXT.json",
     "moonfriction shards build DIR STATE.json", "moonfriction shards verify DIR STATE.json --expect RECEIPT [--paths LIST.json]",
     "moonfriction shards update DIR STATE.json --trusted-changes CHANGES.json --out NEXT.json",
@@ -91,7 +91,7 @@ async fn main {
     if args is ["--help"] || args is ["-h"] {
       @stdio.stdout.text.write(command_help() + "\n")
     } else if args is ["--version"] {
-      @stdio.stdout.text.write("moonfriction 0.45.0\n")
+      @stdio.stdout.text.write("moonfriction 0.45.1\n")
     } else {
       let mut render = "json"
       let mut origin = "."

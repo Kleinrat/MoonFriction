@@ -36,6 +36,15 @@ def main():
             else:
                 raise AssertionError('unverified download passed')
         assert not (absent / 'before.csv').exists()
+        retried = work / 'retried'
+        with patch('benchmark_public.time.sleep') as pause, patch('benchmark_public.urlopen', side_effect=[
+            TimeoutError(), BytesIO((args.cache / 'before.csv').read_bytes()),
+            BytesIO((args.cache / 'after.csv').read_bytes())]) as fetch:
+            fixtures(work, manifest, retried, download=True)
+            assert fetch.call_count == 3
+            pause.assert_called_once_with(1)
+        for side in ('before.csv', 'after.csv'):
+            assert (retried / side).read_bytes() == (args.cache / side).read_bytes()
         corrupt = work / 'corrupt'
         corrupt.mkdir()
         before = corrupt / 'before.csv'

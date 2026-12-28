@@ -74,6 +74,6 @@ node tests/browser/trial.mjs
 )
 ```
 
-每个引擎都应通过三个页面的检查。试验台和历史更正页分别从本地 HTTP 和文件入口运行，历史更正页核对 7 组公开更正和 1 组合成时刻表，共 24 次比较。奥地利赛果页使用本地 HTTP，核对补回的 11 场比赛和 4 个地点，并拒绝被替换的快照。该页默认从固定的上游提交读取原表。离线测试可用 `node tests/browser/austria.mjs --cache DIR`，见[缓存准备](../examples/austria-correction/README.md)。
+每个引擎都应通过三个页面的检查。试验台和历史更正页分别从本地 HTTP 和文件入口运行，历史更正页核对 7 组公开更正和 1 组合成时刻表，共 24 次比较。奥地利赛果页使用本地 HTTP，核对补回的 11 场比赛和 4 个地点，并拒绝被替换的快照。该页默认从固定的上游提交读取原表。临时网络错误或服务器异常时会重试一次，摘要不匹配时直接停止。CI 在临时目录用 `python3 scripts/benchmark_public.py --prepare-only --download --cache DIR` 检查两份文件，浏览器再验证一次摘要，并模拟首次 HTTP 503、断网、错选和恢复。离线测试可用 `node tests/browser/austria.mjs --cache DIR`，见[缓存准备](../examples/austria-correction/README.md)。
 
 不指定 `MF_BROWSER` 时使用本机 Chrome。WebKit 设置浏览器离线时连本地文件也会拒绝，因此本地页面检查改用拦截 HTTP 和 HTTPS 请求来隔离网络。桌面浏览器引擎和移动视口的结果只覆盖这些实验条件，不能替代真机测试。

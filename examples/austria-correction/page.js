@@ -19,9 +19,19 @@ async function inputs() {
   try {
     return await Promise.all(snapshots.map(async spec => {
       const url = 'https://raw.githubusercontent.com/martj42/international_results/' + spec.commit + '/results.csv';
-      const response = await fetch(url, {signal:controller.signal, credentials:'omit', referrerPolicy:'no-referrer'});
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      return response.arrayBuffer();
+      const options = {signal:controller.signal, credentials:'omit', referrerPolicy:'no-referrer'};
+      async function read() {
+        const response = await fetch(url, options);
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.arrayBuffer();
+      }
+      try {
+        return await read();
+      } catch (error) {
+        if (controller.signal.aborted || /^HTTP 4/.test(error.message)) throw error;
+        await new Promise(resolve => setTimeout(resolve, 500));
+        return read();
+      }
     }));
   } catch {
     controller.abort();

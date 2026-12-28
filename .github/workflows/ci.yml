@@ -653,7 +653,8 @@ jobs:
           python scripts/build_austria_replay.py
           python scripts/build_corrections.py
           node tests/browser/trial.mjs
-          node tests/browser/austria.mjs
+          python scripts/benchmark_public.py --prepare-only --download --cache "$RUNNER_TEMP/austria"
+          node tests/browser/austria.mjs --cache "$RUNNER_TEMP/austria"
           node tests/browser/corrections.mjs
   action-bundle:
     runs-on: ubuntu-latest

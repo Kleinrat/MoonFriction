@@ -26,12 +26,17 @@ try {
   page.setDefaultTimeout(90000);
   const url = 'http://127.0.0.1:' + server.address().port;
   let offline = false;
+  let interrupted = false;
   const requested = [];
   await page.route('https://raw.githubusercontent.com/**', async route => {
     const source = route.request().url();
     requested.push(source);
     if (offline || !urls.includes(source)) return route.abort();
     if (!cache) return route.continue();
+    if (!interrupted && source === urls[0]) {
+      interrupted = true;
+      return route.fulfill({status:503, headers:{'access-control-allow-origin':'*'}});
+    }
     return route.fulfill({path:join(cache, source === urls[0] ? 'before.csv' : 'after.csv'),
                           headers:{'access-control-allow-origin':'*'}});
   });
@@ -52,7 +57,11 @@ try {
   await page.getByRole('button',{name:'运行复验'}).click();
   await page.locator('#status').filter({hasText:/复验通过|复验失败/}).waitFor();
   assert.match(await page.locator('#status').innerText(),/^复验通过/);
-  assert.deepEqual(requested.sort(), [...urls].sort());
+  assert.deepEqual([...new Set(requested)].sort(), [...urls].sort());
+  if (cache) {
+    assert.equal(interrupted, true);
+    assert.deepEqual(requested.slice().sort(), [...urls, urls[0]].sort());
+  }
   assert.equal(await page.locator('#games tr').count(),11);
   assert.equal(await page.locator('#venues tr').count(),4);
   assert.match(await page.locator('#total').innerText(),/41,865 → 41,876/);

@@ -185,11 +185,15 @@ def austria_csv(cache, side, expected, download):
         if not download:
             raise SystemExit(f'Missing {path}. Use --download --cache DIR once online or provide '
                              f'before.csv and after.csv from examples/austria-correction/README.md')
-        try:
-            with urlopen(url, timeout=45) as response:
-                data = response.read(4 * 1024 * 1024)
-        except OSError as error:
-            raise SystemExit(f'Cannot fetch {url}: {error}. Supply the verified files with --cache DIR.') from error
+        for attempt in range(3):
+            try:
+                with urlopen(url, timeout=45) as response:
+                    data = response.read(4 * 1024 * 1024)
+                break
+            except OSError as error:
+                if attempt == 2 or getattr(error, "code", 500) < 500:
+                    raise SystemExit(f'Cannot fetch {url}: {error}. Supply the verified files with --cache DIR.') from error
+                time.sleep(2 ** attempt)
     require(hashlib.sha256(data).hexdigest() == expected, f'Austria {side} checksum mismatch: {path}')
     if not cached:
         cache.mkdir(parents=True, exist_ok=True)
@@ -437,16 +441,25 @@ def main():
                         help='Austria before.csv and after.csv (default MF_AUSTRIA_CACHE or work/austria-cache)')
     parser.add_argument('--download', action='store_true',
                         help='fetch missing Austria CSVs from two fixed upstream commits and verify before caching')
+    parser.add_argument('--prepare-only', action='store_true',
+                        help='check and optionally cache the two input files without running the benchmark')
     parser.add_argument('--cli', type=Path, default=ROOT/'scripts/cli.mjs')
     parser.add_argument('--report', type=Path, help='write JSON evidence to this file (stdout by default)')
     parser.add_argument('--mbta-archives', type=Path, help='optional directory with the five pinned MBTA ZIP files; never downloads')
     args = parser.parse_args()
     require(__debug__, 'do not run with python -O; imported independent oracles use assertions')
     require(sys.version_info >= (3,9), 'Python 3.9+ required')
+    manifest = json.loads(FIXTURES.read_text(encoding='utf-8'))
+    if args.prepare_only:
+        if args.report or args.mbta_archives:
+            parser.error('--prepare-only cannot write reports or compare transit feeds')
+        for side in ('before', 'after'):
+            data = austria_csv(args.cache, side, manifest['austria'][side+'_sha256'], args.download)
+            print(side, len(data), hashlib.sha256(data).hexdigest())
+        return
     node = subprocess.check_output(['node','--version'], encoding='utf-8').strip()
     require(int(node[1:].split('.')[0])>=24, 'Node.js 24+ required')
     require(args.cli.is_file(), f'CLI missing: {args.cli}')
-    manifest = json.loads(FIXTURES.read_text(encoding='utf-8'))
     started = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix='moonfriction-public-') as directory:
         work = Path(directory)

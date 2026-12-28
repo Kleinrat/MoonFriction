@@ -23,7 +23,7 @@ fn enum_member_matches(cell : Cell, field : Field) -> Bool {
     (SpecialNumber(token), Number) => ["NaN", "INF", "-INF"].contains(token)
     (TemporalValue(raw), Date | Time | DateTime | Year | YearMonth) =>
       temporal_domain_allows(field.format, raw) &&
-      is_canonical_temporal(kind_label(kind), raw)
+      is_canonical_temporal(kind_label(kind), raw, format=field.format)
     (TemporalValue(raw), Duration) => cast_duration(raw) is Ok(_)
     (StructuredValue(raw), GeoPoint) => {
       let value = @json.parse(raw) catch { _ => return false }

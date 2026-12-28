@@ -92,7 +92,10 @@ def package(work, dest, registry):
     output = dest / f"MoonFriction-{release}-native-{label}.zip"
     files = {name: binary, "README.md": sources["native/README.md"], "LICENSE": sources["LICENSE"],
              "NOTICE.md": sources["NOTICE.md"], "notices/Go-LICENSE": sources["third_party/go-LICENSE"],
-             "notices/Unicode-LICENSE": sources["third_party/unicode/LICENSE"]}
+             "notices/Unicode-LICENSE": sources["third_party/unicode/LICENSE"],
+             "notices/simdutf-LICENSE": sources["third_party/simdutf-LICENSE"]}
+    for doc in ("docs/DATA-SOURCES.md", "docs/SOFTWARE-NOTICES.md", "examples/pair-audit/README.md"):
+        files[doc] = sources[doc]
     for key in ("LICENSE", "NOTICE"):
         files["notices/moonbit-core-" + key] = sources["action/notices/moonbit-core-" + key]
     for dep in DEPENDENCIES:

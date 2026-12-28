@@ -46,6 +46,65 @@ test "the geopoint JSON formats check preserved decimal literals" {
 }
 
 ///|
+test "TopoJSON arc references require a containing topology and exact integer indexes" {
+  let schema = parse_table_schema(
+    (
+      #|{"fields":[{"name":"path","type":"geojson","format":"topojson"}]}
+    ),
+  ).unwrap()
+  fn topology(index : String) -> String {
+    "{\"type\":\"Topology\",\"objects\":{\"line\":{\"type\":\"LineString\",\"arcs\":[" +
+    index +
+    "]}},\"arcs\":[[[0,0],[1,1]]]}"
+  }
+  let line =
+    #|{"type":"LineString","arcs":[42]}
+  let rows = [
+    [topology("0")],
+    [topology("-1")],
+    [line],
+    [topology("42")],
+    [topology("1")],
+    [topology("-2")],
+    [topology("1e-5000")],
+    [topology("-0.999999999999999999999999")],
+    [topology("-1.0000000000000000000001")],
+    [topology("-100e-2")],
+  ]
+  let result = schema.validate("a", ["path"], rows)
+  assert_eq(result.errors.map(e => e.row), [3, 4, 5, 6, 7, 8, 9])
+  assert_true(result.errors.all(e => e.code == "type"))
+  assert_eq(result.table.rows[1], result.table.rows[9])
+  let text = "[" + rows.map(row => "[" + row[0] + "]").join(",") + "]"
+  let input = input_from_json("a", text).unwrap()
+  let inline = schema.validate_json("a", input)
+  assert_eq(inline.errors.map(e => e.row), result.errors.map(e => e.row))
+  assert_eq(inline.table.rows, result.table.rows)
+}
+
+///|
+test "TopoJSON quantized coordinates keep exact signed 32 bit limits" {
+  let template =
+    #|{"type":"Topology","transform":{"scale":[1,1],"translate":[0,0]},"objects":{"p":{"type":"Point","coordinates":[X,0]}},"arcs":[]}
+  for
+    (raw, valid) in [
+      ("2147483647", true),
+      ("-2147483648", true),
+      ("2147483648", false),
+      ("-2147483649", false),
+      ("2147483647.0000000001", false),
+      ("-2147483648.0000000001", false),
+      ("1e-5000", false),
+    ] {
+    let value = @json.parse(
+      template.replace_all(old="X", new=raw),
+      preserve_number_repr=true,
+    )
+    assert_eq(topojson_cell(value) is Ok(_), valid)
+  }
+}
+
+///|
 test "GeoJSON rejects conflicting definition members without outlawing extensions" {
   fn valid(raw : String) -> Bool {
     let value = @json.parse(raw, preserve_number_repr=true) catch {

@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 
 const file = resolve(process.argv[2] || 'work/trial/corrections/index.html');
 const pageBytes=await readFile(file);
-const expected=JSON.parse(await readFile('docs/benchmarks/corrections-0.37.0.json','utf8')).cases;
+const expected=JSON.parse(await readFile('docs/benchmarks/corrections-0.45.2.json','utf8')).cases;
 const server=createServer((req,res)=>res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(pageBytes));
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const browser=await launch();
@@ -27,10 +27,11 @@ try {
     await p.goto(url);
     assert.deepEqual(errors,[]);
     assert.equal(await p.locator('#list button').count(),8);
+    assert.match(await p.textContent('#status'),/7 组公开更正和 1 组合成时刻表/);
     async function run(button) {
       const start=Date.now();
       await p.click(button);
-      // Each real case gets a bounded time to advance. A stalled case
+      // Each case gets a bounded time to advance. A stalled case
       // includes its name and page errors in the CI log.
       let status;
       for (let i=0;i<=expected.length;i++) {
@@ -48,8 +49,24 @@ try {
       }
       assert.fail('Unexpected progress after final case: '+status);
     }
+    await p.locator('#list button').nth(1).click();
+    assert.match(await p.textContent('#title'),/合成时刻表/);
+    assert.match(await p.textContent('#source'),/历史背景/);
+    assert.doesNotMatch(await p.textContent('#source'),/原件|undefined/);
+    assert.equal(await p.locator('#source > a').count(),1);
     await run('#one');
     assert.match(await p.textContent('#status'),/1 \/ 8/);
+    const [single]=await Promise.all([p.waitForEvent('download'),p.click('#download')]);
+    const demo=JSON.parse(await readFile(await single.path()));
+    assert.equal(demo.kind,'synthetic');
+    assert.equal(demo.cases[0].kind,'synthetic');
+    assert.deepEqual(demo.cases[0].comparison.removed.map(r=>r.key),['10','20','30'].map(k=>['SIM-RIVER',k]));
+    assert.equal(demo.cases[0].comparison.unchanged,3);
+    await p.locator('#list button').first().click();
+    assert.equal(await p.locator('#source > a').count(),3);
+    await run('#one');
+    assert.match(await p.textContent('#status'),/2 \/ 8.*6 次比较/);
+    assert.equal(await p.locator('#stage tbody tr').count(),182);
     await run('#run');
     assert.deepEqual(errors,[]);
     assert.match(await p.textContent('#status'),/8 \/ 8.*24/);
@@ -64,13 +81,23 @@ try {
     if (process.env.MF_SCREENSHOT) await p.screenshot({path:process.env.MF_SCREENSHOT+(offline?'mobile':'desktop')+'.png'});
     const [download]=await Promise.all([p.waitForEvent('download'),p.click('#download')]);
     const raw=await readFile(await download.path());
-    const actual=JSON.parse(raw).cases;
+    const report=JSON.parse(raw), actual=report.cases;
+    assert.equal(report.kind,'mixed');
+    assert.equal(actual.filter(a=>a.kind==='retrospective').length,7);
+    assert.deepEqual(actual.filter(a=>a.kind==='synthetic').map(a=>a.id),['timetable']);
     assert.equal(actual.length,expected.length);
     for (const [i,a] of actual.entries()) {
       const b=expected[i], r=a.comparison;
       for (const k of ['added','removed','changed']) r[k].sort((x,y)=>JSON.stringify(x.key)<JSON.stringify(y.key)?-1:1);
       for (const x of r.changed) x.fields.sort((x,y)=>x.field<y.field?-1:1);
       assert.equal(a.id,b.id);
+      assert.equal(a.kind,b.kind);
+      assert.equal(a.metadata.license,b.license);
+      if (a.id === 'transit') {
+        assert.match(a.metadata.license,/Trainline EU Stations/);
+        assert(a.metadata.license.includes('https://opendatacommons.org/licenses/odbl/1-0/'));
+        assert(a.metadata.license.includes('/examples/corrections/transit'));
+      }
       assert.deepEqual(a.verified,['forward','reverse','corrected_control']);
       assert.deepEqual(a.projected_sha256,[b.before_sha256,b.after_sha256]);
       assert.deepEqual(r,b.comparison,a.id);

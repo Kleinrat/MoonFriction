@@ -106,7 +106,7 @@ test "Unicode literals match date, time and datetime without changing the calend
     normalize_temporal_format(
       "datetime", "2024年02月29日11时05分", "%Y年%m月%d日%H时%M分",
     ),
-    Ok("2024-02-29T11:05:00Z"),
+    Ok("2024-02-29T11:05:00"),
   )
   for value in ["2023年02月29日", "2024年02月29号", "2024年02月29"] {
     assert_true(
@@ -149,7 +149,7 @@ test "strptime %I accepts one space before a single ASCII hour digit" {
     normalize_temporal_format(
       "datetime", "2024年02月29日[ 9:30 PM]", "%Y年%m月%d日[%I:%M %p]",
     ),
-    Ok("2024-02-29T21:30:00Z"),
+    Ok("2024-02-29T21:30:00"),
   )
   for
     raw in [
@@ -202,7 +202,7 @@ test "custom datetime offset formats normalize to UTC" {
     normalize_temporal_format(
       "datetime", "2024-01-01 00:00:00", "%Y-%m-%d %H:%M:%S",
     ),
-    Ok("2024-01-01T00:00:00Z"),
+    Ok("2024-01-01T00:00:00"),
   )
   assert_true(
     normalize_temporal_format(
@@ -338,7 +338,7 @@ test "any dates recognize English ordinal days with a month name and full year" 
 }
 
 ///|
-test "any clocks accept standalone AM and PM without guessing datetime zones" {
+test "any clocks accept standalone AM and PM" {
   for
     (raw, expected) in [
       ("3:00 am", "03:00:00"),
@@ -358,10 +358,163 @@ test "any clocks accept standalone AM and PM without guessing datetime zones" {
     ] {
     assert_true(normalize_temporal_format("time", raw, "any") is Err(_))
   }
-  for raw in ["10th Jan 1969 9 am", "2014-01-01T06:00:00"] {
-    assert_true(normalize_temporal_format("datetime", raw, "any") is Err(_))
+}
+
+///|
+test "any local datetimes keep the full clock without relaxing the UTC default" {
+  for
+    (raw, expected) in [
+      ("10th Jan 1969 9 am", "1969-01-10T09:00:00"),
+      ("2014-01-01T06:00:00", "2014-01-01T06:00:00"),
+      ("29th February 2024 12 am", "2024-02-29T00:00:00"),
+      ("February 29th, 2024 12:30PM", "2024-02-29T12:30:00"),
+      ("29 Feb 2024 9:01:02.123456 pm", "2024-02-29T21:01:02.123456"),
+      ("2024-02-29 00:00:00", "2024-02-29T00:00:00"),
+      ("9999-12-31T23:59:59.0000000010", "9999-12-31T23:59:59.000000001"),
+    ] {
+    assert_eq(normalize_temporal_format("datetime", raw, "any"), Ok(expected))
     assert_true(normalize_temporal_format("datetime", raw, "default") is Err(_))
   }
+  for
+    raw in [
+      "29th February 2023 9 am", "31st Apr 2024 12 pm", "11st May 2024 9 am", "29 Feb 2024 13 pm",
+      "29 Feb 2024 0 am", "29 Feb 2024 pm", "9 am", "01/02/2024 9 am", "2023-02-29 00:00:00",
+      "2016-12-31T23:59:60", "2023-02-29T00:00:00", "2024-01-01T24:00:00", "2024-01-01T12:00:00.",
+      "2024-01-01T12:00:00+24:00", "2024-01-01T12:00:00Zextra",
+    ] {
+    assert_true(normalize_temporal_format("datetime", raw, "any") is Err(_))
+  }
+}
+
+///|
+test "explicit datetime formats distinguish zone directives from literals" {
+  for
+    (raw, fmt, expected) in [
+      ("21/11/06 16:30", "%d/%m/%y %H:%M", "2006-11-21T16:30:00"),
+      ("29/02/24 16:30", "%d/%m/%y %H:%M", "2024-02-29T16:30:00"),
+      ("2024-02-29 16:30Z", "%F %RZ", "2024-02-29T16:30:00"),
+      ("2024-02-29 16:30%z", "%F %R%%z", "2024-02-29T16:30:00"),
+      ("2024-02-29 16:30 UTC", "%F %R %Z", "2024-02-29T16:30:00Z"),
+      ("2024-03-01 00:30+0800", "%F %R%z", "2024-02-29T16:30:00Z"),
+    ] {
+    assert_eq(normalize_temporal_format("datetime", raw, fmt), Ok(expected))
+    assert_true(is_canonical_temporal("datetime", expected, format=fmt))
+  }
+  assert_true(
+    normalize_temporal_format("datetime", "29/02/23 16:30", "%d/%m/%y %H:%M")
+    is Err(_),
+  )
+}
+
+///|
+test "local datetime bounds and enums compare full fractions and reject UTC guesses" {
+  let earlier = "2024-02-29T16:30:00.000000001"
+  let later = "2024-02-29T16:30:00.000000002"
+  assert_eq(temporal_order("datetime", earlier, later), Some(-1))
+  assert_eq(temporal_order("datetime", later, earlier), Some(1))
+  assert_eq(temporal_order("datetime", earlier, earlier + "Z"), None)
+  assert_eq(temporal_order("datetime", later + "Z", earlier), None)
+  assert_true(compare_temporal("datetime", earlier, earlier + "Z") != 0)
+  let text =
+    #|{"fields":[{"name":"t","type":"datetime","format":"any",
+    #|"constraints":{"minimum":"2024-02-29T16:30:00.000000001","maximum":"2024-02-29T16:30:00.000000002",
+    #|"enum":["2024-02-29T16:30:00.000000001","2024-02-29T16:30:00.000000002"]}}]}
+  let schema = parse_table_schema(text).unwrap()
+  let report = schema.validate("times", ["t"], [
+    [earlier],
+    [later],
+    ["2024-02-29T16:30:00"],
+    ["2024-02-29T16:30:00.000000003"],
+    [earlier + "Z"],
+  ])
+  assert_eq(report.errors.map(e => (e.row, e.code)), [
+    (3, "enum"),
+    (3, "minimum"),
+    (4, "enum"),
+    (4, "maximum"),
+    (5, "enum"),
+    (5, "minimum"),
+    (5, "maximum"),
+  ])
+  let pattern =
+    #|{"fields":[{"name":"t","type":"datetime","format":"%d/%m/%y %H:%M",
+    #|"constraints":{"minimum":"2006-11-21T16:30:00","maximum":"21/11/06 16:30","enum":["21/11/06 16:30"]}}]}
+  let custom = parse_table_schema(pattern).unwrap()
+  assert_true(custom.validate("times", ["t"], [["21/11/06 16:30"]]).valid())
+  assert_true(
+    parse_table_schema(pattern.replaced("16:30:00", "16:30:00Z")) is Err(_),
+  )
+  let wrong = { ..field("t", DateTime), temporal_minimum: Some(earlier), }
+  assert_eq(
+    validate_table("times", [wrong], ["t"], []).errors[0].code,
+    "schema",
+  )
+}
+
+///|
+test "datetime bounds of different zone kinds contradict even on empty input" {
+  let text =
+    #|{"fields":[{"name":"t","type":"datetime","format":"any",
+    #|"constraints":{"minimum":"2024-02-29T01:00:00","maximum":"2024-02-29T03:00:00"}}]}
+  for time in ["01:00:00", "03:00:00"] {
+    let errors = parse_table_schema(text.replaced(time, time + "Z")).unwrap_err()
+    assert_true(errors.any(e => e.code == "descriptor" && e.field == "t"))
+  }
+  let unzoned = parse_table_schema(text).unwrap()
+  let utc = parse_table_schema(text.replace_all(old=":00:00", new=":00:00Z")).unwrap()
+  let rows = [["2024-02-29T02:00:00"], ["2024-02-29T04:00:00+02:00"]]
+  assert_eq(
+    utc.validate("times", ["t"], rows).errors.map(e => (e.row, e.code)),
+    [(1, "minimum"), (1, "maximum")],
+  )
+  let changes = diff_table_schemas(unzoned, utc)
+  assert_eq(changes.map(c => (c.rule, c.impact)), [
+    ("minimum", "review"),
+    ("maximum", "review"),
+  ])
+  for minimum in ["2024-02-29T01:00:00", "invalid"] {
+    let wrong = { ..utc.fields[0], temporal_minimum: Some(minimum), }
+    assert_eq(
+      validate_table("times", [wrong], ["t"], []).errors[0].code,
+      "schema",
+    )
+  }
+}
+
+///|
+test "local and UTC datetime keys remain distinct across rows and resources" {
+  let text =
+    #|{"resources":[{"name":"calendar","path":"c.csv","schema":{"fields":[
+    #|{"name":"t","type":"datetime","format":"%d/%m/%y %H:%M"}],"primaryKey":"t"}},
+    #|{"name":"observations","path":"o.csv","schema":{"fields":[
+    #|{"name":"t","type":"datetime","format":"any","constraints":{"unique":true}}],
+    #|"foreignKeys":[{"fields":"t","reference":{"resource":"calendar","fields":"t"}}]}}]}
+  let d = parse_descriptor(text).unwrap()
+  let input : Array[InputTable] = [
+    { name: "calendar", header: ["t"], rows: [["21/11/06 16:30"]], },
+    {
+      name: "observations",
+      header: ["t"],
+      rows: [["2006-11-21T16:30:00"], ["2006-11-21T16:30:00Z"]],
+    },
+  ]
+  let report = validate_package(d, input)
+  assert_eq(report.errors.map(e => (e.row, e.code)), [(2, "foreign-key")])
+  let schema = parse_table_schema(
+    (
+      #|{"fields":[{"name":"t","type":"datetime","format":"any","constraints":{"unique":true}}]}
+    ),
+  ).unwrap()
+  let json = input_from_json(
+    "t",
+    (
+      #|[["2006-11-21T16:30:00"],["2006-11-21T16:30:00Z"],["21st November 2006 4:30 pm"],["2006-11-21T17:30:00+01:00"]]
+    ),
+  ).unwrap()
+  assert_eq(schema.validate_json("t", json).errors.map(e => (e.row, e.code)), [
+    (3, "unique"),
+    (4, "unique"),
+  ])
 }
 
 ///|
@@ -608,7 +761,7 @@ test "fractional digits leave space for a literal, calendar or offset suffix" {
     normalize_temporal_format(
       "datetime", "12:34:56.120240229", "%H:%M:%S.%f%Y%m%d",
     ),
-    Ok("2402-02-09T12:34:56.12Z"),
+    Ok("2402-02-09T12:34:56.12"),
   )
   assert_eq(
     normalize_temporal_format("time", "12:34:56.0001200", "%H:%M:%S.%f0"),
@@ -645,9 +798,9 @@ test "explicit patterns use missing components, Unicode decimal positions and AS
         "date", "𝟚𝟘𝟚𝟜年02月2９日", "%Y年%m月%d日", "2024-02-29",
       ),
       (
-        "datetime", "aT ٢٠٢٤年02月", "At %Y年%m月", "2024-02-01T00:00:00Z",
+        "datetime", "aT ٢٠٢٤年02月", "At %Y年%m月", "2024-02-01T00:00:00",
       ),
-      ("datetime", "12", "%I", "1900-01-01T00:00:00Z"),
+      ("datetime", "12", "%I", "1900-01-01T00:00:00"),
       ("time", "٥:0７", "%M:%S", "00:05:07"),
       ("time", "11", "%I", "11:00:00"),
     ] {

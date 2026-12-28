@@ -122,6 +122,12 @@ fn normalize_physical_number(
   raw : String,
   format : NumericFormat,
 ) -> Result[String, String] {
+  // Trim before grouping. A declared decimal mark takes precedence:
+  // with decimalChar = " ", " 5" represents a fraction.
+  let raw = match format.decimal {
+    " " | "\t" | "\r" | "\n" => raw
+    _ => trim_numeric_padding(raw)
+  }
   let chars = raw.to_array()
   let decimal = format.decimal.to_array()[0]
   let group = format.group.map(value => value.to_array()[0])

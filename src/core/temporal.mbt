@@ -396,7 +396,7 @@ pub fn normalize_temporal(
       Ok(format_date(year, month, day))
     }
     "time" => normalize_iso_time(raw, for_key=false)
-    "datetime" => normalize_iso_datetime(raw, assume_utc=false)
+    "datetime" => normalize_iso_datetime(raw, RequireZone)
     "year" => normalize_calendar_period(raw, false)
     "yearmonth" => normalize_calendar_period(raw, true)
     _ => Err("Unsupported temporal type: " + type_name)
@@ -404,17 +404,24 @@ pub fn normalize_temporal(
 }
 
 ///|
+priv enum MissingDatetimeZone {
+  RequireZone
+  AssumeUTC
+  KeepLocal
+}
+
+///|
 fn normalize_iso_datetime(
   raw : String,
-  assume_utc~ : Bool,
+  missing_zone : MissingDatetimeZone,
 ) -> Result[String, String] {
-  if raw.length() < (if assume_utc { 19 } else { 20 }) ||
+  if raw.length() < (if missing_zone is RequireZone { 20 } else { 19 }) ||
     !expect_char(raw, 10, 'T') {
     return Err(
-      if assume_utc {
-        "Expected datetime as YYYY-MM-DDThh:mm:ss with optional Z or ±HH:MM"
-      } else {
+      if missing_zone is RequireZone {
         "Expected datetime as YYYY-MM-DDThh:mm:ssZ or ±HH:MM"
+      } else {
+        "Expected datetime as YYYY-MM-DDThh:mm:ss with optional Z or ±HH:MM"
       },
     )
   }
@@ -427,7 +434,17 @@ fn normalize_iso_datetime(
     Ok(value) => value
     Err(message) => return Err(message)
   }
-  let offset = if assume_utc && time_end == raw.length() {
+  if time_end == raw.length() && missing_zone is KeepLocal {
+    if second == 60 {
+      return Err("A leap second requires a known UTC instant")
+    }
+    return Ok(
+      format_date(year, month, day) +
+      "T" +
+      format_time_fraction(hour, minute, second, fraction),
+    )
+  }
+  let offset = if time_end == raw.length() && missing_zone is AssumeUTC {
     0
   } else {
     match parse_offset_at(raw, time_end) {
@@ -572,7 +589,27 @@ fn canonical_time_parts(
 }
 
 ///|
-fn is_canonical_temporal(kind : String, raw : String) -> Bool {
+// Only "any" can yield both kinds of datetime. A literal %%z is text.
+fn datetime_key_matches_format(format : String, value : String) -> Bool {
+  if format == "any" {
+    return true
+  }
+  let zoned = format == "default" ||
+    format == "x-moonfriction-assume-utc" ||
+    format.split("%%").any(part => part.contains("%z") || part.contains("%Z"))
+  value.has_suffix("Z") == zoned
+}
+
+///|
+fn is_canonical_temporal(
+  kind : String,
+  raw : String,
+  format~ : String = "default",
+) -> Bool {
+  if kind == "datetime" {
+    return datetime_key_matches_format(format, raw) &&
+      normalize_iso_datetime(raw, KeepLocal) == Ok(raw)
+  }
   if kind == "time" && canonical_time_parts(raw) is Some((h, m, s, f, z)) {
     canonical_zoned_time(h, m, s, f, z) == raw ||
     (z.1 == 0 && z.0 % 60 == 0 && iso_clock(h, m, s, f, z.0) == raw)
@@ -707,10 +744,19 @@ fn compare_calendar_period(left : String, right : String) -> Int32 {
 }
 
 ///|
-/// Compare normalized values. Local and offset-aware times are incomparable.
+/// Compare normalized values. Local and offset-aware times or datetimes
+/// are incomparable.
 /// None also denotes a local and zoned period whose order
 /// depends on the unknown local offset (XML Schema Part 2 §3.2.7.4).
 pub fn temporal_order(kind : String, left : String, right : String) -> Int32? {
+  if kind == "datetime" &&
+    (
+      left.length() < 19 ||
+      right.length() < 19 ||
+      left.has_suffix("Z") != right.has_suffix("Z")
+    ) {
+    return None
+  }
   if kind == "time" {
     return match (canonical_time_key(left), canonical_time_key(right)) {
       (Some((a, x)), Some((b, y))) =>
@@ -762,10 +808,11 @@ pub fn temporal_order(kind : String, left : String, right : String) -> Int32? {
 }
 
 ///|
-/// Compare two values that were already returned by `normalize_temporal`.
+/// Compare two normalized values.
 /// Dates use chronological lexicographic order. Years compare as signed
 /// magnitudes and clocks compare the second prefix before the fraction.
-/// For incomparable periods this legacy sort function breaks ties lexically.
+/// This legacy sort function groups local datetimes before UTC datetimes
+/// and breaks ties lexically for incomparable periods.
 /// Use temporal_order for constraints or comparisons that must expose incomparability.
 pub fn compare_temporal(
   type_name : String,
@@ -777,14 +824,20 @@ pub fn compare_temporal(
       temporal_order("time", left, right).unwrap_or_else(fn() {
         compare_strings(left, right)
       })
-    "datetime" =>
+    "datetime" => {
+      let zoned = left.has_suffix("Z")
+      if zoned != right.has_suffix("Z") {
+        return if zoned { 1 } else { -1 }
+      }
+      let suffix = if zoned { 1 } else { 0 }
       compare_with_fraction(
         left,
         right,
         19,
-        left.length() - 1,
-        right.length() - 1,
+        left.length() - suffix,
+        right.length() - suffix,
       )
+    }
     "year" | "yearmonth" =>
       temporal_order(type_name, left, right).unwrap_or_else(fn() {
         compare_strings(left, right)
@@ -796,6 +849,15 @@ pub fn compare_temporal(
 ///|
 fn temporal_kind(kind : FieldType) -> Bool {
   kind is (Date | Time | DateTime | Year | YearMonth)
+}
+
+///|
+// No datetime can satisfy a local bound and a UTC bound at the same time.
+fn temporal_bounds_conflict(kind : FieldType, lo : String, hi : String) -> Bool {
+  match temporal_order(kind_label(kind), lo, hi) {
+    Some(order) => order > 0
+    None => kind == DateTime
+  }
 }
 
 ///|
@@ -818,6 +880,10 @@ fn temporal_bound(
       // canonical literals so a descriptor can change its wire format safely.
       match temporal_cell_key(kind, raw, format) {
         Ok(value) => Ok(TemporalValue(value))
+        Err(_) if kind is DateTime =>
+          normalize_iso_datetime(raw, KeepLocal).map(value => {
+            TemporalValue(value)
+          })
         Err(_) if kind is Time &&
           format.split("%%").any(part => part.contains("%z")) =>
           if canonical_time_parts(raw) is Some(_) &&
@@ -832,9 +898,9 @@ fn temporal_bound(
       }
     _ => cast_json_cell(value, kind, [])
   }
-  // Canonical fallback and native JSON numbers must still obey a
-  // narrower year domain than the default XSD calendar period.
+  // A canonical fallback must be comparable to the actual field values.
   if parsed is Ok(TemporalValue(normalized)) &&
+    (kind != DateTime || datetime_key_matches_format(format, normalized)) &&
     temporal_domain_allows(format, normalized) {
     Some(normalized)
   } else {

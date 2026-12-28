@@ -255,8 +255,123 @@ test "declared numeric separators and strict inputs are never trimmed as units" 
     assert_true(normalize_physical_number(raw, strict) is Err(_))
   }
   for kind in [Number, Integer] {
-    assert_true(cast_cell(" 01 ", kind, []) is Err(_))
+    for raw in ["$01", "01%", " 0 1 ", "1\t2", "\r\n ", "\u00A01\u00A0"] {
+      assert_true(cast_cell(raw, kind, [""]) is Err(_))
+    }
   }
+}
+
+///|
+test "integer and number ignore XML boundary whitespace after exact missing checks" {
+  assert_eq(cast_cell(" 01 ", Text, []), Ok(TextValue(" 01 ")))
+  for kind in [Integer, Number] {
+    let one : Cell = if kind == Integer {
+      IntegerValue(1L)
+    } else {
+      NumberValue(1.0)
+    }
+    for raw in [" 01 ", "\r+1\n", "\t１ ", "\n\t1\r\n"] {
+      assert_eq(cast_cell(raw, kind, ["1"]), Ok(one))
+      assert_eq(cast_json_cell(Json::string(raw), kind, ["1"]), Ok(one))
+      assert_eq(cast_cell(raw, kind, [raw]), Ok(Missing))
+    }
+    let schema = parse_table_schema(
+      "{\"fields\":[{\"name\":\"v\",\"type\":\"\{kind_label(kind)}\",\"bareNumber\":true,\"constraints\":{\"minimum\":\" 1\",\"enum\":[\"1 \"],\"unique\":true}}]}",
+    ).unwrap()
+    let rows = [[" 01 "], ["1"], ["\t0\r"], [" 1 0 "], [" "], [""]]
+    let result = schema.validate("a", ["v"], rows)
+    assert_eq(result.table.rows[0][0], one)
+    assert_eq(result.errors.map(e => (e.code, e.row)), [
+      ("unique", 2),
+      ("enum", 3),
+      ("minimum", 3),
+      ("type", 4),
+      ("type", 5),
+    ])
+    let json = input_from_json("a", @json.to_json(rows).stringify()).unwrap()
+    assert_eq(schema.validate_json("a", json).errors, result.errors)
+    let stream = RowValidator::new("a", schema, ["v"]).unwrap()
+    for row in rows {
+      stream.feed(row)
+    }
+    assert_eq(stream.finish().errors, result.errors)
+  }
+}
+
+///|
+test "padded numeric keys agree across primary foreign and snapshot lookups" {
+  let schema = parse_table_schema(
+    (
+      #|{"fields":[{"name":"i","type":"integer"},{"name":"v","type":"number"}]}
+    ),
+  ).unwrap()
+  let header = ["i", "v"]
+  let padded = [" 01 ", "\t.5\r"]
+  let plain = ["1", "0.50"]
+  let reference = schema.validate("a", header, [padded])
+  let probes = schema.validate("b", header, [plain, [" 1 ", " 0.51"]])
+  assert_true(reference.valid() && probes.valid())
+  let both = schema.validate("a", header, [padded, plain]).table
+  assert_eq(validate_primary_key(both, header).map(e => (e.code, e.row)), [
+    ("primary-key-duplicate", 2),
+  ])
+  let index = ForeignKeyIndex::new(reference.table, header).unwrap()
+  assert_eq(index.validate(probes.table, header).map(e => (e.code, e.row)), [
+    ("foreign-key", 2),
+  ])
+  let descriptor = parse_mixed_descriptor(
+    (
+      #|{"resources":[{"name":"a","path":"a.csv","schema":{"fields":[{"name":"i","type":"integer"},{"name":"v","type":"number"}],"foreignKeys":[{"fields":["i","v"],"reference":{"resource":"","fields":["i","v"]}}]}}]}
+    ),
+  ).unwrap()
+  let plan = SnapshotPlan::new(descriptor, "a", header).unwrap()
+  let keys = []
+  for (reference, row) in [(true, padded), (false, plain)] {
+    plan.project(0, reference, row, [""], 1, (_, key) => keys.push(key), e => {
+      abort(e.message)
+    })
+  }
+  assert_eq(keys.length(), 2)
+  assert_eq(keys[0], keys[1])
+}
+
+///|
+test "numeric padding preserves explicit separators and exact magnitudes" {
+  assert_eq(
+    cast_cell("\t9223372036854775808 ", Integer, []),
+    cast_cell("9223372036854775808", Integer, []),
+  )
+  assert_eq(
+    cast_cell(" -.123456789012345678901E+2\n", Number, []),
+    cast_cell("-12.3456789012345678901", Number, []),
+  )
+  let grouped = parse_table_schema(
+    (
+      #|{"fields":[{"name":"v","type":"number","decimalChar":",","groupChar":" "}]}
+    ),
+  ).unwrap()
+  let report = grouped.validate("a", ["v"], [
+    [" 1 234,5 "],
+    ["1  234,5"],
+    ["123,4 5"],
+    [" 1,25E+2\t"],
+    [" 1,25E+ "],
+  ])
+  assert_eq(report.table.rows[0][0], NumberValue(1234.5))
+  assert_eq(report.table.rows[3][0], NumberValue(125.0))
+  assert_eq(report.errors.map(e => (e.code, e.row)), [
+    ("type", 2),
+    ("type", 3),
+    ("type", 5),
+  ])
+  let spaced = parse_table_schema(
+    (
+      #|{"fields":[{"name":"v","type":"number","decimalChar":" "}]}
+    ),
+  ).unwrap()
+  let decimals = spaced.validate("a", ["v"], [[" 5"], ["1 5"]])
+  assert_true(decimals.valid())
+  assert_eq(decimals.table.rows, [[NumberValue(0.5)], [NumberValue(1.5)]])
 }
 
 ///|

@@ -49,7 +49,8 @@ def dump(value):
     return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
 
 def build(version, out):
-    files = {"verify.py": runner}
+    files = {"verify.py": runner,
+             "LICENSE": (Path(__file__).resolve().parents[1] / "LICENSE").read_text(encoding="utf-8")}
     expected = {}
     def case(name, path="./data/./events.csv", fmt="%Y年%m月%d日", rows=("2024年02月29日",),
              constraints=None, errors=(), external=False, rename=()):

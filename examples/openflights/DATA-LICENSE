@@ -11,3 +11,9 @@ These data terms are separate from the MoonFriction software license.
 The original datasets, exact revisions, derivation and checksums are
 documented in README.md and replay.py. The fixture is historical research
 data, provided as-is; it must not be used for navigation.
+
+The complete derived tables and the script to regenerate them are
+available at no charge in the same directory, also published at
+https://github.com/Kleinrat/MoonFriction/tree/v0.45.2/examples/openflights
+The airport sources credited by OpenFlights include OurAirports and DAFIF.
+No airline or plane directory is included.

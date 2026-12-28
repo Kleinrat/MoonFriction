@@ -1,4 +1,4 @@
-"""Pack the real correction projections, MoonBit and independent SQLite into one offline page."""
+"""Pack historical and synthetic cases, MoonBit and independent SQLite into one offline page."""
 from base64 import b64encode
 from hashlib import sha256
 import html
@@ -9,7 +9,7 @@ from build_trial import digest
 from replay_corrections import CASES, LOCK, ROOT, SCOPE
 
 LABELS = {
-    "population": "人口统计 · 数值归零", "timetable": "列车时刻 · 删去五站",
+    "population": "人口统计 · 数值归零", "timetable": "合成时刻表 · 删去三站",
     "austria": "足球赛果 · 补回比赛", "trade": "原油出口 · 两项指标",
     "weather": "日均气温 · 小数截断", "geography": "行政区划 · 年份错用",
     "transit": "铁路车站 · 字段错列", "sports": "赛车积分 · 赛后更正",
@@ -40,15 +40,23 @@ def generate():
 
         meta = json.loads(checked("case.json", "metadata"))
         notice.append(meta["license"])
-        items.append(dict(id=name, label=LABELS[name], meta=meta,
+        if "license_sha256" in meta:
+            license_text = (folder/"DATA-LICENSE").read_bytes()
+            if sha256(license_text).hexdigest() != meta["license_sha256"]:
+                raise ValueError("Unverified data license: " + name)
+            notice.append(name + "/DATA-LICENSE\n" + license_text.decode("utf-8"))
+        if row["kind"] != meta.get("kind", "retrospective"):
+            raise ValueError("Wrong source type: " + name)
+        items.append(dict(id=name, kind=row["kind"], label=LABELS[name], meta=meta,
                           hashes=[row["before_sha256"], row["after_sha256"]], scope=SCOPE[name],
                           before=b64(checked("before.csv", "before")), after=b64(checked("after.csv", "after"))))
     if [item["id"] for item in items] != list(SCOPE):
         raise ValueError("Missing or reordered cases")
-    for file in [ROOT/"LICENSE", ROOT/"NOTICE.md", ROOT/"third_party/NyaCSV-APACHE-2.0.txt",
+    for file in [ROOT/"LICENSE", ROOT/"NOTICE.md", ROOT/"docs/SOFTWARE-NOTICES.md", ROOT/"docs/DATA-SOURCES.md",
+                 ROOT/"third_party/NyaCSV-APACHE-2.0.txt", ROOT/"third_party/emscripten-LICENSE", ROOT/"third_party/musl-COPYRIGHT",
                  ROOT/"third_party/unicode/LICENSE", ROOT/".mooncakes/moonbitstack/moonschema/LICENSE",
                  ROOT/"action/notices/moonbit-core-LICENSE", ROOT/"action/notices/moonbit-core-NOTICE",
-                 modules/"papaparse/LICENSE", modules/"sql.js/LICENSE"]:
+                 modules/"papaparse/LICENSE", modules/"sql.js/LICENSE", modules/"sql.js/AUTHORS"]:
         notice.append(file.parent.name + "/" + file.name + "\n" + file.read_text(encoding="utf8"))
     module = "data:text/javascript;base64,"
     app = (source/"app.mjs").read_text(encoding="utf8")

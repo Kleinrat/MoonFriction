@@ -1,3 +1,24 @@
+MoonFriction historical data source note
+
+Mart Jürisoo's international_results dataset, results.csv
+https://github.com/martj42/international_results
+
+The 2021 snapshots used for the full-table comparison are retrieved from
+the upstream repository or supplied locally by the user. This release does
+not include either CSV or its compressed copy.
+
+Before https://github.com/martj42/international_results/tree/3b7588c3890b28942c9bb96a422024d0ff0cf14d
+After  https://github.com/martj42/international_results/tree/dc0bf9bf4a1558b40d004c3418e5fdc186fa4b65
+
+These two commits predate the upstream LICENSE file. The repository added
+the Unlicense on 2022-04-13 and changed to CC0 on 2023-12-13.
+https://github.com/martj42/international_results/commit/49629246cff18c9cf3e47b16694d90666c0347fc
+https://github.com/martj42/international_results/commit/8b187434c2c147893729ceaff2cc1d7c5c18aa12
+
+The following license text documents the later CC0 version only. We have
+not established that it grants redistribution rights for the 2021 files.
+https://github.com/martj42/international_results/blob/8b187434c2c147893729ceaff2cc1d7c5c18aa12/LICENSE
+
 Creative Commons Legal Code
 
 CC0 1.0 Universal

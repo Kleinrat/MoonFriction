@@ -66,8 +66,24 @@ fn decimal_syntax(text : String) -> Bool {
 }
 
 ///|
+// XML Schema Part 2 §4.3.6. Whitespace inside a numeric token cannot
+// separate digits unless the field declares a corresponding separator.
+fn trim_numeric_padding(raw : String) -> String {
+  if raw.is_empty() ||
+    (
+      raw.code_unit_at(0).to_int() > 32 &&
+      raw.code_unit_at(raw.length() - 1).to_int() > 32
+    ) {
+    raw
+  } else {
+    raw.trim(chars=" \t\r\n").to_owned()
+  }
+}
+
+///|
 /// Convert text using the default format for the declared field type.
-/// Missing markers are matched exactly, before casting; whitespace is preserved.
+/// Match missing markers exactly before trimming XML boundary whitespace
+/// on integer and number fields. Text and any preserve their original input.
 pub fn cast_cell(
   raw : String,
   kind : FieldType,
@@ -94,7 +110,8 @@ pub fn cast_cell(
       }
       cast_structured(value, kind)
     }
-    Integer =>
+    Integer => {
+      let raw = trim_numeric_padding(raw)
       match cast_integer(raw) {
         Err(_) as err => {
           let folded = fold_decimal_digits(raw)
@@ -106,7 +123,9 @@ pub fn cast_cell(
         }
         value => value
       }
-    Number =>
+    }
+    Number => {
+      let raw = trim_numeric_padding(raw)
       match cast_decimal(raw) {
         Err(_) as err => {
           let folded = fold_decimal_digits(raw)
@@ -118,6 +137,7 @@ pub fn cast_cell(
         }
         value => value
       }
+    }
     Boolean =>
       match raw {
         "true" | "True" | "TRUE" | "1" => Ok(BooleanValue(true))

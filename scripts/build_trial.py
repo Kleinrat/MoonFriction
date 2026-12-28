@@ -59,7 +59,8 @@ def main(output):
     notices = ["IANA tzdb 2025b · zone1970.tab (public domain)\nhttps://data.iana.org/time-zones/releases/tzdata2025b.tar.gz"]
     core_dir = Path(os.environ.get("MOON_CORE_OVERRIDE") or
                     Path(os.environ.get("MOON_HOME", Path.home() / ".moon")) / "lib/core")
-    for file in [ROOT / "LICENSE", ROOT / "NOTICE.md", cycles / "NOTICE.md", cycles / "MoonRainflow-LICENSE.txt", ROOT / "third_party/NyaCSV-APACHE-2.0.txt",
+    for file in [ROOT / "LICENSE", ROOT / "NOTICE.md", ROOT / "docs/SOFTWARE-NOTICES.md",
+                 ROOT / "docs/DATA-SOURCES.md", cycles / "NOTICE.md", cycles / "MoonRainflow-LICENSE.txt", ROOT / "third_party/NyaCSV-APACHE-2.0.txt",
                  ROOT / ".mooncakes/moonbitstack/moonschema/LICENSE", ROOT / "third_party/unicode/LICENSE",
                  core_dir / "LICENSE", core_dir / "NOTICE"]:
         notices.append(file.name + "\n" + file.read_text(encoding="utf-8"))

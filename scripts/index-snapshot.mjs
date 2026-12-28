@@ -15,8 +15,17 @@ function contractJSON(value) {
 }
 
 // A snapshot certifies every target row as well as storing its projected keys.
-// These schemas could admit different target rows in 0.26.0.
-function validationVersion(schema) {
+function validationVersion(schema, encoding) {
+  // Unzoned datetime patterns used to synthesize UTC keys. Skip escaped
+  // percent signs: %%z is literal text, while %%%z includes an offset.
+  // Numeric padding and datetime "any" preserve all previously accepted keys.
+  const localPattern = f => f.type === 'datetime' && f.format &&
+    !['default','any'].includes(f.format) && !/%[zZ]/.test(f.format.replaceAll('%%',''));
+  // Rounded TopoJSON arc indexes or quantized positions could pass validation.
+  if (schema.fields.some(f => localPattern(f) ||
+    (f.type === 'geojson' && f.format === 'topojson'))) return 5;
+  // Older snapshots may have certified a UTF-16 shard under reversed byte order.
+  if (new TextDecoder(encoding).encoding.startsWith('utf-16')) return 4;
   // Prior versions could discard Unicode signs and index the opposite key.
   // Even a non-key column can invalidate the target's row certification.
   if (schema.fields.some(f => (f.type === 'integer' || f.type === 'number') &&
@@ -33,9 +42,8 @@ function checkedPlan(bundle, target, fields) {
   if (!info.ok) throw Error(info.errors.map(e => e.message).join('; '));
   const item = bundle.descriptor.resources[info.target];
   const targetResource = bundle.manifest.resources[info.target];
-  // Older snapshots may have certified a UTF-16 shard under reversed byte order.
   const encoding = targetResource.encoding ?? 'utf-8';
-  const version = new TextDecoder(encoding).encoding.startsWith('utf-16') ? 4 : validationVersion(item.schema);
+  const version = validationVersion(item.schema,encoding);
   const contract = sha(JSON.stringify(contractJSON([version,target,fields,item.schema,item.dialect ?? {},encoding])));
   return {...info,handle,contract};
 }

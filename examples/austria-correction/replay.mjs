@@ -21,9 +21,7 @@ function report(json) {
   check(result.complete && result.report, 'MoonFriction 未能完成比较');
   return result.report;
 }
-export async function decodeSnapshot(compressed, spec) {
-  const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const bytes = await new Response(stream).arrayBuffer();
+export async function decodeSnapshot(bytes, spec) {
   const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
     byte => byte.toString(16).padStart(2, '0')).join('');
   equal(digest, spec.sha256, spec.name + ' 原始文件 SHA-256 ');
@@ -72,6 +70,7 @@ export function replay(mf, SQL, parser, texts) {
     equal(deltas(forward), ordered(changed.map(([c,v,a,b]) => [c,v,a,b,b-a,b<a])), '时间正序分组');
     equal(deltas(backward), ordered(changed.map(([c,v,a,b]) => [c,v,b,a,a-b,a<b])), '更正基准分组');
     const totals = sqlRows(db,'SELECT (SELECT COUNT(*) FROM prior),(SELECT COUNT(*) FROM fixed)')[0];
+    equal(totals, [41865,41876], '固定历史版本行数');
     equal([forward.old_rows,forward.new_rows], totals, '文件总数');
     equal([forward.old_groups,forward.new_groups,forward.unchanged_groups],
       [venues.filter(r=>r[2]>0).length,venues.filter(r=>r[3]>0).length,venues.length-changed.length], '地点组数');

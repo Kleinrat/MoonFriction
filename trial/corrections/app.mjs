@@ -76,7 +76,7 @@ async function verify(item) {
   } finally { db.close(); }
   assert(token([r.old_rows,r.new_rows,r.added.length,r.removed.length,r.changed.length,
     r.changed.reduce((n,v)=>n+v.fields.length,0)])===token(item.scope),'更正范围与记录不符');
-  return {id:item.id,metadata:item.meta,projected_sha256:item.hashes,
+  return {id:item.id,kind:item.kind,metadata:item.meta,projected_sha256:item.hashes,
     verified:['forward','reverse','corrected_control'],comparison:r};
 }
 function el(tag,label) {
@@ -124,7 +124,8 @@ function markResults() {
 function render() {
   const item=cases[selected], m=item.meta, found=results.get(item.id), r=found?.comparison;
   markResults();
-  ui.context.textContent=m.publisher;
+  const synthetic=item.kind==='synthetic';
+  ui.context.textContent=(synthetic?'合成样本':'公开更正')+'　/　'+m.publisher;
   ui.title.textContent=m.title;
   ui.reason.textContent=m.explanation;
   ui.metrics.replaceChildren();
@@ -140,10 +141,15 @@ function render() {
     const label=i?'更正后':'更正前';
     const a=el('a','下载'+label+'样本');
     a.download=item.id+'-'+side+'.csv'; a.href='data:text/csv;base64,'+item[side];
-    details.append(a,el('pre','原件　'+m[side+'_sha256']+'\n样本　'+item.hashes[i]));
+    const sourceHash=synthetic?'':'原件　'+m[side+'_sha256']+'\n';
+    details.append(a,el('pre',sourceHash+'样本　'+item.hashes[i]));
   }
   details.append(el('p',m.license));
-  ui.source.replaceChildren(link('更正记录 ↗',m.record_url),'　',link('原件 A ↗',m.before_url),'　',link('原件 B ↗',m.after_url),details);
+  if (synthetic) {
+    ui.source.replaceChildren(link('历史背景（与样本数据无关）↗',m.record_url),details);
+  } else {
+    ui.source.replaceChildren(link('更正记录 ↗',m.record_url),'　',link('原件 A ↗',m.before_url),'　',link('原件 B ↗',m.after_url),details);
+  }
 }
 for (const [i,item] of cases.entries()) {
   const button=el('button');
@@ -164,7 +170,7 @@ async function run(items) {
     ui.status.textContent='正在核对 '+(done+1)+' / '+items.length+'　'+item.label;
     await new Promise(resolve=>setTimeout(resolve,10));
     try { results.set(item.id,await verify(item)); }
-    catch (e) {  results.set(item.id,{id:item.id,error:String(e.message||e)}); }
+    catch (e) { results.set(item.id,{id:item.id,kind:item.kind,error:String(e.message||e)}); }
     done++;
     if (item===cases[selected]) render(); else markResults();
   }
@@ -177,7 +183,9 @@ async function run(items) {
     '已通过 '+results.size+' / '+cases.length+' 例　·　'+results.size*3+' 次比较，MoonFriction 和 SQLite 结果一致。';
 }
 ui.download.onclick=()=>{
-  const payload={version:'@@VERSION@@',kind:'retrospective',cases:[...results.values()]};
+  const rows=[...results.values()];
+  const kind=rows.every(row=>row.kind===rows[0].kind)?rows[0].kind:'mixed';
+  const payload={version:'@@VERSION@@',kind,cases:rows};
   const a=el('a');
   a.download='MoonFriction-@@VERSION@@-corrections.json';
   a.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
@@ -186,5 +194,5 @@ ui.download.onclick=()=>{
 };
 ui.one.onclick=()=>run([cases[selected]]);
 ui.run.onclick=()=>run(cases);
-ui.status.textContent='已载入 8 对历史样本。可按案例查看出处，或复验全部。';
+ui.status.textContent='已载入 7 组公开更正和 1 组合成时刻表。可按案例查看出处，或复验全部。';
 render();

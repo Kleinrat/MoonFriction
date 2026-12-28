@@ -357,7 +357,7 @@ fn parse_schema_value(
       (
         temporal_minimum is Some(lo) &&
         temporal_maximum is Some(hi) &&
-        temporal_order(kind_label(kind), lo, hi) == Some(1)
+        temporal_bounds_conflict(kind, lo, hi)
       ) ||
       (min_length is Some(lo) && max_length is Some(hi) && lo > hi) {
       errors.push(

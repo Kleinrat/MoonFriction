@@ -3,7 +3,7 @@
 - Original project implementation: MIT, see LICENSE. AI-assisted development and review use Codex and DeepSeek Harness (DeepSeek-V4.1-Flash 1017). The maintainer is responsible for reviewing behavior and scope.
 - CSV parsing reuses moonbit-community/NyaCSV 0.3.4 (Apache-2.0): https://github.com/moonbit-community/NyaCSV . Dependency source is not vendored. Bundled distributions include the [Apache-2.0 license](third_party/NyaCSV-APACHE-2.0.txt). Our strict quote-framing guard is a separate implementation, not a replacement parser.
 - Custom profile checks reuse [moonbitstack/moonschema 0.2.0](https://github.com/moonbitstack/moonschema) (Apache-2.0) as a registry dependency.
-- Implementation targets an explicit subset of the Frictionless Data Package v1 and Table Schema v1 specifications at https://specs.frictionlessdata.io/ . It is not a port of the Python Framework and is not endorsed by Frictionless.
+- The conformance targets are [Data Package v1 and Table Schema v1](https://specs.frictionlessdata.io/). [Coverage and limits](docs/SCOPE.md) distinguish tested behavior from the full target. It is not a port of the Python Framework and is not endorsed by Frictionless.
 - Frictionless Framework 5.21.0 is used only as an optional independent test oracle. It is not a runtime dependency of the library or CLI.
 
 - The historical UTC leap-second dates are derived from the public-domain [IANA tzdb leapseconds file](https://data.iana.org/time-zones/tzdb/leapseconds).
@@ -18,7 +18,11 @@ The MoonRainflow example in `examples/row-rules/cycles.csv` is redistributed und
 
 ## Historical correction replays
 
-The eight retrospective examples in [examples/corrections](examples/corrections/) use selected historical facts or extracts. Each case.json lists upstream versions, source links and terms. See [the source index](docs/CORRECTIONS.md). Project MIT terms apply to original code only. Sources include ONS and Met Office (Crown copyright, OGL v3.0), data.gouv.fr / DGCL (Licence Ouverte), Mart Jürisoo (CC0), F1DB (CC BY 4.0), Trainline EU (ODbL 1.0) and SEPTA (SEPTA License Agreement). The examples replay published changes and imply no endorsement.
+See [data sources and redistribution terms](docs/DATA-SOURCES.md) and [software notices](docs/SOFTWARE-NOTICES.md). Project MIT terms cover original code. Other rights remain with the respective authors.
+
+[Seven published corrections and one synthetic timetable](docs/CORRECTIONS.md) use ONS and Met Office (Crown copyright, OGL v3.0), data.gouv.fr / DGCL (Licence Ouverte), Mart Jürisoo (Unlicense, April 2022 extract with two historical facts), F1DB (CC BY 4.0) and Trainline EU (ODbL 1.0). The 2021 full match files are read on demand from upstream. The synthetic timetable contains no SEPTA data.
+
+Massachusetts Department of Transportation (MassDOT) provides the historical MBTA GTFS data for the separate transit comparisons. Use is subject to the [MassDOT agreement](https://github.com/mbta/gtfs-documentation/blob/master/developers-license-agreement.pdf). No affiliation, endorsement or warranty is implied.
 
 ## Public monitoring exercise
 
@@ -39,4 +43,4 @@ license on the software.
 
 ## Standalone executable
 
-Only the native executable module uses [gmlewis/md5 0.20.3](https://github.com/gmlewis/moonbit-md5) for legacy v1 resource checksums and [gmlewis/sha256 0.18.3](https://github.com/gmlewis/moonbit-sha256) with [gmlewis/base64 0.16.15](https://github.com/gmlewis/moonbit-base64). These dependencies are Apache-2.0. Each digest package credits the Go implementation. [Go copyright and license](third_party/go-LICENSE) from [Go 1.23.0](https://github.com/golang/go/blob/go1.23.0/LICENSE). The standalone archives include third-party license texts and the MoonBit core notices under `notices/`. Library users do not need these extra packages.
+The native executable module uses [gmlewis/md5 0.20.3](https://github.com/gmlewis/moonbit-md5) for legacy v1 resource checksums and [gmlewis/sha256 0.18.3](https://github.com/gmlewis/moonbit-sha256) with [gmlewis/base64 0.16.15](https://github.com/gmlewis/moonbit-base64). These dependencies are Apache-2.0. Each digest package credits the Go implementation. [Go copyright and license](third_party/go-LICENSE) from [Go 1.23.0](https://github.com/golang/go/blob/go1.23.0/LICENSE). The standalone archives include third-party license texts and the MoonBit core notices under `notices/`. Library users do not need these extra packages.

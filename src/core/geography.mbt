@@ -287,10 +287,20 @@ fn geojson_cell(value : Json) -> Result[Cell, String] {
 
 ///|
 fn topology_integer(value : Json) -> Bool {
-  value is Number(n, ..) &&
-  n >= -2147483648.0 &&
-  n <= 2147483647.0 &&
-  n == n.trunc()
+  guard value is Number(n, repr~) &&
+    n >= -2147483648.0 &&
+    n <= 2147483647.0 &&
+    n == n.trunc() else {
+    return false
+  }
+  // A fractional index or quantized coordinate can round to an integer
+  // in binary64. Check its exact decimal before using the rounded value.
+  match repr {
+    None => true
+    Some(raw) =>
+      ascii_digits(raw, if raw.has_prefix("-") { 1 } else { 0 }) ||
+      (decimal_syntax(raw) && decimal_value(raw).exponent.compare_int(0) >= 0)
+  }
 }
 
 ///|

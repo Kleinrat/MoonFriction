@@ -8,7 +8,7 @@
     "date"
   ],
   "explanation": "英国气象局修复了计算区域日均气温时截断气象站均温小数位的问题。对比两版 2020 年 12 月的日均气温，18 天上调了 0.1°C，13 天不变。",
-  "license": "Met Office · HadCET v2.0.1.0 and v2.1.0.0 · © Crown copyright · Open Government Licence v3.0 https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/ · 许可和引用见 README.md 所列的两条 CEDA 归档记录。",
+  "license": "Met Office · © Crown copyright · Open Government Licence v3.0 https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/ · December 2020 extracts. Met Office (2025). Daily Mean, Minimum and Maximum Central England Temperature (HadCET) series v2.0.1.0 and v2.1.0.0. NERC EDS Centre for Environmental Data Analysis, 05 June 2025. https://doi.org/10.5285/4b541f71524244c5a19f7d8321b5563d · https://doi.org/10.5285/fe998c05ca854715b48bac53dc0e9998",
   "selection": "两版 BADC-CSV 均保留第 24 行表头和第 90940–90970 行的全部 2020 年 12 月日均气温（°C）。不含元数据和其他日期，保留原文与顺序。",
   "source_lines": [
     24,
@@ -44,7 +44,7 @@
     90969,
     90970
   ],
-  "record_sha256": "d6c449372af252deac1b0f5adcabf00f6f57cdb375fd8a86a008638f27d96ea8",
+  "record_sha256": "0b5cd3bf3e54a3b7794c60d883bf702b4585626e0f85dee928ea5554b7846f1f",
   "before_url": "https://dap.ceda.ac.uk/badc/ukmo-cet/data/v2.0.1.0/daily/mean/cet_v2-0-1-0_meantemp-daily-totals.csv",
   "before_sha256": "f00e9efa6a493c1f1d9cf84038091e4dc8cfe01ffa5c533976cb24275ee6bd00",
   "before_excerpt_sha256": "6f2dd28161f24e65b04ade8b4897434612bdd06b1bba2ad113ad5ff32a0c344c",

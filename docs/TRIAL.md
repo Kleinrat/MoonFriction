@@ -1,6 +1,6 @@
 # CSV 试用与反馈
 
-[打开试验台](https://kleinrat.github.io/MoonFriction/)。首次使用可先点「运行时区样例」，看一条规则如何影响 312 条记录。要试自己的表，选择带表头、用逗号分隔的 UTF-8 CSV（最多 1 MiB），选一个字段和一条规则，再点「比较新旧规则」。网页在当前设备上运行 MoonBit 编译出的校验器。下载 [0.45.1 离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.45.1/MoonFriction-0.45.1-trial.html)，也可以断网打开。
+[打开试验台](https://kleinrat.github.io/MoonFriction/)。首次使用可先点「运行时区样例」，看一条规则如何影响 312 条记录。要试自己的表，选择带表头、用逗号分隔的 UTF-8 CSV（最多 1 MiB），选一个字段和一条规则，再点「比较新旧规则」。网页在当前设备上运行 MoonBit 编译出的校验器。下载 [0.45.2 离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.45.2/MoonFriction-0.45.2-trial.html)，也可以断网打开。
 
 在[两期条数](https://kleinrat.github.io/MoonFriction/#counts)点「试用门店缺失与关联诊断」，查看两条缺失流水和订单 A。展开「进一步诊断」可改用自己的记录编号、分组与关联表。[如何判断缺失与移组](CSV-DIAGNOSIS.md)
 
@@ -74,6 +74,6 @@ node tests/browser/trial.mjs
 )
 ```
 
-每个引擎都应通过三个页面的检查。试验台和历史更正页分别从本地 HTTP 和文件入口运行，历史更正页核对 8 组案例、24 次比较。奥地利赛果页使用本地 HTTP，核对补回的 11 场比赛和 4 个地点，并拒绝被替换的快照。
+每个引擎都应通过三个页面的检查。试验台和历史更正页分别从本地 HTTP 和文件入口运行，历史更正页核对 7 组公开更正和 1 组合成时刻表，共 24 次比较。奥地利赛果页使用本地 HTTP，核对补回的 11 场比赛和 4 个地点，并拒绝被替换的快照。该页默认从固定的上游提交读取原表。离线测试可用 `node tests/browser/austria.mjs --cache DIR`，见[缓存准备](../examples/austria-correction/README.md)。
 
 不指定 `MF_BROWSER` 时使用本机 Chrome。WebKit 设置浏览器离线时连本地文件也会拒绝，因此本地页面检查改用拦截 HTTP 和 HTTPS 请求来隔离网络。桌面浏览器引擎和移动视口的结果只覆盖这些实验条件，不能替代真机测试。

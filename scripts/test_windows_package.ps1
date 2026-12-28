@@ -51,7 +51,7 @@ try {
         $newProducts = Join-Path $snapshots 'new-products.csv'
         $trip = Join-Path $app 'examples/corrections/timetable'
         $correction = Run-Cli 0 @('csv', 'diff', (Join-Path $trip 'before.csv'), (Join-Path $trip 'after.csv'), '--key', 'trip_id', '--key', 'stop_sequence')
-        Require ($correction.report.removed.Count -eq 5 -and $correction.report.unchanged -eq 4) 'Timetable difference'
+        Require ($correction.report.removed.Count -eq 3 -and $correction.report.unchanged -eq 3) 'Timetable difference'
         $diff = Run-Cli 0 @('csv', 'diff', $oldProducts, $newProducts, '--key', 'sku')
         Require ($diff.report.removed[0].key[0] -ceq '001' -and $diff.report.changed[0].key[0] -ceq '1') 'CSV diff lost a textual key'
         $change = $diff.report.changed[0]

@@ -7,15 +7,45 @@ function rows(id, values) {
     return row;
   }));
 }
-get('run').onclick = () => {
+async function inputs() {
+  const {snapshots} = await import('./replay.mjs');
+  const files = snapshots.map(spec => get(spec.name).files[0]);
+  if (files.some(Boolean)) {
+    if (!files.every(Boolean)) throw new Error('请同时选择更正前和更正后的两份 CSV。');
+    return Promise.all(files.map(file => file.arrayBuffer()));
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45000);
+  try {
+    return await Promise.all(snapshots.map(async spec => {
+      const url = 'https://raw.githubusercontent.com/martj42/international_results/' + spec.commit + '/results.csv';
+      const response = await fetch(url, {signal:controller.signal, credentials:'omit', referrerPolicy:'no-referrer'});
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response.arrayBuffer();
+    }));
+  } catch {
+    controller.abort();
+    throw new Error('无法读取 GitHub 原表。请检查网络或选择已保存的两份 CSV。');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+get('run').onclick = async () => {
   get('run').disabled = true;
   get('result').hidden = true;
   get('status').textContent = '正在校验文件并比较全部记录…';
-  const worker = new Worker('./worker.js');
+  let worker;
   function finish(message) {
-    worker.terminate();
+    worker?.terminate();
     get('status').textContent = message;
     get('run').disabled = false;
+  }
+  let bytes;
+  try {
+    bytes = await inputs();
+    worker = new Worker('./worker.js');
+  } catch (error) {
+    return finish('复验失败：' + error.message);
   }
   worker.onerror = e => finish('复验失败：' + e.message);
   worker.onmessage = ({data}) => {
@@ -34,12 +64,12 @@ get('run').onclick = () => {
     get('result').hidden = false;
     finish('复验通过：文件指纹、分组变化和补回的每一行均已核对。');
   };
-  worker.postMessage('run');
+  worker.postMessage(bytes, bytes);
 };
 get('download').onclick = () => {
   const url = URL.createObjectURL(new Blob([JSON.stringify(latest,null,2)],{type:'application/json'}));
   const link = document.createElement('a'); link.href = url; link.download = 'austria-correction.json'; link.click();
   setTimeout(() => URL.revokeObjectURL(url),1000);
 };
-get('status').textContent = '点击后将在浏览器内运行 MoonFriction 和 SQLite，并核对两份原始文件的 SHA-256。';
+get('status').textContent = '点击后从 GitHub 获取两份原表（共约 6.25 MB），核对 SHA-256 后在浏览器内运行 MoonFriction 和 SQLite。也可选择本地 CSV。';
 get('run').disabled = false;

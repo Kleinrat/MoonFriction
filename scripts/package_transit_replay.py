@@ -1,5 +1,6 @@
 """Bundle the offline transit exercise and verify it from a clean extraction."""
 import argparse
+import os
 import re
 from package_docs import markdown, source_inventory
 from pathlib import Path
@@ -27,9 +28,8 @@ def package(destination):
             "docs/SAME-TASK.md", "docs/benchmarks/lookup-memory-0.39.0.json",
             "docs/benchmarks/same-task-0.38.0.json", "docs/benchmarks/same-task-0.39.0.json",
             "docs/IRIS-AUDIT.md", "docs/HOLDOUT.md", "docs/DELIVERY-REPLAY.md", "docs/benchmarks/airport-delivery-2026-11.json", "docs/benchmarks/holdout-2026-11.json", "docs/PUBLIC-WATCH.md", "docs/benchmarks/public-watch-0.38.0.json",
-            "docs/benchmarks/grand-prix.json", "docs/CORRECTIONS.md", "docs/benchmarks/corrections-0.37.0.json",
+            "docs/benchmarks/grand-prix.json", "docs/CORRECTIONS.md", "docs/benchmarks/corrections-0.45.2.json",
             "docs/PUBLIC-BENCHMARK.md", "docs/benchmarks/public-0.33.0.json",
-            "examples/austria-correction/before.csv.gz", "examples/austria-correction/after.csv.gz",
             "examples/austria-correction/DATA-LICENSE", "examples/austria-correction/README.md",
             "examples/iana-tzdb/zones.csv", "examples/iana-tzdb/memberships.csv", "examples/iana-tzdb/countries.csv",
             "examples/iana-tzdb/README.md", "examples/iana-tzdb/datapackage.json", "examples/iana-tzdb/relations.json",
@@ -81,11 +81,11 @@ def package(destination):
                             "node scripts/test_spill_order.mjs 验证外存排序与分块边界。\n"
                             "python3 scripts/test_stream_exports.py 复验两表导出与失败清理。\n"
                             "python3 examples/openflights/replay.py 核对编号改归与历史引用。\n"
-                            "python3 scripts/benchmark_public.py 复验公开异常基准。\n"
+                            "首次联网执行 python3 scripts/benchmark_public.py --download --cache DIR。保留缓存后可去掉 --download 离线复验。\n"
                             "python3 scripts/test_csv_monitor.py 复验七天监控、补交和复发。\n"
                             "python3 scripts/test_monitor_external.py 对照内存与磁盘监控结果。\n"
                             "运行 python3 scripts/test_public_watch.py 离线验证机场变更，见 docs/PUBLIC-WATCH.md。\n"
-                            "运行 python3 scripts/replay_corrections.py 离线核对八组上游更正，详见 docs/CORRECTIONS.md。\n"
+                            "运行 python3 scripts/replay_corrections.py 离线核对七组公开更正和一组合成时刻表，详见 docs/CORRECTIONS.md。\n"
                             "逐行增量、身份复核与差分实验见 docs/ROW-DELTA.md、docs/CSV-EVIDENCE.md、docs/DIFFERENTIAL.md。\n"
                             "python3 scripts/test_monitor_incremental.py 检查断点续算，异常排查见 docs/MONITOR-CAUSES.md。\n"
                             "外部工具版本和可选安装说明见 docs/MONITOR-PEERS.md。\n"
@@ -138,7 +138,9 @@ def package(destination):
         for name in ("test_row_delta", "test_evidence", "test_csv_monitor", "test_monitor_external", "test_monitor_incremental", "test_monitor_causes",
                      "test_monitor_peers", "test_csv_manifest", "test_csv_trace", "test_diagnose_external", "replay_delivery"):
             subprocess.run([sys.executable, f"scripts/{name}.py"], cwd=extracted, check=True)
-        subprocess.run([sys.executable, "scripts/benchmark_public.py", "--report", "evidence.json"],
+        cache = Path(os.environ.get("MF_AUSTRIA_CACHE", ROOT / "work/austria-cache")).resolve()
+        subprocess.run([sys.executable, "scripts/benchmark_public.py", "--download",
+                        "--cache", str(cache), "--report", "evidence.json"],
                        cwd=extracted, check=True)
         if sys.platform.startswith(("darwin", "linux")):
             for exercise in ("benchmark_row_delta", "benchmark_monitor_scale", "benchmark_monitor_burst", "benchmark_monitor_incremental"):

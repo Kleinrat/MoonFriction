@@ -119,3 +119,5 @@ from Airline Route Mapper. These three derived CSVs are distributed under
 individual contents are subject to [DbCL 1.0](https://opendatacommons.org/licenses/dbcl/1-0/).
 See [DATA-LICENSE](DATA-LICENSE) and [upstream source and terms](https://openflights.org/data.php).
 The software license does not replace the data licenses. Not for navigation.
+
+This replay and its benchmark output contain information from [OpenFlights](https://openflights.org/data.php), available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [three machine-readable tables and reconstruction script](https://github.com/Kleinrat/MoonFriction/tree/v0.45.2/examples/openflights) are available free of charge. Keep the attribution and license links with the data. Public derivative databases must retain share-alike terms and offer machine-readable access to the derivative or reproducible changes. Credit the source and ODbL in public reports.

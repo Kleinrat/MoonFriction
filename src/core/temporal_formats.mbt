@@ -10,6 +10,7 @@ priv struct ParsedTemporal {
   mut second : Int32
   mut fraction : String
   zoned : Bool
+  mut utc_name : Bool
   offset : (Int32, Int32)
   mut ordinal : Int32
   mut iso_year : Int32
@@ -31,6 +32,7 @@ fn empty_parsed_temporal() -> ParsedTemporal {
     second: 0,
     fraction: "",
     zoned: false,
+    utc_name: false,
     offset: (0, 0),
     ordinal: 0,
     iso_year: 0,
@@ -428,6 +430,7 @@ fn parse_with_pattern(
           ) {
           return Err("Expected UTC or GMT for %Z")
         }
+        parts.utc_name = true
         raw_index += 3
       }
       98 | 66 | 104 | 97 | 65 | 112 => { // %b %B %h %a %A %p
@@ -643,6 +646,18 @@ fn canonical_from_parsed(
       let date = match parsed_calendar_date(parts) {
         Ok(date) => date
         Err(message) => return Err(message)
+      }
+      if !parts.zoned && !parts.utc_name {
+        return Ok(
+          format_date(date.0, date.1, date.2) +
+          "T" +
+          format_time_fraction(
+            parts.hour,
+            parts.minute,
+            parts.second,
+            parts.fraction,
+          ),
+        )
       }
       // Apply the fractional offset in integer microseconds. A negative
       // remainder borrows one second before normalizing the UTC date.
@@ -871,12 +886,18 @@ fn normalize_any_date(
 }
 
 ///|
-fn normalize_any_clock(raw : String, for_key~ : Bool) -> Result[String, String] {
+fn has_meridiem(raw : String) -> Bool {
   let end = raw.length()
-  if end >= 3 &&
-    temporal_literal_code(raw.code_unit_at(end - 1).to_int()) == 'm'.to_int() &&
-    temporal_literal_code(raw.code_unit_at(end - 2).to_int()).to_char()
-    is Some('a' | 'p') {
+  end >= 3 &&
+  temporal_literal_code(raw.code_unit_at(end - 1).to_int()) == 'm'.to_int() &&
+  temporal_literal_code(raw.code_unit_at(end - 2).to_int()).to_char()
+  is Some('a' | 'p')
+}
+
+///|
+fn normalize_any_clock(raw : String, for_key~ : Bool) -> Result[String, String] {
+  if has_meridiem(raw) {
+    let end = raw.length()
     if raw.iter().any(ch => ch.to_int() > 127 && unicode_decimal(ch) is Some(_)) {
       return Err("Expected ASCII digits for this temporal format")
     }
@@ -895,6 +916,43 @@ fn normalize_any_clock(raw : String, for_key~ : Bool) -> Result[String, String] 
 }
 
 ///|
+// Split from the right so that English month names and ordinal days stay
+// with the date. The two existing parsers check the full date and clock.
+fn normalize_any_datetime(raw : String) -> Result[String, String] {
+  if has_meridiem(raw) {
+    let mut start = raw.length() - 2
+    while start > 0 && temporal_space(raw.code_unit_at(start - 1).to_int()) {
+      start -= 1
+    }
+    while start > 0 && !temporal_space(raw.code_unit_at(start - 1).to_int()) {
+      start -= 1
+    }
+    let mut end = start
+    while end > 0 && temporal_space(raw.code_unit_at(end - 1).to_int()) {
+      end -= 1
+    }
+    guard end > 0 &&
+      normalize_any_date(raw[:end].to_owned()) is Ok(day) &&
+      normalize_any_clock(raw[start:].to_owned(), for_key=false) is Ok(clock) else {
+      return Err("Expected an unambiguous date followed by a 12-hour clock")
+    }
+    return Ok(day + "T" + clock)
+  }
+  if expect_char(raw, 10, 'T') {
+    return normalize_iso_datetime(raw, KeepLocal)
+  }
+  // Preserve the existing space-separated formats, including %z offsets
+  // with seconds. A clock without %z stays local.
+  for suffix in [".%f%z", "%z", ".%f", ""] {
+    if normalize_pattern("datetime", raw, "%Y-%m-%d %H:%M:%S" + suffix)
+      is Ok(value) {
+      return Ok(value)
+    }
+  }
+  Err("No unambiguous supported datetime form matched")
+}
+
+///|
 fn normalize_any(type_name : String, raw : String) -> Result[String, String] {
   if type_name == "date" {
     return normalize_any_date(raw)
@@ -906,16 +964,7 @@ fn normalize_any(type_name : String, raw : String) -> Result[String, String] {
     return Err("Expected ASCII digits for this temporal format")
   }
   match type_name {
-    "datetime" =>
-      match normalize_temporal("datetime", raw) {
-        Ok(value) => Ok(value)
-        Err(_) =>
-          // Space-separated ISO datetime is common; date-first forms only.
-          match normalize_pattern("datetime", raw, "%Y-%m-%d %H:%M:%S.%f%z") {
-            Ok(value) => Ok(value)
-            Err(_) => normalize_pattern("datetime", raw, "%Y-%m-%d %H:%M:%S%z")
-          }
-      }
+    "datetime" => normalize_any_datetime(raw)
     _ => Err("Unsupported temporal type for any: " + type_name)
   }
 }
@@ -931,8 +980,8 @@ fn normalize_any(type_name : String, raw : String) -> Result[String, String] {
 /// Numeric directives use their own ASCII and Unicode digit positions. `%y` uses the
 /// POSIX 69/68 pivot; `%f` accepts one to six fractional digits and trims trailing
 /// zeroes. %z accepts seconds and fractional seconds. An offset time preserves
-/// its signed UTC difference from midnight for comparison. A datetime pattern
-/// without a zone is interpreted as UTC.
+/// its signed UTC difference from midnight for comparison. Datetimes without
+/// %z or %Z keep their local clock. Only the assume-utc policy supplies a zone.
 /// `any` accepts only a small documented unambiguous set, never a guessed
 /// day/month order.
 pub fn normalize_temporal_format(
@@ -955,7 +1004,7 @@ pub fn normalize_temporal_format(
       normalize_any_date(raw, month_first=Some(true))
     "x-moonfriction-day-first" =>
       normalize_any_date(raw, month_first=Some(false))
-    "x-moonfriction-assume-utc" => normalize_iso_datetime(raw, assume_utc=true)
+    "x-moonfriction-assume-utc" => normalize_iso_datetime(raw, AssumeUTC)
     _ => normalize_pattern(type_name, raw, format)
   }
 }

@@ -1,6 +1,6 @@
 # 英格兰中部日均气温更正
 
-英国气象局在 [HadCET v2.1.0.0 发布说明](https://www.metoffice.gov.uk/hadobs/hadcet/releases/HadCET_v2_1_0_0_release_notes.pdf)第 1–3 页说明，计算区域气温时使用的部分站点均温曾被截断到一位小数。`record.txt` 摘自第 1 页，方括号表示省略。[版本历史](https://www.metoffice.gov.uk/hadobs/hadcet/releases/cet_releases.html)列出相邻两版 v2.0.1.0 和 v2.1.0.0。这里复查发布方已更正的数据。
+英国气象局在 [HadCET v2.1.0.0 发布说明](https://www.metoffice.gov.uk/hadobs/hadcet/releases/HadCET_v2_1_0_0_release_notes.pdf)第 1–3 页说明，计算区域气温时使用的部分站点均温曾被截断到一位小数。`record.txt` 概述第 1 页载明的变更，原始说明见上述链接。[版本历史](https://www.metoffice.gov.uk/hadobs/hadcet/releases/cet_releases.html)列出相邻两版 v2.0.1.0 和 v2.1.0.0。这里复查发布方已更正的数据。
 
 取站点均温直接更正期（1853–2020）的最后一个完整月份，避开年度新增数据。HadCET 是由多站观测计算并调整的区域序列。两版 BADC-CSV 的物理第 24 行为表头，第 90940–90970 行为 2020 年 12 月的全部 31 天。`*.source.csv` 原样保留这 32 行。日期 `date` 作键，`value` 为摄氏度，输出与摘录字节相同。逐日比较有 18 天上调 0.1°C，13 天不变。
 

@@ -91,7 +91,7 @@ async fn main {
     if args is ["--help"] || args is ["-h"] {
       @stdio.stdout.text.write(command_help() + "\n")
     } else if args is ["--version"] {
-      @stdio.stdout.text.write("moonfriction 0.45.1\n")
+      @stdio.stdout.text.write("moonfriction 0.45.2\n")
     } else {
       let mut render = "json"
       let mut origin = "."

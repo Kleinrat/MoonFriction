@@ -1,1 +1,2 @@
-Corrected Fox Chase Train #817 to originate at Wayne Junction at 9:40 am instead of Fox Chase.
+合成规则：虚构班次 SIM-RIVER 的始发序号改为 40，删除 10、20、30，保留其余站点的原序号和时刻。
+历史背景仅供查阅：SEPTA 在 v202601140 更正过一班列车的始发站。https://github.com/septadev/GTFS/releases/tag/v202601140

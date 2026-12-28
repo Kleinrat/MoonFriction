@@ -1,9 +1,12 @@
 {
-  "format": "moonfriction.corrections.v1",
-  "kind": "retrospective",
+  "format": "moonfriction.corrections.v2",
+  "kind": "mixed",
   "cases": [
     {
       "id": "population",
+      "kind": "retrospective",
+      "license": "Source: Office for National Statistics, Mid-2014 population estimates. Contains public sector information licensed under the Open Government Licence v3.0. https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "record_url": "https://www.ons.gov.uk/peoplepopulationandcommunity/populationandmigration/populationestimates/datasets/populationestimatesforukenglandandwalesscotlandandnorthernireland/mid2014",
       "metadata_sha256": "f84d9337b10fd92a677f27cafc2a820406efb2062bab1ace57de230d46e6d3e1",
       "record_sha256": "15e891793a72fd569a9d97189398677687b56f8fa8a445b8de2f7348c09a0e5b",
       "before_sha256": "3c8a8d50e2915d8cbe04fbcb5efac62c079ad513b3fb5126332ef98a4ab314bd",
@@ -4041,108 +4044,76 @@
     },
     {
       "id": "timetable",
-      "metadata_sha256": "e455f2be831f93d0c5a8bebf99060fd1cf104790736b8326242b4c1142bbe638",
-      "record_sha256": "28c13f4eceb4032e1cab69ff94b7ae8c52c5a868095d99dfc90023b880142d2a",
-      "before_sha256": "ff5cb1da7da80a54504a9087b679e18bb4ed84f4fa3e23c8dd4ca8361984c969",
-      "after_sha256": "57677c1707f4f3f4802e6b49d6d7ff53df75ba815fc6d60efdbec343a6b85395",
-      "source_sha256": [
-        "4a89f64d2710041dd0248520ad6ea63a15358ed9faa557743f639f5f9779e973",
-        "f478e5e85b2037d24119f3b77bd307a12d3636fd372136126a0337f67fd671ca"
-      ],
+      "kind": "synthetic",
+      "license": "MoonFriction · MIT · 仅适用于本项目自制的合成时刻表与生成程序。历史背景链接指向 SEPTA 的公告，未收录其公告原文或数据。",
+      "record_url": "https://github.com/septadev/GTFS/releases/tag/v202601140",
+      "metadata_sha256": "e999f0ae1096d493da6eec1f6f7ca074d4b38c2bf4a9c6d5e4a70ca90c54f616",
+      "record_sha256": "b50690acc50108e2e233934e08b99cef7c4dc1b0ab603c3691a2ae788713a98a",
+      "before_sha256": "f5b0be30309b799c110464f6063d9fd2999577cf71e8b2b4fbe8075299b3e0c5",
+      "after_sha256": "20cb35e8ab67965d46a16ff5434c623f3a47521854ecb6a2d4598a23be96d7ad",
+      "source_sha256": [],
       "key": [
         "trip_id",
         "stop_sequence"
       ],
       "comparison": {
-        "old_rows": 9,
-        "new_rows": 4,
+        "old_rows": 6,
+        "new_rows": 3,
         "columns_added": [],
         "columns_removed": [],
         "added": [],
         "removed": [
           {
             "key": [
-              "FOX817_20260105_SID185785",
-              "1"
+              "SIM-RIVER",
+              "10"
             ],
             "lines": [
               2,
               2
             ],
             "values": {
-              "trip_id": "FOX817_20260105_SID185785",
-              "stop_sequence": "1",
-              "stop_id": "90815",
-              "departure_time": "09:25:00"
+              "trip_id": "SIM-RIVER",
+              "stop_sequence": "10",
+              "stop_id": "SIM-A",
+              "departure_time": "15:02:00"
             }
           },
           {
             "key": [
-              "FOX817_20260105_SID185785",
-              "2"
+              "SIM-RIVER",
+              "20"
             ],
             "lines": [
               3,
               3
             ],
             "values": {
-              "trip_id": "FOX817_20260105_SID185785",
-              "stop_sequence": "2",
-              "stop_id": "90814",
-              "departure_time": "09:28:00"
+              "trip_id": "SIM-RIVER",
+              "stop_sequence": "20",
+              "stop_id": "SIM-B",
+              "departure_time": "15:10:00"
             }
           },
           {
             "key": [
-              "FOX817_20260105_SID185785",
-              "3"
+              "SIM-RIVER",
+              "30"
             ],
             "lines": [
               4,
               4
             ],
             "values": {
-              "trip_id": "FOX817_20260105_SID185785",
-              "stop_sequence": "3",
-              "stop_id": "90813",
-              "departure_time": "09:29:00"
-            }
-          },
-          {
-            "key": [
-              "FOX817_20260105_SID185785",
-              "4"
-            ],
-            "lines": [
-              5,
-              5
-            ],
-            "values": {
-              "trip_id": "FOX817_20260105_SID185785",
-              "stop_sequence": "4",
-              "stop_id": "90812",
-              "departure_time": "09:31:00"
-            }
-          },
-          {
-            "key": [
-              "FOX817_20260105_SID185785",
-              "5"
-            ],
-            "lines": [
-              6,
-              6
-            ],
-            "values": {
-              "trip_id": "FOX817_20260105_SID185785",
-              "stop_sequence": "5",
-              "stop_id": "90811",
-              "departure_time": "09:35:00"
+              "trip_id": "SIM-RIVER",
+              "stop_sequence": "30",
+              "stop_id": "SIM-C",
+              "departure_time": "15:18:00"
             }
           }
         ],
         "changed": [],
-        "unchanged": 4,
+        "unchanged": 3,
         "conflicts": []
       },
       "verified": [
@@ -4153,8 +4124,11 @@
     },
     {
       "id": "austria",
-      "metadata_sha256": "ed74f83286d52698736492600fc7e6baee4728de8011d7732870805109e77ba4",
-      "record_sha256": "aac324d407f45fd44f7a5861e0419e9deb875cc604b61698495517d5d0807ee8",
+      "kind": "retrospective",
+      "license": "Mart Jürisoo · international_results · 211 rows from the 2022-04-13 Unlicense snapshot https://github.com/martj42/international_results/blob/49629246cff18c9cf3e47b16694d90666c0347fc/LICENSE · two match facts independently checked. 2021 snapshots used only for comparison. https://github.com/Kleinrat/MoonFriction/tree/v0.45.2/examples/corrections/austria",
+      "record_url": "https://github.com/martj42/international_results/commit/dc0bf9bf4a1558b40d004c3418e5fdc186fa4b65",
+      "metadata_sha256": "7105c700243167130806bbbc84820794e513cce29112bf1745a83b09a6be5d87",
+      "record_sha256": "ac77dd07763c585d89e4021149e8de3357837d1f60d74f1ad280f39fceac92ef",
       "before_sha256": "861fd375614d60df6c9019bea3fb5a7b115ebb695e3d7949be69c9ac2e6b8c8c",
       "after_sha256": "15d101d2ef565a2586ff5df4b8b418d2fb6e4bbbaf9bb8a0e748a49c36b5aaa1",
       "source_sha256": [
@@ -4428,6 +4402,9 @@
     },
     {
       "id": "trade",
+      "kind": "retrospective",
+      "license": "Source: Office for National Statistics · UK trade time series (MRET), v147 and v148 · © Crown copyright 2026 · Open Government Licence v3.0 https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/ · 许可见原始数据页页脚。",
+      "record_url": "https://www.ons.gov.uk/economy/nationalaccounts/balanceofpayments/datasets/tradeingoodsmretsallbopeu2013timeseriesspreadsheet/current",
       "metadata_sha256": "8090dfa2dfd9727f99693a60c99324a086beabb42cf0b1b6fa4660b6968717b5",
       "record_sha256": "235b66cd805fc04ed809a841a1e19eff8cdd85d61bc5489dc2b0f76d2de4fe9b",
       "before_sha256": "87b3dfab9993a2baec7b58ec808bfa2a2090dbc0053ebf311b87ab72d55296d3",
@@ -4484,8 +4461,11 @@
     },
     {
       "id": "weather",
-      "metadata_sha256": "45661510c5e0dbe61d5e1adb18896c272e84f8f40dbacfb142f3d4f22ad33a43",
-      "record_sha256": "d6c449372af252deac1b0f5adcabf00f6f57cdb375fd8a86a008638f27d96ea8",
+      "kind": "retrospective",
+      "license": "Met Office · © Crown copyright · Open Government Licence v3.0 https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/ · December 2020 extracts. Met Office (2025). Daily Mean, Minimum and Maximum Central England Temperature (HadCET) series v2.0.1.0 and v2.1.0.0. NERC EDS Centre for Environmental Data Analysis, 05 June 2025. https://doi.org/10.5285/4b541f71524244c5a19f7d8321b5563d · https://doi.org/10.5285/fe998c05ca854715b48bac53dc0e9998",
+      "record_url": "https://www.metoffice.gov.uk/hadobs/hadcet/releases/HadCET_v2_1_0_0_release_notes.pdf",
+      "metadata_sha256": "e0172bbe227905240121648da75e7c46f4bfbdf6f30326e5dbbdbb5c40eea1a2",
+      "record_sha256": "0b5cd3bf3e54a3b7794c60d883bf702b4585626e0f85dee928ea5554b7846f1f",
       "before_sha256": "6f2dd28161f24e65b04ade8b4897434612bdd06b1bba2ad113ad5ff32a0c344c",
       "after_sha256": "b921134b93fae53bf9bd62f0b80675e4c1728cbe387b6f33961b4dd753002e80",
       "source_sha256": [
@@ -4875,7 +4855,10 @@
     },
     {
       "id": "geography",
-      "metadata_sha256": "9387dd2b89cfdfb7da0183dc647bbbd4b8d959bac666a86a10fb56786b40f361",
+      "kind": "retrospective",
+      "license": "Source: data.gouv.fr / DGCL · découpage administratif français · extraits de sources/epcicom.xlsx, mises à jour du fichier les 2025-03-04 et 2026-11-23 (UTC). Licence Ouverte https://github.com/etalab/licence-ouverte/blob/master/LO.md · https://github.com/datagouv/decoupage-administratif/commit/9d0cf07628ebba703ee49e72325fb3cb55bd5e0b",
+      "record_url": "https://github.com/datagouv/decoupage-administratif/commit/9d0cf07628ebba703ee49e72325fb3cb55bd5e0b",
+      "metadata_sha256": "bfc84a07f9f41901bc03403dde14beee7c7c82cfce2ce6b2ff2eb5b8701aeaa1",
       "record_sha256": "da9ff9c92cb6dfab224495c9f356b0e6e0c2bd5da9fc01240d71f11d69ad8090",
       "before_sha256": "200f6487f61d5caccffe325a9e34d82d7d1c9ee775b706433e0f07ac19a4097e",
       "after_sha256": "0461131bec309aeee3369ee7afcc13857e55cd20ab027514b3c6275845e87efc",
@@ -6031,8 +6014,11 @@
     },
     {
       "id": "transit",
-      "metadata_sha256": "f43169c9eeb4306c6da5b539f1ce7c6b1459050e0df0d3a8943678c5b2d11d91",
-      "record_sha256": "935be3385c4108a8ea04ebeb0faebced69bd2100c43ec1b26f7d8a303e288e8b",
+      "kind": "retrospective",
+      "license": "Contains information from Trainline EU Stations https://github.com/trainline-eu/stations · ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/ · © OpenStreetMap contributors https://www.openstreetmap.org/copyright · SNCF OpenData, GeoNames, Digitraffic.fi, OpenTransportData.swiss, admin.ch · Three-station extracts and projections under ODbL 1.0 https://github.com/Kleinrat/MoonFriction/tree/v0.45.2/examples/corrections/transit",
+      "record_url": "https://github.com/trainline-eu/stations/commit/270673ae12e783ed0f27e97f41d647845ccbe3dc",
+      "metadata_sha256": "16008522d839f7ee200aae7c070bc3fdfe0f252b6334ebef449420403ebb7c12",
+      "record_sha256": "7928e1824f39f4d757981ea82f992b9c5ef1f0913ae36963349f695870d6b1ca",
       "before_sha256": "4d79c6b5e6d4b9a950836a920751dc3b82d38205b57afcba52197bbb6dcb9cd0",
       "after_sha256": "c366d1b08764cd100134515408131371e13ce5646f5b16d7b6b7d350023f5ab5",
       "source_sha256": [
@@ -6087,8 +6073,11 @@
     },
     {
       "id": "sports",
-      "metadata_sha256": "ec6fd6faeb35270b96af8240c376e233a69256f42bad150d07661672f4a9a476",
-      "record_sha256": "f44ba60e9a1cd17a1d5d3eec292b1bea21be0fe0cdf4d34f8f7be9de510c833e",
+      "kind": "retrospective",
+      "license": "F1DB · Monaco 2026, June revisions · top-ten results projected to three CSV fields. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · https://github.com/f1db/f1db/commit/6231c114bff4119a28dd718e32a99bd67fe68702",
+      "record_url": "https://github.com/f1db/f1db/issues/136",
+      "metadata_sha256": "1c69722dd7e73b475e31bf5a1a7bc9551603ee1cae4d86980dea44edf4656c11",
+      "record_sha256": "f8c76ed111ef7404ff60c64863c70380d47690dd9c260459fb44250bd7aaf162",
       "before_sha256": "c9104a97a542a6a4163c0a174cbb8878ae2df9d1bacc1692c06f81b34b04e0c7",
       "after_sha256": "9451b229bdaecee8a1ed14bf8fe28b192e8aed94232da47e438252dc0fc6ac44",
       "source_sha256": [

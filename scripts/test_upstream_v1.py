@@ -261,9 +261,11 @@ def check_cli(label, cmd, tests, counts):
 # of disagreements is unchanged. Each key refers to an immutable upstream row.
 REJECTIONS = {
     "datetime:15": "default datetime needs an explicit zone",
+    "geojson:33": "standalone arcs without a Topology root",
+}
+OLD_REJECTIONS = {
     "datetime:28": "any datetime needs an explicit zone",
     "datetime:30": "English datetime without an explicit zone",
-    "geojson:33": "standalone arcs without a Topology root",
     "integer:21": "strict bare integer whitespace",
     "number:28": "strict bare number whitespace",
 }
@@ -275,19 +277,23 @@ BEFORE = {
 
 
 def differences(tests, baseline):
-    rejected = {**REJECTIONS, **(BEFORE if baseline else {})}
+    rejected = dict(REJECTIONS)
+    if baseline:
+        rejected.update(OLD_REJECTIONS)
+    if baseline == "0.45.0":
+        rejected.update(BEFORE)
     changed = {}
     for test in tests:
         uid, ref, actual = test["id"], test["reference"], test["moonbit"]
         if uid in rejected:
             check(ref[0] not in {"error", "missing"} and actual == ["error", "type"], test)
             changed[uid] = rejected[uid]
-        elif uid == "datetime:39":
+        elif baseline and uid == "datetime:39":
             check(ref[0] == "temporal" and actual == ["temporal", ref[1] + "Z"], test)
             changed[uid] = "explicit format without zone gets a UTC key"
         else:
             check(actual == ref, test)
-    check(set(changed) == set(rejected) | {"datetime:39"}, changed)
+    check(set(changed) == set(rejected) | ({"datetime:39"} if baseline else set()), changed)
     return changed
 
 
@@ -313,7 +319,11 @@ def main():
     parser.add_argument("--local", type=Path, default=ROOT, help="local built module and CLI")
     parser.add_argument("--target", default="js", choices=("js", "native", "wasm-gc"))
     parser.add_argument("--binary", type=Path, help="also check the standalone executable")
-    parser.add_argument("--baseline-0450", action="store_true", help="require the old release's three failures")
+    old = parser.add_mutually_exclusive_group()
+    for version in ("0.45.0", "0.45.1"):
+        old.add_argument("--baseline-" + version.replace(".", ""), dest="baseline",
+                         action="store_const", const=version,
+                         help=f"require the original differences for {version}")
     parser.add_argument("--report", type=Path, help="write per-case evidence outside the source tree")
     args = parser.parse_args()
     tests, excluded = cases_from_wheel()
@@ -322,8 +332,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="upstream-v1-") as folder:
         root = Path(folder)
         version = read_cells(root, module, tests, args.target)
-        check(not args.baseline_0450 or version == "0.45.0", version)
-        changed = differences(tests, args.baseline_0450)
+        check(not args.baseline or version == args.baseline, version)
+        changed = differences(tests, args.baseline)
         commands, resources = check_package(root / "full", module, args.binary, tests)
         # A validator that only reports failures must also pass the clean subset.
         clean = [dict(t) for t in tests if t["reference"][0] != "error" and t["id"] not in changed]
@@ -334,7 +344,8 @@ def main():
                    reference=Counter(t["reference"][0] for t in tests),
                    moonbit=Counter(t["moonbit"][0] for t in tests), differences=changed)
     if args.report:
-        report = dict(summary=summary, blobs=BLOBS, excluded=excluded, cases=tests)
+        report = dict(summary=summary, blobs=BLOBS, excluded=excluded, cases=tests,
+                      license=(ROOT / "third_party/frictionless-LICENSE").read_text(encoding="utf-8"))
         args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary))
 

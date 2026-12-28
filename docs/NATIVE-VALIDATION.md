@@ -1,6 +1,6 @@
 # 用单个程序检查数据包
 
-解压 [原生 ZIP](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.45.1)，进入含有 `examples` 的目录。Windows PowerShell 把 `./moonfriction` 换成 `.\moonfriction.exe`。这几条命令不需要 Node、Python 或联网。
+解压 [原生 ZIP](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.45.2)，进入含有 `examples` 的目录。Windows PowerShell 把 `./moonfriction` 换成 `.\moonfriction.exe`。这几条命令不需要 Node、Python 或联网。
 
 ```sh
 ./moonfriction replay

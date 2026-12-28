@@ -50,7 +50,7 @@ work/interop-env/bin/python scripts/test_calendar_combinations.py --binary "$BIN
 
 `format: "any"` 的 `time` 允许 1 至 12 点加 `am` 或 `pm`，忽略标记的大小写。可指定分钟、秒和 1 至 6 位小数秒。例子包括 `3:00 am`、`3PM` 和 `12:01:02.5 pm`。这些时间没有时区，`3:00 am` 匹配 `03:00:00`，不会匹配 `03:00:00Z`。带偏移的 ISO 时钟仍用原有规则比较。
 
-这两项只扩展各自的 `any` 入口。Frictionless 5.21.0 也会读取 `11st May 2024` 和 `0 am`，这里保留后缀与小时的检查。它将 `10th Jan 1969 9 am` 读成无时区的日期时间，本库的 `datetime` 默认和 `any` 均要求时区。只有确定数据提供方采用 UTC 时，才可为该列声明显式格式，例如 `%dth %b %Y %I %p` 只适用于后缀固定为 `th` 的数据。
+这两项只扩展各自的 `any` 入口。Frictionless 5.21.0 也会读取 `11st May 2024` 和 `0 am`，这里保留后缀与小时的检查。0.45.2 的 `datetime any` 同样会将 `10th Jan 1969 9 am` 读成无时区的日期时间。默认日期时间仍要求时区。参见[字段读值对照](UPSTREAM-V1.md)。
 
 ## 按条款查证据
 
@@ -90,7 +90,7 @@ work/interop-env/bin/python scripts/test_calendar_combinations.py --binary "$BIN
 
 ## 复跑独立工具和旧版
 
-在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.1/.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，执行前两行后运行 `work/interop-env/bin/python scripts/interop_matrix.py --reference`。
+在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.2/.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，执行前两行后运行 `work/interop-env/bin/python scripts/interop_matrix.py --reference`。
 
 ```sh
 python3.12 -m venv work/interop-env

@@ -134,15 +134,20 @@ fn check_field_definitions(
     }
     if f.temporal_minimum is Some(lo) &&
       f.temporal_maximum is Some(hi) &&
-      temporal_order(kind_label(f.kind), lo, hi) == Some(1) {
-      errors.push(issue("schema", name, 0, f.name, "minimum exceeds maximum"))
+      temporal_bounds_conflict(f.kind, lo, hi) {
+      let message = if f.kind is DateTime {
+        "Contradictory datetime bounds"
+      } else {
+        "minimum exceeds maximum"
+      }
+      errors.push(issue("schema", name, 0, f.name, message))
     }
     for temporal_bound in [f.temporal_minimum, f.temporal_maximum] {
       if temporal_bound is Some(raw) &&
         (
           !temporal_kind(f.kind) ||
           !temporal_domain_allows(f.format, raw) ||
-          !is_canonical_temporal(kind_label(f.kind), raw)
+          !is_canonical_temporal(kind_label(f.kind), raw, format=f.format)
         ) {
         errors.push(
           issue(

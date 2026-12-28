@@ -1,1 +1,1 @@
-2026 Monaco race_results awards incorrect points to Lawson (P6), and Lindblad (P7) after a Gasly's result update
+F1DB #136 · 2026 年摩纳哥站 6 月修订，Lawson 的积分从 9 调至 8，Lindblad 从 8 调至 6。

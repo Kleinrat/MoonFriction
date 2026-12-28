@@ -1,5 +1,7 @@
 # 保存商品目录索引，反复校验新订单
 
+**从 0.45.1 或更早版本升级**　外键目标表含 `geojson/topojson`，或 `datetime` 显式格式缺少 `%z` 和 `%Z` 时，请使用新文件名重建。字面量 `Z` 和 `%%z` 不提供时区。为防止使用错误的时间键及已被舍入的弧索引，`validate` 和 `update` 会拒绝此类旧索引，原文件保持不变。数字外侧空白与 `datetime any` 的变化只扩展可接受输入，旧版已通过的数据仍可复用。[跨版本回归](../scripts/test_index_field_migration.py)
+
 **从 0.44.9 或更早版本升级**　如果目标表使用 UTF-16、UTF-16LE 或 UTF-16BE，请用新文件名重建 SQLite 索引。旧版可能把字节序相反的多行无表头文本误当一行。`index verify` 仍可检查旧索引本身，`update` 和 `validate` 会拒绝复用这种目标表的旧索引。UTF-8 目标表不受这项变化影响。[字节序及升级测试](../scripts/test_utf16_order.py)
 
 **从 0.43.0 升级。** 如果目标表任一 `integer` 或 `number` 列设置了 `bareNumber: false`，请用新文件名重建索引。旧版可能丢掉 `−９５元` 的负号，或者错误地认证非键列。`index verify` 仍能核对旧文件的完整性，`validate` 和 `update` 会拒绝复用受影响的索引。其他目标表继续按原有契约检查。[升级回归脚本](../scripts/test_numeric_boundaries.py)

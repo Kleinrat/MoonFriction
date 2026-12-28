@@ -2,24 +2,26 @@
 
 这里的基准把同一对 CSV 快照交给总行数比较、分组计数、普通 CSV Diff、Python/SQLite 独立参照，以及 MoonFriction 的诊断。对每个案例先明确哪些稳定编号应当缺失，再检查程序输出，**不以 MoonFriction 自己的结果作为真值**。
 
-## 一键复验（无网络）
+## 准备原表与离线复验
 
-需要 Python 3.9+（仅标准库）及 Node.js 24+。在本项目离线复验包解压后的根目录运行：
+需要 Python 3.9+（仅标准库）及 Node.js 24+。在解压后的复验包根目录运行。源码目录若没有已编译 CLI，先执行 `moon update` 和 `sh scripts/build.sh`。Windows 也可使用 `py -3`。
 
-```sh
-python3 scripts/benchmark_public.py
-```
-
-Windows 也可使用 `py -3`。默认向标准输出写 JSON；如需留证：
+首次使用需要准备两份历史赛果原表。可自行从[两份原始文件和指纹清单](../examples/austria-correction/README.md)获取 `before.csv` 和 `after.csv`，保存在同一目录。也可在有网络时运行下面的命令，从固定提交下载缺少的文件并运行全部 14 个场景。两份原表合计约 6.25 MB，仅在摘要通过后写入缓存。
 
 ```sh
-python3 scripts/benchmark_public.py --report my-public-benchmark.json
-python3 scripts/test_public_benchmark.py
+python3 scripts/benchmark_public.py --download --cache work/austria-cache --report first-run.json
 ```
 
-源码目录若没有已编译 CLI，先按常规流程 `moon update`、`sh scripts/build.sh`。基准本身不下载任何数据或依赖。固定数据校验 SHA-256，若 Git 工作区转换了原始文件的 CRLF/LF，可改用发行包或以 `core.autocrlf=false` 获取原始字节，不要修改基准哈希绕过校验。`--cli` 可指定另一份兼容的已编译 CLI。请勿通过 `python -O` 关闭独立参照的断言。
+准备好文件后可离线复验。以下两条命令均不发起网络请求。
 
-任何数据指纹、固定标签、退出状态、分组、完整差异、归因或物理行号不一致均令进程非零退出；不产生本次成功 JSON。`test_public_benchmark.py` 另外将输入指纹人为改错，并让一个替代 CLI 以正确退出码提交错误报告，确认这两类情况确实失败。基准另外用未闭合引号的 CSV 检查诊断是否退出 2、标为 `complete:false` 并拒绝生成报告。
+```sh
+python3 scripts/benchmark_public.py --cache work/austria-cache --report my-public-benchmark.json
+python3 scripts/test_public_benchmark.py --cache work/austria-cache
+```
+
+`--cache DIR` 可指定其他路径，默认使用环境变量 `MF_AUSTRIA_CACHE` 或当前目录下的 `work/austria-cache`。请将原表留在发布目录之外。已有文件不会被自动覆盖。未指定 `--report` 时 JSON 写到标准输出。缺少原表且没有 `--download` 时会退出并提示所需文件。若校验失败，请核对换行、原表版本与前后顺序。Git 工作区可以使用 `core.autocrlf=false` 获取本项目原始字节。`--cli` 可指定另一份兼容的已编译 CLI。请勿通过 `python -O` 关闭独立参照的断言。
+
+任何数据指纹、固定标签、退出状态、分组、完整差异、归因或物理行号不一致均令进程非零退出；不产生本次成功 JSON。`test_public_benchmark.py` 另测缓存缺失、下载内容截断、前后文件误选、指纹改错和替代 CLI 以正确退出码提交错误报告五种反例。基准另外用未闭合引号的 CSV 检查诊断是否退出 2、标为 `complete:false` 并拒绝生成报告。
 
 [本机实测 JSON](benchmarks/public-0.33.0.json) 包含所有评分案例、每个输入 SHA-256、环境、逐项质量检查及资源数据。
 
@@ -35,9 +37,9 @@ python3 scripts/test_public_benchmark.py
 
 多期统计面板的期间 1→2 是正常修订；期间 3、4、5 分别是从已知完整期间 2 派生的独立受控变体，而非观察到的连续真实行政周期。记录标签和固定输入的指纹在 [cases.json](../examples/public-benchmark/cases.json)，生成算法在 [benchmark_public.py](../scripts/benchmark_public.py)。每个用例重新解析实际写入的 CSV；缺失标签与独立 SQL 的 anti-join 结果必须一致。阳性/阴性以是否存在明确缺失键为准，重复键、空键、正常移组和正常属性修订不等同于缺失。它们仍保留在各工具的冲突、移组和差异报告中。特别是 `diagnose` 的退出 1 可以是计数提醒或键冲突等其他问题，**评分不直接用退出 1 当缺失检出**。
 
-数据源许可：
+### 数据来源与许可
 
-- 国际赛果：[更正提交](https://github.com/martj42/international_results/commit/dc0bf9bf4a1558b40d004c3418e5fdc186fa4b65)、[完整两期输入及复验说明](../examples/austria-correction/README.md)、[上游 CC0 1.0 全文](../examples/austria-correction/DATA-LICENSE)。两份 gzip 解压后校验原始 CSV 的 SHA-256。该案例是已知上游更正的回放，MoonFriction 并未发现当年的漏报或促成上游修订。
+- 国际赛果：[更正提交](https://github.com/martj42/international_results/commit/dc0bf9bf4a1558b40d004c3418e5fdc186fa4b65)、[完整两期输入及复验说明](../examples/austria-correction/README.md)、[上游许可沿革](../examples/austria-correction/DATA-LICENSE)。未确认上游后续许可适用于这两次 2021 年提交。完整原表由用户提供或按需从上游读取，使用前校验原始 CSV 的 SHA-256。该案例是已知上游更正的回放，MoonFriction 并未发现当年的漏报或促成上游修订。
 - [IANA 2025b](../examples/iana-tzdb/README.md) 源表及国家成员关系为公有领域数据；替换版本是本项目受控注入，不代表 IANA 的真实错误。
 - 门店、公交、依赖追踪小样为仓库人工示例；新增 [统计面板及标签](../examples/public-benchmark/README.md) 采用 CC0 1.0，原第三方输入继续按原条款处理。
 
@@ -88,7 +90,7 @@ JSON 为每个案例记录 Python CSV+SQLite 参照、`csv diagnose`、`csv coun
 如果已经依照 [历史公交档案说明](TRANSIT-REPLAY.md) 获取五份 MBTA 官方原始 ZIP，并遵循其数据许可，可以另行运行：
 
 ```sh
-python3 scripts/benchmark_public.py --mbta-archives work/transit-replay --report my-public-with-mbta.json
+python3 scripts/benchmark_public.py --cache work/austria-cache --mbta-archives work/transit-replay --report my-public-with-mbta.json
 ```
 
 使用 [既有抽样与校验清单](benchmarks/transit-replay-manifest.json)，每个本地包名为抽样日期（例如 `20250103.zip`），先检查五份 SHA-256，再提取 `stops.txt`，对相邻四对历史站点表运行同样的对照。运行仍不联网，原始公交 ZIP 不纳入该发行包。因真实运营调整中的移站/增站并不等于错误缺失，额外历史对只验证快照差异、行数、分组、行号的一致性，不参与缺失检出/误报率或归因准确率分母。

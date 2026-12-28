@@ -366,14 +366,15 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.44.0
           python scripts/test_embedding.py --upgrade-from 0.44.9
           python scripts/test_embedding.py --upgrade-from 0.45.0
+          python scripts/test_embedding.py --upgrade-from 0.45.1
           python scripts/test_embedded_audit.py --local .
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl
           python scripts/test_monitor_series.py > monitor-series.json
           python scripts/benchmark_monitor_scale.py > monitor-smoke.jsonl
           python scripts/benchmark_monitor_burst.py > monitor-burst.json
-          python scripts/benchmark_public.py --report public-benchmark.json
-          python scripts/test_public_benchmark.py
+          python scripts/benchmark_public.py --download --cache "$RUNNER_TEMP/austria" --report public-benchmark.json
+          python scripts/test_public_benchmark.py --cache "$RUNNER_TEMP/austria"
           python scripts/benchmark_delivery_scale.py --sizes 10000 > delivery-smoke.jsonl
           python scripts/test_foreign_key_mutation.py
           python scripts/test_public_watch.py
@@ -402,9 +403,10 @@ jobs:
           npm ci --prefix tests/browser --ignore-scripts --no-audit --no-fund
           node tests/browser/trial.mjs
           python scripts/build_austria_replay.py
-          node tests/browser/austria.mjs
+          node tests/browser/austria.mjs --cache "$RUNNER_TEMP/austria"
           python scripts/build_corrections.py
           node tests/browser/corrections.mjs
+          python scripts/test_package_notices.py --pages work/trial
       - name: Package the verified HTML for Pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'Kleinrat/MoonFriction'
         uses: actions/upload-pages-artifact@v4
@@ -416,6 +418,7 @@ jobs:
           sudo apt-get install -y libxml2-utils sqlite3 ruby
           python -m pip install -r scripts/requirements-reference.txt
           python scripts/conformance.py --check
+          python scripts/test_import_workflows.py
           python scripts/test_csv_escape.py --reference
           python scripts/test_numeric_exchange.py
           python scripts/test_temporal_exchange.py
@@ -484,6 +487,18 @@ jobs:
           (cd work/baseline-044 && moon update && sh scripts/build.sh)
           python scripts/test_dialect_tokens.py --reference --baseline-cli work/baseline-044/scripts/cli.mjs
           python scripts/test_utf16_order.py --baseline-cli work/baseline-044/scripts/cli.mjs
+      - name: Check out the 0.45.1 field conversion baseline
+        uses: actions/checkout@v4
+        with:
+          repository: Kleinrat/MoonFriction
+          ref: 534ce8376c8020ba4a4af84603e721d67979ec23
+          path: work/baseline-0451
+          persist-credentials: false
+      - name: Compare upstream values and check index migration
+        run: |
+          (cd work/baseline-0451 && moon update && sh scripts/build.sh)
+          python scripts/test_upstream_v1.py --baseline-0451 --local work/baseline-0451
+          python scripts/test_index_field_migration.py --baseline-cli work/baseline-0451/scripts/cli.mjs
       - name: Check out the last pre-1.0 release
         uses: actions/checkout@v4
         with:
@@ -691,7 +706,15 @@ jobs:
         if: failure()
         with:
           name: rebuilt-action
-          path: _build/js/release/build/action/bridge/bridge.js
+          path: |
+            _build/js/release/build/action/bridge/bridge.js
+            LICENSE
+            NOTICE.md
+            action/NOTICE.md
+            action/notices/
+            third_party/NyaCSV-APACHE-2.0.txt
+            third_party/unicode/LICENSE
+            docs/SOFTWARE-NOTICES.md
   windows:
     runs-on: windows-2025
     defaults:

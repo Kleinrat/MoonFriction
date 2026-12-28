@@ -89,7 +89,7 @@ def generate():
         [sys.executable, "scripts/test_upstream_v1.py"], cwd=ROOT, text=True))
     if upstream["moonfriction"] != version:
         raise RuntimeError("Upstream field report was built for a different version")
-    # test_upstream_v1 verifies every difference, including the UTC suffix.
+    # test_upstream_v1 verifies each difference by upstream identity and logical value.
     rejected = upstream["moonbit"]["error"] - upstream["reference"]["error"]
     temporal = len(upstream["differences"]) - rejected
     lines = [f"# MoonFriction {version} 符合性实测报告", "",

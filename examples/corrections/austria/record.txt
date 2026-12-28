@@ -1,1 +1,2 @@
-Added missing results for Austria
+Mart Jürisoo · international_results · 2021-02-07 · dc0bf9b
+1903 至 1948 年间的 11 场奥地利队比赛在这次修订中补录。逐场识别键见 case.json。

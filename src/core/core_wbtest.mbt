@@ -13,7 +13,10 @@ test "integer lexical rules and arbitrary precision" {
   assert_true(
     cast_cell("9223372036854775808", Integer, []) is Ok(BigIntegerValue(_)),
   )
-  for raw in ["", "1.5", "1e2", " 1", "1 ", "0x10"] {
+  for raw in [" 1", "1 "] {
+    assert_eq(cast_cell(raw, Integer, []), Ok(IntegerValue(1L)))
+  }
+  for raw in ["", "1.5", "1e2", " 1 0", "+ 1", "0x10"] {
     assert_true(cast_cell(raw, Integer, []) is Err(_))
   }
 }

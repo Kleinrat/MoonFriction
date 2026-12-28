@@ -7,12 +7,105 @@
     "home_team",
     "away_team"
   ],
-  "record_sha256": "aac324d407f45fd44f7a5861e0419e9deb875cc604b61698495517d5d0807ee8",
-  "license": "Mart Jürisoo / international_results · CC0 1.0 · https://creativecommons.org/publicdomain/zero/1.0/",
-  "selection": "从原始两份 results.csv 提取截至 1948 年底主队或客队为 Austria 的全部比赛，按原顺序保留九列。",
+  "record_sha256": "ac77dd07763c585d89e4021149e8de3357837d1f60d74f1ad280f39fceac92ef",
+  "license": "Mart Jürisoo · international_results · 211 rows from the 2022-04-13 Unlicense snapshot https://github.com/martj42/international_results/blob/49629246cff18c9cf3e47b16694d90666c0347fc/LICENSE · two match facts independently checked. 2021 snapshots used only for comparison. https://github.com/Kleinrat/MoonFriction/tree/v0.45.2/examples/corrections/austria",
+  "selection": "从 2022 年公开授权版本筛出截至 1948 年的 211 场奥地利队比赛。另核实两场比赛的事实，按日期稳定排序后据 11 个补录键重建两张表。before 和 after 的原始链接及 SHA-256 用于联网比对 2021 年的整表。",
   "explanation": "数据维护者补回了 1903 至 1948 年的 11 场比赛。其中五场在斯德哥尔摩举行。只凭旧表无法预知这批漏记。",
   "before_url": "https://raw.githubusercontent.com/martj42/international_results/3b7588c3890b28942c9bb96a422024d0ff0cf14d/results.csv",
   "before_sha256": "6606b64c578f28ef9021e015f22f95d208ca6bd1ed8188e67800a66f779d379e",
   "after_url": "https://raw.githubusercontent.com/martj42/international_results/dc0bf9bf4a1558b40d004c3418e5fdc186fa4b65/results.csv",
-  "after_sha256": "55bd5baad48e5a96e873f82ce1a89f791bc4687d6dab2991ef2b9c3bd3851a75"
+  "after_sha256": "55bd5baad48e5a96e873f82ce1a89f791bc4687d6dab2991ef2b9c3bd3851a75",
+  "licensed_url": "https://raw.githubusercontent.com/martj42/international_results/49629246cff18c9cf3e47b16694d90666c0347fc/results.csv",
+  "licensed_sha256": "16a80a98e3d2ec890fbb5b6a0053024d60bfa028513c99851878551fe8d822a5",
+  "selection_sha256": "4de5936ae06be6246f7780e4b28a4cf1d00bf3a24c0393e1654c025dd45af308",
+  "license_sha256": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e",
+  "additional_facts": [
+    {
+      "row": [
+        "1912-06-29",
+        "Austria",
+        "Germany",
+        "5",
+        "1",
+        "Friendly",
+        "Stockholm",
+        "Sweden",
+        "TRUE"
+      ],
+      "source": "https://www.olympedia.org/results/33553",
+      "note": "奥运会赛事。Friendly 仅复现旧档的分类。"
+    },
+    {
+      "row": [
+        "1937-03-21",
+        "Austria",
+        "Italy",
+        "2",
+        "0",
+        "International Cup",
+        "Vienna",
+        "Austria",
+        "FALSE"
+      ],
+      "source": "https://www.rsssf.org/tablesd/drgero4.html",
+      "note": "比赛中止，2 比 0 为中止时的比分。"
+    }
+  ],
+  "added_keys": [
+    [
+      "1903-06-11",
+      "Hungary",
+      "Austria"
+    ],
+    [
+      "1904-10-09",
+      "Austria",
+      "Hungary"
+    ],
+    [
+      "1909-11-07",
+      "Hungary",
+      "Austria"
+    ],
+    [
+      "1912-06-29",
+      "Austria",
+      "Germany"
+    ],
+    [
+      "1912-06-30",
+      "Austria",
+      "Italy"
+    ],
+    [
+      "1912-07-01",
+      "Austria",
+      "Norway"
+    ],
+    [
+      "1912-07-03",
+      "Hungary",
+      "Austria"
+    ],
+    [
+      "1912-07-05",
+      "Netherlands",
+      "Austria"
+    ],
+    [
+      "1927-03-20",
+      "Austria",
+      "Czechoslovakia"
+    ],
+    [
+      "1928-05-06",
+      "Austria",
+      "Yugoslavia"
+    ],
+    [
+      "1948-08-02",
+      "Sweden",
+      "Austria"
+    ]
+  ]
 }

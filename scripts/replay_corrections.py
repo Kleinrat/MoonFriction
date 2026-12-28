@@ -1,4 +1,4 @@
-"""Rebuild the upstream excerpts and compare the installed CLI to a fresh SQLite database."""
+"""Replay upstream corrections and a synthetic timetable against an independent SQLite database."""
 import argparse
 import csv
 from hashlib import sha256
@@ -10,13 +10,13 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ROOT / "examples/corrections"
-LOCK = ROOT / "docs/benchmarks/corrections-0.37.0.json"
-# Expected scope established from source records. Identical output from two
+LOCK = ROOT / "docs/benchmarks/corrections-0.45.2.json"
+# Scope follows the upstream records or the synthetic scenario. Identical output from two
 # implementations would otherwise also pass with an empty pair of inputs.
 SCOPE = {
     # previous, current, added, removed, modified, modified cells
     "population": (182, 182, 0, 0, 182, 182),
-    "timetable": (9, 4, 0, 5, 0, 0),
+    "timetable": (6, 3, 0, 3, 0, 0),
     "austria": (202, 213, 11, 0, 0, 0),
     "trade": (5, 5, 0, 0, 1, 2),
     "weather": (31, 31, 0, 0, 18, 18),
@@ -96,9 +96,13 @@ def verify(left, right, keys):
 
 def run_case(name, online=False):
     folder = CASES / name
-    args = [sys.executable, str(folder / "rebuild.py")]
-    subprocess.run(args + (["--online"] if online else []), check=True, stdout=sys.stderr)
     meta = json.loads((folder / "case.json").read_bytes())
+    kind = meta.get("kind", "retrospective")
+    check(kind == ("synthetic" if name == "timetable" else "retrospective"), f"{name}: wrong source type")
+    args = [sys.executable, str(folder / "rebuild.py")]
+    if online and kind == "retrospective":
+        args.append("--online")
+    subprocess.run(args, check=True, stdout=sys.stderr)
     before, after = [folder / f"{s}.csv" for s in ("before", "after")]
     keys = meta["keys"]
     forward = verify(before, after, keys)
@@ -110,9 +114,11 @@ def run_case(name, online=False):
     check(same["unchanged"] == forward["new_rows"], "after vs itself")
     check(reverse["added"] == forward["removed"] and reverse["removed"] == forward["added"], "reverse")
     digest = lambda path: sha256(path.read_bytes()).hexdigest()
-    return dict(id=name, metadata_sha256=digest(folder/"case.json"), record_sha256=digest(folder/"record.txt"),
+    sources = [] if kind == "synthetic" else [meta["before_sha256"], meta["after_sha256"]]
+    return dict(id=name, kind=kind, license=meta["license"], record_url=meta["record_url"],
+                metadata_sha256=digest(folder/"case.json"), record_sha256=digest(folder/"record.txt"),
                 before_sha256=digest(before), after_sha256=digest(after),
-                source_sha256=[meta["before_sha256"], meta["after_sha256"]], key=keys,
+                source_sha256=sources, key=keys,
                 comparison=forward, verified=["forward", "reverse", "corrected_control"])
 
 
@@ -127,15 +133,19 @@ def main():
         parser.error("--record needs the full suite")
     names = [args.case] if args.case else list(SCOPE)
     results = [run_case(k, args.online) for k in names]
-    report = dict(format="moonfriction.corrections.v1", kind="retrospective", cases=results)
+    historical = sum(row["kind"] == "retrospective" for row in results)
+    synthetic = len(results) - historical
+    report = dict(format="moonfriction.corrections.v2", kind=results[0]["kind"] if args.case else "mixed", cases=results)
     if args.record:
         LOCK.write_bytes((json.dumps(report, ensure_ascii=False, indent=2) + "\n").encode())
     expected = json.loads(LOCK.read_bytes())
-    check([r for r in expected["cases"] if r["id"] in names] == results,
+    check(expected["format"] == report["format"] and expected["kind"] == "mixed" and
+          [r["id"] for r in expected["cases"]] == list(SCOPE) and
+          [r for r in expected["cases"] if r["id"] in names] == results,
           "Pinned evidence changed. Inspect upstream records before accepting a new baseline.")
     if args.report:
         args.report.write_bytes((json.dumps(report, ensure_ascii=False, indent=2) + "\n").encode())
-    print(f"{len(results)} real corrections, {3*len(results)} CLI/SQLite comparisons verified")
+    print(f"{historical} historical, {synthetic} synthetic, {3*len(results)} CLI/SQLite comparisons verified")
 
 
 if __name__ == "__main__":

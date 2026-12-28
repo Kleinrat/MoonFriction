@@ -1,8 +1,7 @@
-"""Offline, reproducible omission and attribution benchmark (Python 3.9+ / Node 24+)."""
+"""Reproducible omission and attribution benchmark (Python 3.9+ / Node 24+)."""
 import argparse
 from collections import Counter, defaultdict
 import csv
-import gzip
 import hashlib
 import json
 import os
@@ -14,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.request import urlopen
 import zipfile
 
 from test_csv_diagnosis import arguments as diagnosis_arguments, expected_report
@@ -21,6 +21,11 @@ from test_csv_trace import oracle as trace_oracle
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "examples/public-benchmark/cases.json"
+AUSTRIA_COMMITS = {
+    "before": "3b7588c3890b28942c9bb96a422024d0ff0cf14d",
+    "after": "dc0bf9bf4a1558b40d004c3418e5fdc186fa4b65",
+}
+DEFAULT_CACHE = Path(os.environ.get("MF_AUSTRIA_CACHE", "work/austria-cache"))
 
 
 def require(condition, explanation):
@@ -169,7 +174,31 @@ def flags(flag, values):
     return [arg for col in values for arg in (flag, col)]
 
 
-def fixtures(work, manifest):
+def austria_csv(cache, side, expected, download):
+    """Read the pinned original bytes. Never replace user-supplied snapshots."""
+    path = cache / (side + '.csv')
+    url = f'https://raw.githubusercontent.com/martj42/international_results/{AUSTRIA_COMMITS[side]}/results.csv'
+    cached = path.is_file()
+    if cached:
+        data = path.read_bytes()
+    else:
+        if not download:
+            raise SystemExit(f'Missing {path}. Use --download --cache DIR once online or provide '
+                             f'before.csv and after.csv from examples/austria-correction/README.md')
+        try:
+            with urlopen(url, timeout=45) as response:
+                data = response.read(4 * 1024 * 1024)
+        except OSError as error:
+            raise SystemExit(f'Cannot fetch {url}: {error}. Supply the verified files with --cache DIR.') from error
+    require(hashlib.sha256(data).hexdigest() == expected, f'Austria {side} checksum mismatch: {path}')
+    if not cached:
+        cache.mkdir(parents=True, exist_ok=True)
+        with path.open('xb') as output:
+            output.write(data)
+    return data
+
+
+def fixtures(work, manifest, cache, download=False):
     examples = ROOT / 'examples'
     for filename, digest in manifest['static_fixture_sha256'].items():
         require(sha(ROOT / filename) == digest, f'{filename}: pinned fixture checksum mismatch')
@@ -177,9 +206,7 @@ def fixtures(work, manifest):
     for side in ('before', 'after'):
         path = work / ('austria-' + side + '.csv')
         paths[side] = path
-        with gzip.open(examples / 'austria-correction' / (side+'.csv.gz'), 'rb') as f:
-            path.write_bytes(f.read())
-        require(sha(path) == manifest['austria'][side+'_sha256'], f"Austria {side} checksum mismatch")
+        path.write_bytes(austria_csv(cache, side, manifest['austria'][side+'_sha256'], download))
     ak, ag = ('date','home_team','away_team'), ('country','city')
     cases = [
         scenario('austria-correction-reversed', 'real_historical_correction', [paths['after'], paths['before']], ak, ag,
@@ -406,6 +433,10 @@ def mbta_cases(archives, work):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--cache', type=Path, default=DEFAULT_CACHE,
+                        help='Austria before.csv and after.csv (default MF_AUSTRIA_CACHE or work/austria-cache)')
+    parser.add_argument('--download', action='store_true',
+                        help='fetch missing Austria CSVs from two fixed upstream commits and verify before caching')
     parser.add_argument('--cli', type=Path, default=ROOT/'scripts/cli.mjs')
     parser.add_argument('--report', type=Path, help='write JSON evidence to this file (stdout by default)')
     parser.add_argument('--mbta-archives', type=Path, help='optional directory with the five pinned MBTA ZIP files; never downloads')
@@ -419,7 +450,7 @@ def main():
     started = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix='moonfriction-public-') as directory:
         work = Path(directory)
-        options = fixtures(work, manifest)
+        options = fixtures(work, manifest, args.cache, args.download)
         if args.mbta_archives:
             options += mbta_cases(args.mbta_archives,work)
         results = [check_case(spec,args.cli.resolve(),work) for spec in options]

@@ -2,16 +2,17 @@ import {createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {SpillStore} from './spill.mjs';
-import {open_disk_plan, open_frictionless_disk_plan, disk_plan_info, disk_plan_warnings, open_disk_csv, push_csv_chunk, finish_csv_stream,
+import {open_disk_plan, open_frictionless_disk_plan, open_reference_disk_plan, disk_plan_info, disk_plan_warnings, open_disk_csv, push_csv_chunk, finish_csv_stream,
   new_disk_cursor, scan_disk_line} from '../_build/js/release/build/src/api/api.js';
 
 export function externalOptions(args) {
   const values = new Map();
-  let compatFrictionless;
+  let compatFrictionless, referenceFrictionless = false;
   for (let i = 0; i < args.length;) {
-    if (args[i] === '--strict' || args[i] === '--compat-frictionless') {
+    if (['--strict', '--compat-frictionless', '--reference-frictionless'].includes(args[i])) {
       if (compatFrictionless !== undefined) throw Error('Repeated or conflicting field policy');
-      compatFrictionless = args[i++] === '--compat-frictionless';
+      referenceFrictionless = args[i] === '--reference-frictionless';
+      compatFrictionless = args[i++] !== '--strict';
       continue;
     }
     if (!['--memory-mib','--temp-dir','--max-errors'].includes(args[i]) || !args[i+1] ||
@@ -24,7 +25,7 @@ export function externalOptions(args) {
     if (!/^\d+$/.test(raw) || +raw < min || +raw > max) throw Error('Invalid ' + flag);
     return +raw;
   }
-  return {compatFrictionless: compatFrictionless ?? true, budget: integer('--memory-mib', 4, 1, 256) * 1048576,
+  return {referenceFrictionless, compatFrictionless: compatFrictionless ?? true, budget: integer('--memory-mib', 4, 1, 256) * 1048576,
     limit: integer('--max-errors', 100, 0, 1000000), parent: values.get('--temp-dir') ?? tmpdir()};
 }
 
@@ -56,9 +57,9 @@ function diagnostics(rules, limit) {
   };
 }
 
-export async function validateExternal(prepared, {budget,limit,parent,compatFrictionless = true}, containedFile) {
+export async function validateExternal(prepared, {budget,limit,parent,compatFrictionless = true, referenceFrictionless = false}, containedFile) {
   const {manifest, base, descriptor, text} = prepared;
-  const plan = compatFrictionless ? open_frictionless_disk_plan(text) : open_disk_plan(text);
+  const plan = referenceFrictionless ? open_reference_disk_plan(text) : compatFrictionless ? open_frictionless_disk_plan(text) : open_disk_plan(text);
   const info = JSON.parse(disk_plan_info(plan));
   if (!info.ok) return {...info,complete:false};
   const paths = [];

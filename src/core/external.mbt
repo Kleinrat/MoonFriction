@@ -21,6 +21,7 @@ pub struct ExternalPlan {
   resources : Array[Resource]
   rules : Array[ExternalRule]
   warnings : ImportWarnings
+  reference_quotes : Bool
   priv observed : Array[Bool]
   priv projections : Array[Array[Projection]]
   priv row_rules : Array[Array[BoundRowRule]]
@@ -30,6 +31,7 @@ pub struct ExternalPlan {
 /// Compile typed projections once, sharing target events across incoming keys.
 pub fn ExternalPlan::new(
   descriptor : Descriptor,
+  policy~ : FieldPolicy = StrictV1,
 ) -> Result[ExternalPlan, Array[Diagnostic]] {
   let resources = descriptor.resources
   let projections : Array[Array[Projection]] = resources.map(_ => [])
@@ -136,6 +138,7 @@ pub fn ExternalPlan::new(
       projections,
       row_rules,
       warnings: ImportWarnings::new(),
+      reference_quotes: policy is Reference5,
       observed: resources.map(r => observes_imports(r.fields)),
     })
   } else {

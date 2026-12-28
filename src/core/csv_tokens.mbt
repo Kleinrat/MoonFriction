@@ -3,7 +3,7 @@
 /// directly in the source, without reserving a replacement character.
 pub struct CsvRecordReader {
   priv settings : TabularCsvSettings
-  priv recovery : ((String, Int32, Int32, Int32) -> Unit)?
+  priv recovery : CsvRecovery?
   priv mut state : CsvFieldState
   priv mut pending : String
   priv mut cells : Array[String]
@@ -15,6 +15,7 @@ pub struct CsvRecordReader {
   priv mut skip_lf : Bool
   priv mut size : Int32
   priv mut done : Bool
+  mut possible_absorbed_lines : Int32
   mut first_line : Int32
   mut line : Int32
   mut at_boundary : Bool
@@ -36,14 +37,22 @@ pub fn CsvRecordReader::recovering(
 ) -> CsvRecordReader {
   CsvRecordReader::make(
     parse_tabular_csv_settings(Json::null()).unwrap(),
-    Some(notify),
+    Some({
+      notify: repair => {
+        notify(repair.kind, repair.first, repair.last, repair.field)
+      },
+      finish: (_, _) => (),
+      literal_suffix_quotes: false,
+      records: 0,
+      field_line: 1,
+    }),
   )
 }
 
 ///|
 fn CsvRecordReader::make(
   settings : TabularCsvSettings,
-  recovery : ((String, Int32, Int32, Int32) -> Unit)?,
+  recovery : CsvRecovery?,
 ) -> CsvRecordReader {
   {
     settings,
@@ -59,10 +68,27 @@ fn CsvRecordReader::make(
     skip_lf: false,
     size: 0,
     done: false,
+    possible_absorbed_lines: 0,
     first_line: 1,
     line: 1,
     at_boundary: true,
   }
+}
+
+///|
+fn CsvRecordReader::repair(self : CsvRecordReader, kind : String) -> Bool {
+  guard self.recovery is Some(recovery) else { return false }
+  let extra_lines = self.line - recovery.field_line
+  self.possible_absorbed_lines += extra_lines
+  (recovery.notify)({
+    kind,
+    first: self.first_line,
+    last: self.line,
+    field: self.cells.length() + 1,
+    prior_records: recovery.records,
+    extra_lines,
+  })
+  true
 }
 
 ///|
@@ -98,6 +124,9 @@ fn CsvRecordReader::emit_row(
   self.close_field()
   let cells = self.cells
   self.cells = []
+  if self.recovery is Some(recovery) {
+    recovery.records += 1
+  }
   emit(cells, self.first_line, self.line)
 }
 
@@ -227,16 +256,15 @@ pub fn CsvRecordReader::read(
       }
     } else if self.state == Closed {
       if c != s.dialect.quote_char || (!s.double_quote && !self.after_pair) {
-        guard self.recovery is Some(notify) else {
+        if !self.repair("trailing-text") {
           return Err("Unexpected character after closing quote")
         }
-        notify(
-          "trailing-text",
-          self.first_line,
-          self.line,
-          self.cells.length() + 1,
-        )
-        self.state = Unquoted
+        self.state = if self.recovery
+          is Some({ literal_suffix_quotes: true, .. }) {
+          RecoveredSuffix
+        } else {
+          Unquoted
+        }
         self.field.write_char(c)
         continue
       }
@@ -246,9 +274,16 @@ pub fn CsvRecordReader::read(
         self.state = Quoted
       }
       self.after_pair = false
+    } else if self.state == RecoveredSuffix {
+      // The reference reader treats the whole suffix as data, including
+      // later quotes. A delimiter still resets the next field to Start.
+      self.field.write_char(c)
     } else if c == s.dialect.quote_char {
       if self.state != Start {
         return Err("Quote inside an unquoted field")
+      }
+      if self.recovery is Some(recovery) {
+        recovery.field_line = self.line
       }
       self.state = Quoted
     } else {
@@ -261,18 +296,15 @@ pub fn CsvRecordReader::read(
       return Err("Dangling CSV escape character")
     }
     if self.state == Quoted {
-      guard self.recovery is Some(notify) else {
+      if !self.repair("unclosed-quote") {
         return Err("Unterminated quoted field")
       }
-      notify(
-        "unclosed-quote",
-        self.first_line,
-        self.line,
-        self.cells.length() + 1,
-      )
     }
     if !self.at_boundary && !self.comment && !self.emit_row(emit) {
       return Ok(false)
+    }
+    if self.recovery is Some(recovery) {
+      (recovery.finish)(self.line, recovery.records)
     }
   }
   self.done = eof
@@ -285,8 +317,8 @@ fn decode_token_csv(
   name : String,
   text : String,
   on_span? : (Int32, Int32) -> Unit,
+  reader~ : CsvRecordReader = CsvRecordReader::new(settings),
 ) -> Result[InputTable, String] {
-  let reader = CsvRecordReader::new(settings)
   let rows = []
   let mut header = []
   let content = if text.has_prefix("\uFEFF") {

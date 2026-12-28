@@ -135,12 +135,12 @@ def pairs():
 
 
 def differences():
-    # Only these seven concrete policy witnesses may differ from the reader.
+    # Keep the historical seven inputs, including the now-matching hidden directory.
     yield scalar("full-date", ["2020-02-29", "2024-1-1", "2023-12-31"], dict(type="date")), "type", 2
     yield scalar("explicit-zone", ["2024-01-01T12:00:00"], dict(type="datetime")), "type", 1
     yield scalar("ambiguous", ["01/02/2024"], dict(type="date", format="any")), "type", 1
     yield scalar("expanded-gYear", ["20241"], dict(type="year")), None, 1
-    yield scalar("hidden-directory", ["甲"], dict(type="string"), ".hidden/data.csv"), "descriptor", 0
+    yield scalar("hidden-directory", ["甲"], dict(type="string"), ".hidden/data.csv"), None, 0
     for name, raw in [("unclosed", '"unfinished'), ("after-quote", '"value"tail')]:
         case = scalar(name, [], dict(type="string"))
         case["data"]["rows.csv"] = "n,值\r\n1," + raw + "\r\n"
@@ -183,6 +183,12 @@ def write(root, case):
                         break
                     except csv.Error:
                         check(isinstance(rows, str), path)
+                        # Strict parsing rejected a deliberately malformed record.
+                        # Count the actual logical row recovered by Python's reader.
+                        stream.seek(0)
+                        header_read, recovered = csv.reader(stream, **options)
+                        check(header_read == header and len(recovered) == len(header), recovered)
+                        decoded.append(recovered)
                         spans[name].append(dict(path=path, startLine=first, endLine=reader.line_num))
                         break
                     spans[name].append(dict(path=path, startLine=first, endLine=reader.line_num))
@@ -279,7 +285,7 @@ def expected(opts, case, manifest, spans, records):
     return errors
 
 
-def read_host(opts, host, manifest, payload, records, *, strict, protocol=None):
+def read_host(opts, host, manifest, payload, records, *, flag=None, protocol=None):
     commands = {
         "native": [opts.binary, "validate", manifest],
         "native-external": [opts.binary, "validate", manifest, "--external", "--memory-mib", "1"],
@@ -288,8 +294,9 @@ def read_host(opts, host, manifest, payload, records, *, strict, protocol=None):
         "api": ["node", HERE / "exchange_api.mjs"],
         "baseline": ["node", opts.baseline_cli, "validate", manifest],
     }
-    if strict and host not in ("api", "baseline"):
-        commands[host].append("--strict")
+    if flag:
+        check(host not in ("api", "baseline"), (host, flag))
+        commands[host].append(flag)
     native = host.startswith("native")
     proc = subprocess.run(commands[host], input=payload if host == "api" else None, capture_output=True,
                           env={**os.environ, "PATH": ""} if native else None, timeout=30)
@@ -320,7 +327,8 @@ def read_host(opts, host, manifest, payload, records, *, strict, protocol=None):
 def run(opts, host, manifest, payload, records, protocol=None):
     # Keep the original five-path comparison and its replay on the strict
     # policy of validate_mixed_json. Historical CLIs had no policy flags.
-    result, errors = read_host(opts, host, manifest, payload, records, strict=True, protocol=protocol)
+    flag = None if host in ("api", "baseline") else "--strict"
+    result, errors = read_host(opts, host, manifest, payload, records, flag=flag, protocol=protocol)
     check("warning_count" not in result and "warnings" not in result, (host, result))
     return errors
 
@@ -480,16 +488,42 @@ def replay(opts, root, report):
     return len(unexpected) + len(witnesses)
 
 
+def check_cli(opts, section, name, manifest, payload, records, target, ref, warnings, flag=None):
+    for host in section["hosts"]:
+        result, errors = read_host(opts, host, manifest, payload, records, flag=flag)
+        check(errors == target, (name, host, flag, errors, target))
+        if warnings and warnings[0]["code"].startswith("csv-"):
+            check(result.get("csvRecovery") == dict(
+                repairCount=1, affectedParts=1, complete=True, inputPhysicalLines=2,
+                outputDataRows=1, possibleAbsorbedLines=0, possibleRowLoss=False), (name, host, result))
+        else:
+            check("csvRecovery" not in result, (name, host, result))
+        if warnings:
+            check(result["warning_count"] == len(result["warnings"]) == 1, (host, result))
+            warning, = result["warnings"]
+            check(warning["message"] and {k: warning[k] for k in warnings[0]} == warnings[0],
+                  (name, host, flag, warning, warnings))
+        else:
+            check("warning_count" not in result and "warnings" not in result, (host, result))
+    section["packages"] += 1
+    if target != ref:
+        section["policy_differences"].append(name)
+    if warnings:
+        section["warnings"].append(dict(case=name, diagnostics=warnings))
+
+
 def suite(opts, root):
     defaults = dict(hosts=[host for host in HOSTS if host != "api"], packages=0,
                     policy_differences=[], warnings=[])
+    reference_cli = deepcopy(defaults)
+    alias = deepcopy(defaults)
     report = dict(profile="native-v1-exchange/1", readers=PINS, hosts=list(HOSTS),
-                  policy="The five paths use --strict or the strict JS API. default_cli repeats every input without policy flags.",
-                  default_cli=defaults,
+                  policy="Five strict paths. default_cli repeats all inputs. reference_cli and compat_cli repeat the policy cases with --reference-frictionless and --compat-frictionless.",
+                  default_cli=defaults, reference_cli=reference_cli, compat_cli=alias,
                   scope="Local UTF-8 CSV, inline schemas and dialects. No remote, profile or non-CSV tests.",
                   sql="SQLite and DuckDB check composite keys on Python CSV rows. Python converts dates to ISO.",
                   protocol="CLI exit status and scan completeness are distinct. Null means the CLI omits complete.",
-                  valid=[], mutations=[], policy_differences=[], reduced=[], unexpected=[])
+                  valid=[], mutations=[], policy_differences=[], policy_matches=[], reduced=[], unexpected=[])
     digest = sha256()
     sql_packages = 0
     for case, group, code, row in fixtures():
@@ -498,25 +532,17 @@ def suite(opts, root):
         digest.update(payload + b"\n")
         sql_packages += int(len(records) > 1)
         ref, wanted = verdict(opts, case, group, code, row, manifest, spans, records)
-        # All four default CLI paths accept a missing zone and must locate the
-        # warning. None of the other policy witnesses should change behavior.
-        expected = ref if name == "explicit-zone" else wanted
-        warnings = policy("datetime-no-zone", 1, spans) if name == "explicit-zone" else []
-        for host in defaults["hosts"]:
-            result, errors = read_host(opts, host, manifest, payload, records, strict=False)
-            check(errors == expected, (name, host, "default", errors, expected))
-            if warnings:
-                check(result["warning_count"] == len(result["warnings"]) == 1, (host, result))
-                warning, = result["warnings"]
-                check(warning["message"] and {k: warning[k] for k in warnings[0]} == warnings[0],
-                      (host, warning))
-            else:
-                check("warning_count" not in result and "warnings" not in result, (host, result))
-        defaults["packages"] += 1
-        if expected != ref:
-            defaults["policy_differences"].append(name)
-        if warnings:
-            defaults["warnings"].append(dict(case=name, diagnostics=warnings))
+        warning = {"full-date": "date-unpadded", "explicit-zone": "datetime-no-zone",
+                   "ambiguous": "date-ambiguous"}.get(name)
+        default_target = ref if warning else wanted
+        warnings = policy(warning, row, spans)
+        check_cli(opts, defaults, name, manifest, payload, records, default_target, ref, warnings)
+        if group == "policy":
+            check_cli(opts, alias, name, manifest, payload, records, default_target, ref, warnings,
+                      "--compat-frictionless")
+            recovery = {"unclosed": "csv-unclosed-quote", "after-quote": "csv-trailing-text"}
+            check_cli(opts, reference_cli, name, manifest, payload, records, ref, ref,
+                      policy(recovery.get(name, warning), row, spans), "--reference-frictionless")
         protocol = {}
         for host in HOSTS:
             observed = run(opts, host, manifest, payload, records, protocol)
@@ -534,7 +560,7 @@ def suite(opts, root):
             entry = dict(case=name, input=case["data"], frictionless=ref, moonfriction=wanted)
             if protocol:
                 entry["cli"] = protocol
-            report["policy_differences"].append(entry)
+            report["policy_matches" if ref == wanted else "policy_differences"].append(entry)
         if name == "full-date" and not report["unexpected"]:
             # A genuine, reviewed difference exercises minimization in normal CI.
             witness = reduce_case(opts, root, case, "native", "policy")
@@ -544,7 +570,11 @@ def suite(opts, root):
             report["reduced"].append(reduce_case(opts, root, case, "baseline", "historical"))
     report["inputs_sha256"] = digest.hexdigest()
     report["summary"] = dict(valid=len(report["valid"]), mutations=len(report["mutations"]),
-                             policy_differences=len(report["policy_differences"]), sql=sql_packages,
+                             policy_differences=len(report["policy_differences"]),
+                             policy_matches=len(report["policy_matches"]),
+                             default_differences=len(defaults["policy_differences"]),
+                             reference_differences=len(reference_cli["policy_differences"]),
+                             sql=sql_packages,
                              unexpected=len(report["unexpected"]))
     return report
 

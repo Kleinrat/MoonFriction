@@ -8,8 +8,27 @@ fn attach_warnings(
 ) -> Unit {
   guard warnings.count() > 0L && report is Object(fields) else { return }
   fields["warning_count"] = Json::number(warnings.count().to_double())
+  if warnings.csv_recovery() is Some(summary) {
+    fields["csvRecovery"] = summary
+  }
   fields["warnings"] = Json::array(
-    warnings.examples().map(pair => render(pair.0, pair.1)),
+    warnings
+    .examples()
+    .map(pair => {
+      let item = render(pair.0, pair.1)
+      // A batch header always has logical row zero, even in a later part.
+      // Resolve the retained part instead of reusing the last header span.
+      if pair.1 is Some(pos) &&
+        warnings.csv_warning_path(pair.0.resource, pos.file) is Some(file) &&
+        item is Object(entry) {
+        entry["source"] = {
+          "path": file,
+          "startLine": pos.start_line,
+          "endLine": pos.end_line,
+        }
+      }
+      item
+    }),
   )
 }
 

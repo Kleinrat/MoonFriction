@@ -1,7 +1,6 @@
 ///|
-/// Make a virtual local package without relaxing the normal path policy.
-/// The host may open only the exact filenames it granted. Use the returned
-/// lookup table for reads only, never persist the virtual descriptor.
+/// An optional, exact allowlist for hidden directories in a local v1 package.
+/// Use the lookup table for reads only, never persist the virtual descriptor.
 #derive(Debug, ToJson)
 pub struct BoundPackage {
   descriptor : String
@@ -10,7 +9,8 @@ pub struct BoundPackage {
 
 ///|
 /// Bind hidden v1 file references under a reserved, collision-free virtual
-/// directory. The descriptor cannot grant itself permission to read a file.
+/// directory. In this opt-in mode, every hidden directory reference needs an
+/// exact grant. Grants cannot override the underlying v1 path policy.
 /// The host remains responsible for real paths and platform filename checks.
 pub fn bind_hidden_files(
   text : String,
@@ -26,7 +26,9 @@ pub fn bind_hidden_files(
   let files : Map[String, String] = Map([])
   let prefix = "__mf_bound__"
   for i, filename in grants {
-    if !bindable_hidden_path(filename) || aliases.contains(filename) {
+    if !local_v1_resource_path(filename) ||
+      !has_hidden_folder(filename.split("/").collect()) ||
+      aliases.contains(filename) {
       return Err("Invalid or duplicate hidden file grant: " + filename)
     }
     let local_name = prefix +
@@ -41,7 +43,9 @@ pub fn bind_hidden_files(
       files[local_name] = path
       return Ok(local_name)
     }
-    if path.split("/").any(p => p == prefix) || !safe_resource_path(path) {
+    if !local_v1_resource_path(path) ||
+      !safe_resource_path(path) ||
+      path.split("/").any(p => p == prefix) {
       return Err("Expected a local package file or an exact grant: " + path)
     }
     Ok(path)

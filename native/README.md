@@ -39,11 +39,11 @@
 
 第一条命令退出 0，`warning_count` 为 2。查看 `warnings` 可定位到 `events.csv` 第 2 行。程序保留 `observed` 的无时区时间，不补 UTC。对 `route` 只检查独立几何对象的结构，缺少弧表时无法确认编号 42 指向哪条弧。第二条命令恢复严格校验，报告两个类型错误，退出 1。两种模式都会拒绝无效日期和损坏的完整拓扑。
 
-`validate-schema` 和 `--external` 同样支持 `--strict`。`--compat-frictionless` 显式选择默认读法，不能和 `--strict` 同时使用。[字段规则与示例来源](https://github.com/Kleinrat/MoonFriction/blob/v0.45.3/docs/UPSTREAM-V1.md)
+`validate-schema` 和 `--external` 同样支持 `--strict`。`--compat-frictionless` 显式选择默认读法。对照 Frictionless 5.21.0 时可选 `--reference-frictionless`，使用四位年份文本并尝试恢复两种引号损坏。三个选项互斥。若 JSON 含 `csvRecovery`，请核实原文件行数和 `possibleRowLoss`。[样例和读法](../docs/INTEROP.md#七个历史反例)
 
 校验结果中 `resources` 的 `rows` 按数据记录计数，跨行字段仍算一条记录。遇到字段错误时，内存模式可能省略出错的表，外存模式仍可列出已读取的行数。请根据退出码、`ok` 和 `error_count` 判断是否通过。
 
-换为自己的文件时，先看 [格式、限制及诊断](https://github.com/Kleinrat/MoonFriction/blob/v0.45.3/docs/NATIVE-VALIDATION.md)。外存校验可通过 `--errors-jsonl` 将本轮全部有效诊断写入一个新文件，字段错误修复后应重跑关联检查，`--max-errors` 只限制摘要数量。
+换为自己的文件时，先看 [格式、限制及诊断](https://github.com/Kleinrat/MoonFriction/blob/v0.45.4/docs/NATIVE-VALIDATION.md)。外存校验可通过 `--errors-jsonl` 将本轮全部有效诊断写入一个新文件，字段错误修复后应重跑关联检查，`--max-errors` 只限制摘要数量。
 
 ## 先对照两份赛果
 
@@ -93,7 +93,7 @@
 ./moonfriction shards verify examples/csv-versions next.json --expect NEW_RECEIPT
 ```
 
-`NEW_RECEIPT` 指更新成功返回且已独立保存的新回执。更新和抽查只读取指定的文件内容，`coverage=selected` 时不能证明其余文件没有变化。最终交付必须省略 `--paths` 做全量检查。使用 JSON 清单时，文件增删改名后重新审定并建立新基线。磁盘索引可以用 [shards edit-index](https://github.com/Kleinrat/MoonFriction/blob/v0.45.3/docs/DISK-INDEX.md) 应用已审定的增删改名计划。清单、回执和证明应放在交付目录之外。工具不提供身份认证或回执保管。
+`NEW_RECEIPT` 指更新成功返回且已独立保存的新回执。更新和抽查只读取指定的文件内容，`coverage=selected` 时不能证明其余文件没有变化。最终交付必须省略 `--paths` 做全量检查。使用 JSON 清单时，文件增删改名后重新审定并建立新基线。磁盘索引可以用 [shards edit-index](https://github.com/Kleinrat/MoonFriction/blob/v0.45.4/docs/DISK-INDEX.md) 应用已审定的增删改名计划。清单、回执和证明应放在交付目录之外。工具不提供身份认证或回执保管。
 
 ## 看一次文件大小没变的更新
 
@@ -101,11 +101,11 @@
 ./moonfriction csv diff examples/holdout/delivery/before-runways.csv examples/holdout/delivery/after-runways.csv --key id
 ```
 
-两份跑道表节选都是 876 字节。按 `id` 比较可找到 7 条修改，合计 21 个字段。比如第 2 行的 `308751`，`le_heading_degT` 从 57 变为 43。节选保留了 OurAirports 2026 年 11 月 17 日、18 日的全部跑道改动，原表行号记录在同目录的 `extracts.json`。可在[完整回放](https://github.com/Kleinrat/MoonFriction/blob/v0.45.3/docs/DELIVERY-REPLAY.md)中验证为何按字节数选择文件会漏掉这次变化。上游数据为公共领域，漏报情境由本项目模拟。
+两份跑道表节选都是 876 字节。按 `id` 比较可找到 7 条修改，合计 21 个字段。比如第 2 行的 `308751`，`le_heading_degT` 从 57 变为 43。节选保留了 OurAirports 2026 年 11 月 17 日、18 日的全部跑道改动，原表行号记录在同目录的 `extracts.json`。可在[完整回放](https://github.com/Kleinrat/MoonFriction/blob/v0.45.4/docs/DELIVERY-REPLAY.md)中验证为何按字节数选择文件会漏掉这次变化。上游数据为公共领域，漏报情境由本项目模拟。
 
 ## 适用范围
 
-`csv` 系列比较命令使用 UTF-8 和逗号分隔，每文件最多 16 MiB，每次最多 64 MiB，计划最多 1 MiB。大表校验用 `validate --external`。经常更新同一组文件时可用 [分片磁盘索引](https://github.com/Kleinrat/MoonFriction/blob/v0.45.3/docs/DISK-INDEX.md)。更多限制及编译说明见 [原生工具指南](https://github.com/Kleinrat/MoonFriction/blob/v0.45.3/docs/NATIVE-CLI.md)。
+`csv` 系列比较命令使用 UTF-8 和逗号分隔，每文件最多 16 MiB，每次最多 64 MiB，计划最多 1 MiB。大表校验用 `validate --external`。经常更新同一组文件时可用 [分片磁盘索引](https://github.com/Kleinrat/MoonFriction/blob/v0.45.4/docs/DISK-INDEX.md)。更多限制及编译说明见 [原生工具指南](https://github.com/Kleinrat/MoonFriction/blob/v0.45.4/docs/NATIVE-CLI.md)。
 
 ## 比较两次交付
 

@@ -623,9 +623,7 @@ pub fn finish_csv_stream(session : CsvSession) -> String {
       "columns": writer.columns,
     }
     if session.recovery is Some(audit) && result is Object(fields) {
-      fields["repairs"] = Json::array(audit.repairs)
-      fields["repairCount"] = Json::number(audit.count.to_double())
-      fields["needsReview"] = Json::boolean(audit.count != 0)
+      audit.describe(fields, session)
     }
     return result.stringify()
   }

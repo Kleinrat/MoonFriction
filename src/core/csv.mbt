@@ -16,6 +16,7 @@ priv enum CsvFieldState {
   Unquoted
   Quoted
   Closed
+  RecoveredSuffix
 }
 
 ///|

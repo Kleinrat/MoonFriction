@@ -66,7 +66,9 @@ def build(version, out):
             files[prefix + "data/schema-portable.json"] = dump(schema)
         if rename and not external:
             real = rename[0][0]
-        files[prefix + real] = "day\n" + "\n".join(rows) + "\n"
+        # The private path is rejected before any read. Ship only its descriptor.
+        if name != "private-directory":
+            files[prefix + real] = "day\n" + "\n".join(rows) + "\n"
         files[prefix + "datapackage.json"] = dump({"resources":[resource]})
         expected[name] = {"exit":int(bool(errors)), "errors":errors}
         if rename:
@@ -75,7 +77,8 @@ def build(version, out):
     case("dot-segments")
     case("repeated-separators", path="./data//./比赛 记录.csv")
     case("dot-file", path=".events.csv")
-    case("hidden-directory", path=".private/events.csv", errors=[(0, "descriptor")])
+    case("hidden-directory", path=".hidden/events.csv")
+    case("private-directory", path=".env/events.csv", errors=[(0, "descriptor")])
     case("colon-file", path="data/events:2024.csv", rename=[("data/events-portable.csv","data/events:2024.csv")])
     case("colon-schema", external=True, rename=[("data/schema-portable.json","data/schema:2024.json")])
     same_day = {"minimum":"2024-02-29","maximum":"2024-02-29"}
@@ -102,6 +105,7 @@ python3 verify.py --cli /path/to/MoonFriction/scripts/cli.mjs
 脚本逐个执行实际 CLI，核对退出码、数据行号和错误码。全部符合时，脚本退出 0 并打印 Verified {len(expected)} cases。
 也可直接检查单个例子，例如 node /path/to/MoonFriction/scripts/cli.mjs validate examples/equal-bounds-pass/datapackage.json。
 equal-bounds-pass 整包通过。outside-bounds-fail 含两条越界记录，整包退出 1，对应 minimum、maximum。
+hidden-directory 从包内 .hidden 读取数据。private-directory 访问受保护的 .env 目录，预期以 descriptor 拒绝。
 无分隔数字日期含短字段、歧义组合和非法闰日。等值边界同时核查解析出的日期。
 冒号文件名在 POSIX 下由脚本在临时目录还原。Windows 验证同一描述符时应给出文件系统限制提示并退出 2。
 expected.json 中列出每个样例的 POSIX 预期退出码和错误位置。行号从表头后的第 1 条数据算起。

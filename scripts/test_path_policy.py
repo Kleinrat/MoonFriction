@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
 """Path-policy regression: hidden folders, hidden files, dot segments, POSIX colon names.
 
-Runs the public CLI from the repository root. With --reference, reads a colon-path
-export back with Frictionless. This test does not treat Frictionless as the oracle
-for hidden folders: the glossary forbids them, while Frictionless 5.21.0 accepts them.
+Use --reference to read back v1 exports with Frictionless. Traversal, private
+locations and outside symlinks are tested only with the local validator.
 """
 import argparse
 import json
 import os
-import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
@@ -63,45 +60,79 @@ def main():
         hidden = package(root, "hidden", {
             "name": "events", "path": ".hidden/events.csv", "schema": DATE_SCHEMA,
         }, {".hidden/events.csv": "day\n2024年02月29日\n"})
-        code, report, out, err = run_cli("validate", hidden)
-        expect(code == 1, "hidden resource path must be rejected", out + err)
-        expect(report and report.get("ok") is False, "hidden resource report", out + err)
-        expect(any(e.get("code") == "descriptor" and e.get("field") == "path/data" for e in report.get("errors", [])),
-               "hidden resource diagnostic", out + err)
+        modes = [(command, flags)
+                 for command in ("validate", "validate-external")
+                 for flags in ([], ["--strict"], ["--compat-frictionless"], ["--reference-frictionless"])]
+        for command, flags in modes:
+            code, report, out, err = run_cli(command, hidden, *flags)
+            expect(code == 0 and report["ok"] and report["resources"][0]["rows"] == 1,
+                   f"{command} {flags} must read the safe hidden path", out + err)
         code, report, out, err = run_cli("inspect", hidden)
-        expect(code == 1 and report and report.get("ok") is False,
-               "inspect must reject hidden resource path", out + err)
-        destination = root / "hidden-export"
-        code, _, out, err = run_cli("export-package", hidden, destination)
-        expect(code != 0, "hidden resource must not export-package", out + err)
-        expect(not (destination / ".hidden/events.csv").exists(), "hidden file copied by export-package")
-        destination = root / "hidden-table-export"
-        code, _, out, err = run_cli("export", hidden, destination)
-        expect(code != 0 and not (destination / ".hidden/events.csv").exists(), "hidden resource must not export", out + err)
+        expect(code == 0 and report["ok"], "inspect must accept a safe hidden directory", out + err)
+        for command in ("export-package", "export"):
+            destination = root / ("hidden-" + command)
+            code, _, out, err = run_cli(command, hidden, destination)
+            expect(code == 0, command + " failed on safe hidden path", out + err)
+            expect((destination / ".hidden/events.csv").read_bytes() ==
+                   (hidden.parent / ".hidden/events.csv").read_bytes(), "hidden file bytes changed")
+            if args.reference:
+                import frictionless
+
+                readback = frictionless.Package(str(destination / "datapackage.json")).validate()
+                expect(readback.valid, command + " hidden path Frictionless readback failed")
+
+        write(root / "outside.csv", "day\n2024年02月29日\n")
+        for name, path in [("traversal", "../outside.csv"), ("git", ".git/events.csv"),
+                           ("ssh", "data/.ssh/events.csv"), ("env", ".env/events.csv")]:
+            unsafe = package(root, name, {"name": "events", "path": path, "schema": DATE_SCHEMA}, {})
+            for command, flags in modes:
+                code, report, out, err = run_cli(command, unsafe, *flags)
+                expect(code == 1 and any(e["code"] == "descriptor" and e["field"] == "path/data"
+                                         for e in report["errors"]),
+                       f"{command} {flags} must reject {path} at descriptor level", out + err)
+            for command in ("export-package", "export"):
+                destination = root / (name + "-" + command)
+                code, _, out, err = run_cli(command, unsafe, destination)
+                expect(code != 0 and not destination.exists(), "exported " + path, out + err)
+
+        if not windows:
+            escape = package(root, "escape", {"name": "events", "path": ".hidden/link.csv",
+                                               "schema": DATE_SCHEMA}, {})
+            (escape.parent / ".hidden").mkdir()
+            private = escape.parent / ".ssh/events.csv"
+            write(private, "day\n2024年02月29日\n")
+            link = escape.parent / ".hidden/link.csv"
+            for target, reason in [(root / "outside.csv", "escapes package directory"),
+                                   (private, "Invalid resolved package path")]:
+                link.symlink_to(target)
+                for command, flags in modes:
+                    code, _, out, err = run_cli(command, escape, *flags)
+                    expect(code == 2 and reason in out + err,
+                           f"{command} {flags} must reject a symlink to {target}", out + err)
+                link.unlink()
 
         hidden_schema = package(root, "hidden-schema", {
             "name": "events", "path": "data/events.csv", "schema": ".hidden/schema.json",
         }, {"data/events.csv": "day\n2024年02月29日\n", ".hidden/schema.json": json.dumps(DATE_SCHEMA)})
         code, report, out, err = run_cli("validate", hidden_schema)
-        expect(code == 1 and any(e.get("field") == "schema" for e in (report or {}).get("errors", [])),
-               "hidden external schema must be rejected", out + err)
+        expect(code == 0 and report["ok"] and report["resources"][0]["rows"] == 1,
+               "safe hidden schema must resolve", out + err)
         code, report, out, err = run_cli("inspect-package", hidden_schema)
-        expect(code == 1 and report and report.get("ok") is False,
-               "inspect-package must reject hidden schema", out + err)
+        expect(code == 0 and report["ok"], "inspect-package must accept a safe hidden schema", out + err)
 
         hidden_dialect = package(root, "hidden-dialect", {
             "name": "events", "path": "data/events.csv", "schema": DATE_SCHEMA, "dialect": ".hidden/dialect.json",
         }, {"data/events.csv": "day\n2024年02月29日\n", ".hidden/dialect.json": '{"delimiter":","}'})
         code, report, out, err = run_cli("validate", hidden_dialect)
-        expect(code == 1 and any(e.get("field") == "dialect" for e in (report or {}).get("errors", [])),
-               "hidden dialect must be rejected", out + err)
+        expect(code == 0 and report["ok"] and report["resources"][0]["rows"] == 1,
+               "safe hidden dialect must resolve", out + err)
 
         hidden_shard = package(root, "hidden-shard", {
             "name": "events", "path": ["./data/part1.csv", ".hidden/part2.csv"], "schema": DATE_SCHEMA,
         }, {"data/part1.csv": "day\n2024年02月29日\n", ".hidden/part2.csv": "day\n2024年03月01日\n"})
         code, report, out, err = run_cli("validate", hidden_shard)
-        expect(code == 1 and any(e.get("field") == "path/data" for e in (report or {}).get("errors", [])),
-               "hidden shard must be rejected", out + err)
+        expect(code == 0 and report["ok"] and report["resources"][0]["rows"] == 2,
+               "all shards must be read, including the safe hidden path", out + err)
 
         hidden_file = package(root, "hidden-file", {
             "name": "events", "path": ".hidden.csv", "schema": DATE_SCHEMA,
@@ -152,9 +183,10 @@ def main():
             expect(code == 1 and any(e.get("field") == "path/data" for e in (report or {}).get("errors", [])),
                    name + " must be rejected as a non-local path", out + err)
 
-    print("Path policy: hidden folders rejected; hidden files and ./ allowed; POSIX colon names accepted; URI-like and drive forms rejected")
+    print("Path policy: safe hidden paths and ./ accepted, private paths and traversal rejected")
     if args.reference:
-        print("Path policy reference: Frictionless readback of a colon export passed; hidden-folder acceptance is a known reference gap")
+        print("Path policy reference: Frictionless readback passed for safe hidden paths" +
+              ("" if windows else " and POSIX colon paths"))
 
 
 if __name__ == "__main__":

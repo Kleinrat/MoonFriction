@@ -55,6 +55,8 @@ pub fn inspect_frictionless_package_json(String) -> String
 
 pub fn inspect_json(String) -> String
 
+pub fn inspect_reference_package_json(String) -> String
+
 pub fn is_descriptor_json(String) -> Bool
 
 pub fn is_plan_integer(String) -> Bool
@@ -62,6 +64,8 @@ pub fn is_plan_integer(String) -> Bool
 pub fn lineage_copy_status(Bool, Bool, Bool, Bool) -> Int32
 
 pub fn lineage_csv_json(CsvTraceInput, String) -> String
+
+pub fn local_v1_resource_path(String) -> Bool
 
 pub fn lookup_columns_json(LookupCsv) -> String
 
@@ -128,6 +132,8 @@ pub fn open_reconcile_export(String, String, Bool, String, String, String, (Stri
 pub fn open_reconcile_master(String, String, Int32, Bool) -> CsvSession
 
 pub fn open_record_scan(String, Int32, (FixedArray[String]) -> Unit, (FixedArray[String], Int32, Int32, Int32) -> Unit) -> CsvSession
+
+pub fn open_reference_disk_plan(String) -> DiskPlan
 
 pub fn open_review_csv(String, String, String) -> CsvSession
 
@@ -199,7 +205,11 @@ pub fn validate_mixed_json(String, String) -> String
 
 pub fn validate_profiled_tables_json(String, String, String, String) -> String
 
-pub fn validate_resolved_tables(@core.Descriptor, Array[@core.TabularResourceInput], analyze? : Bool) -> String
+pub fn validate_reference_profiles_json(String, String) -> String
+
+pub fn validate_reference_tables_json(String, String, String, String) -> String
+
+pub fn validate_resolved_tables(@core.Descriptor, Array[@core.TabularResourceInput], policy? : @core.FieldPolicy, analyze? : Bool) -> String
 
 pub fn verify_csv_manifest_json(String, String) -> String
 

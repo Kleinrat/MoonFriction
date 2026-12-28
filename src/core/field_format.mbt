@@ -325,6 +325,12 @@ fn cast_field_text(
   if missing.contains(raw) {
     return Ok(Missing)
   }
+  if f.kind == Date &&
+    f.format is (ImportDate | ImportAnyDate) &&
+    warn is Some(emit) {
+    let date = normalize_import_date(raw, f.format, on_fallback=fn() { emit(f) })
+    return date.map(value => TemporalValue(value))
+  }
   if temporal_kind(f.kind) && f.format != "default" {
     return temporal_cell_key(f.kind, raw, f.format).map(value => {
       if f.format == LocalIso && !value.has_suffix("Z") && warn is Some(emit) {
@@ -372,6 +378,26 @@ fn cast_field_text(
 }
 
 ///|
+// Python Frictionless 5 reads integer years directly. Keep the literal
+// distinction between JSON integers and decimals such as 1.0 or 1e0.
+fn cast_reference_year_number(
+  value : Json,
+  missing : Array[String],
+) -> Result[Cell, String] {
+  let raw = value.stringify()
+  if missing.contains(raw) {
+    return Ok(Missing)
+  }
+  if raw == "-0" {
+    return Ok(TemporalValue("0000"))
+  }
+  guard raw.length() >= 1 && raw.length() <= 4 && ascii_digits(raw, 0) else {
+    return Err("Expected an integer year from 0 to 9999")
+  }
+  Ok(TemporalValue(raw.pad_start(4, '0')))
+}
+
+///|
 fn cast_field_json(
   value : Json,
   f : Field,
@@ -380,6 +406,8 @@ fn cast_field_json(
 ) -> Result[Cell, String] {
   match value {
     String(raw) => cast_field_text(raw, f, missing, warn?)
+    Number(_) if f.kind == Year && f.format == ReferenceYear =>
+      cast_reference_year_number(value, missing)
     Number(_) if f.kind == Year && f.format == "x-moonfriction-four-digits" =>
       cast_field_text(value.stringify(), f, missing)
     Object(_) if f.kind == GeoJson &&

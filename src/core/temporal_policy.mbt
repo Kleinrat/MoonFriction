@@ -49,5 +49,9 @@ fn resolve_temporal_policy(
 // Apply even to canonical bounds and hand-built Field enum members.
 // Other policies only add wire spellings, keeping the same logical domain.
 fn temporal_domain_allows(format : String, raw : String) -> Bool {
-  format != "x-moonfriction-four-digits" || raw.length() == 4
+  match format {
+    ReferenceYear => raw.length() == 4 && ascii_digits(raw, 0)
+    "x-moonfriction-four-digits" => raw.length() == 4
+    _ => true
+  }
 }

@@ -243,7 +243,7 @@ async fn external_validation(
   bundle : PackageFiles,
   flags : ValidationFlags,
 ) -> Json {
-  let plan = match @core.ExternalPlan::new(bundle.tables) {
+  let plan = match @core.ExternalPlan::new(bundle.tables, policy=flags.policy) {
     Err(errors) => return report_errors(errors, flags)
     Ok(plan) => plan
   }
@@ -300,7 +300,12 @@ async fn external_validation(
       let mut rows = 0
       let mut total = 0L
       for name in parts {
-        let path = contained(bundle.base, name, bindings=bundle.bindings)
+        let path = contained(
+          bundle.base,
+          name,
+          bindings=bundle.bindings,
+          v1=true,
+        )
         let relative = bundle.bindings.get(name).unwrap_or(name)
         let file = paths.length()
         paths.push(relative)

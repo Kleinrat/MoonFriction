@@ -61,6 +61,8 @@ pub fn kind_label(FieldType) -> String
 
 pub fn lineage_copy_status(Bool, Bool, Bool, Bool) -> Int32
 
+pub fn local_v1_resource_path(String) -> Bool
+
 pub fn manifest_external_category(Bool, Int32, Bool, String, String, String, String, Bool) -> Int32
 
 pub fn manifest_external_next_number(String, String) -> Bool
@@ -133,7 +135,7 @@ pub fn validate_json_package(Descriptor, Array[JsonInputTable], warnings? : Impo
 
 pub fn validate_json_table(String, Array[Field], JsonInputTable, missing_values? : Array[String], row_rules? : Array[RowRule], warnings? : ImportWarnings) -> TableReport
 
-pub fn validate_mixed_package(Descriptor, Array[TabularResourceInput], warnings? : ImportWarnings, on_source? : (String, Int32, String, Int32, Int32) -> Unit, on_duplicate? : (String, Int32, Int32) -> Unit, on_relationships? : (ValidationPlan, RelationshipWork) -> Unit) -> PackageReport
+pub fn validate_mixed_package(Descriptor, Array[TabularResourceInput], warnings? : ImportWarnings, policy? : FieldPolicy, on_source? : (String, Int32, String, Int32, Int32) -> Unit, on_duplicate? : (String, Int32, Int32) -> Unit, on_relationships? : (ValidationPlan, RelationshipWork) -> Unit) -> PackageReport
 
 pub fn validate_package(Descriptor, Array[InputTable], warnings? : ImportWarnings) -> PackageReport
 
@@ -419,6 +421,7 @@ pub(all) struct CsvMovedRecord {
 }
 
 pub struct CsvRecordReader {
+  mut possible_absorbed_lines : Int32
   mut first_line : Int32
   mut line : Int32
   mut at_boundary : Bool
@@ -722,11 +725,13 @@ pub struct ExternalPlan {
   resources : Array[Resource]
   rules : Array[ExternalRule]
   warnings : ImportWarnings
+  reference_quotes : Bool
   // private fields
 }
 pub fn ExternalPlan::feed(Self, Int32, Array[String], Array[String], ExternalLocation, (String) -> Unit, (Int32, Diagnostic) -> Unit) -> Unit
 pub fn ExternalPlan::needed_columns(Self, Int32) -> Array[Bool]
-pub fn ExternalPlan::new(Descriptor) -> Result[Self, Array[Diagnostic]]
+pub fn ExternalPlan::new(Descriptor, policy? : FieldPolicy) -> Result[Self, Array[Diagnostic]]
+pub fn ExternalPlan::reference_reader(Self, Int32, Int32, Int32, TabularCsvSettings) -> CsvRecordReader
 
 #derive(@json.ToJson)
 pub(all) struct ExternalRule {
@@ -773,6 +778,7 @@ pub struct FieldPattern {
 pub(all) enum FieldPolicy {
   StrictV1
   Frictionless5
+  Reference5
 }
 pub fn FieldPolicy::parse_data_package(Self, String) -> Result[DataPackage, Array[Diagnostic]]
 pub fn FieldPolicy::parse_descriptor(Self, String) -> Result[Descriptor, Array[Diagnostic]]
@@ -858,6 +864,8 @@ pub(all) struct ImpactSummary {
 
 type ImportWarnings
 pub fn ImportWarnings::count(Self) -> Int64
+pub fn ImportWarnings::csv_recovery(Self) -> @json.Json?
+pub fn ImportWarnings::csv_warning_path(Self, String, Int32) -> String?
 pub fn ImportWarnings::examples(Self) -> Array[(Diagnostic, ExternalLocation?)]
 pub fn ImportWarnings::new() -> Self
 

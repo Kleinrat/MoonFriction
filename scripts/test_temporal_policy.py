@@ -90,7 +90,34 @@ def check(root):
     manifest.write_text(json.dumps(dict(resources=[lookup, events])), encoding="utf8")
     write_csv(root / "calendar.csv", expected)
     for mode in MODES:
-        assert run(manifest, mode)["ok"]
+        for flags in ([], ["--strict"], ["--reference-frictionless"]):
+            report = run(manifest, mode, *flags)
+            assert report["ok"] and not report.get("warning_count"), report
+
+    # Remove just the date overrides. Keep the caller's UTC agreement, so
+    # naive datetimes are compared on the same basis in all three policies.
+    implicit = [{k: v for k, v in f.items() if k != POLICY or f["type"] != "date"} for f in FIELDS]
+    auto = dict(events, schema=dict(events["schema"], fields=implicit))
+    implicit_manifest = root / "automatic.json"
+    implicit_manifest.write_text(json.dumps(dict(resources=[lookup, auto])), encoding="utf8")
+    notices = []
+    for i, (_, day, choice, _, _) in enumerate(rows, 1):
+        if len(day) < 10:
+            notices.append((i, "day", "date-unpadded"))
+        month, day = int(choice[:2]), int(choice[3:5])
+        if month <= 12 and day <= 12 and month != day:
+            notices.append((i, "choice", "date-ambiguous"))
+    for mode in MODES:
+        for flags in ([], ["--compat-frictionless"], ["--reference-frictionless"]):
+            report = run(implicit_manifest, mode, *flags)
+            assert report["ok"] and report["warning_count"] == len(notices), report
+            observed = [(w["row"], w["field"], w["code"]) for w in report["warnings"]]
+            assert observed == notices[:100], observed
+        strict = run(implicit_manifest, mode, "--strict")
+        assert not strict["ok"] and not strict.get("warning_count"), strict
+        assert sorted((e["row"], e["field"], e["code"]) for e in strict["errors"]) == sorted(
+            (i, field, "type") for i, field, _ in notices), strict
+
     for row in expected:
         col = 1 + row[0] % 4
         if col == 4:
@@ -102,9 +129,11 @@ def check(root):
             row[col] = (date.fromisoformat(row[col]) + timedelta(days=1)).isoformat()
     write_csv(root / "calendar.csv", expected)
     for mode in MODES:
-        errors = run(manifest, mode)["errors"]
-        assert sorted((e["code"], e["resource"], e["row"]) for e in errors) == [
-            ("foreign-key", "events", i+1) for i in range(len(rows))], errors
+        for descriptor, flags in [(manifest, []), (implicit_manifest, []),
+                                  (implicit_manifest, ["--reference-frictionless"])]:
+            errors = run(descriptor, mode, *flags)["errors"]
+            assert sorted((e["code"], e["resource"], e["row"]) for e in errors) == [
+                ("foreign-key", "events", i+1) for i in range(len(rows))], errors
 
     fields = [dict(f, constraints=c) for f, c in zip(FIELDS, [
         {}, {"unique": True}, {"enum": ["01/02/2024"]},
@@ -131,6 +160,7 @@ def check(root):
         errors = run(manifest, mode)["errors"]
         assert sorted((e["row"], e["field"], e["code"]) for e in errors) == sorted(failures), errors
     return dict(reference=version("frictionless"), modes=MODES, matched=len(rows),
+                automatic_date_warnings=len(notices), strict_date_rejections=len(notices),
                 wrong_keys_rejected=len(rows), diagnostics=len(failures), export_readback=True)
 
 

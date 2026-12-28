@@ -610,6 +610,9 @@ fn is_canonical_temporal(
   raw : String,
   format~ : String = "default",
 ) -> Bool {
+  if kind == "year" && format == ReferenceYear {
+    return temporal_domain_allows(format, raw)
+  }
   if kind == "datetime" {
     return datetime_key_matches_format(format, raw) &&
       normalize_iso_datetime(raw, KeepLocal) == Ok(raw)
@@ -879,6 +882,8 @@ fn temporal_bound(
     return None
   }
   let parsed = match value {
+    Number(_) if kind == Year && format == ReferenceYear =>
+      cast_reference_year_number(value, [])
     String(raw) =>
       // Standard bound literals use the same format as data. Also accept
       // canonical literals so a descriptor can change its wire format safely.

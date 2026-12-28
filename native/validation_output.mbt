@@ -41,7 +41,8 @@ fn validation_options(
     i += 1
     if key == "--external" ||
       key == "--strict" ||
-      key == "--compat-frictionless" {
+      key == "--compat-frictionless" ||
+      key == "--reference-frictionless" {
       options[key] = ""
       continue
     }
@@ -68,6 +69,14 @@ fn validation_options(
   ensure(
     !options.contains("--strict") || !options.contains("--compat-frictionless"),
     "--strict and --compat-frictionless cannot be combined",
+  )
+  ensure(
+    !options.contains("--reference-frictionless") ||
+    (
+      !options.contains("--strict") &&
+      !options.contains("--compat-frictionless")
+    ),
+    "--reference-frictionless cannot be combined with another import policy",
   )
   ensure(
     external ||
@@ -108,6 +117,8 @@ fn validation_options(
     partitions,
     policy: if options.contains("--strict") {
       @core.StrictV1
+    } else if options.contains("--reference-frictionless") {
+      @core.Reference5
     } else {
       @core.Frictionless5
     },

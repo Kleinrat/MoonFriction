@@ -259,8 +259,13 @@ def bindings(host):
     dialect = host.put(".incoming/dialect.json", dict(commentChar="#"))
     args = host.package(table(first, schema, dialect=dialect, scheme="multipart", extrapaths=[second]))
     grants = ("--bind-hidden", first, "--bind-hidden", second, "--bind-hidden", schema, "--bind-hidden", dialect)
-    for report in host.check(args, 3):
-        assert {e["field"] for e in report["errors"]} == {"path/data", "schema", "dialect"}
+    policies = [(), ("--strict",), ("--compat-frictionless",), ("--reference-frictionless",)]
+    # A safe v1 path must reach the same typed key check as an exact binding.
+    for flags in policies:
+        for report in host.check(args + flags, 1, rows={"items": 2}):
+            err, = report["errors"]
+            assert err["code"] == "primary-key-duplicate" and err["row"] == 2
+            assert err["source"] == span(second, 2) and err["firstOccurrence"] == span(first, 3)
     for invalid in (grants[:-2], grants + grants[:2], grants + ("--bind-hidden", ".incoming/unused.csv"),
                     grants + ("--profile-schemas", "bundle/.incoming/schema.json")):
         host.call(*args, *invalid, status=2)
@@ -270,6 +275,12 @@ def bindings(host):
         assert err["source"] == span(second, 2) and err["firstOccurrence"] == span(first, 3)
     host.put(second, "id\n2\n")
     host.check(args + grants, rows={"items": 2})
+    for flags in policies:
+        host.check(args + flags, rows={"items": 2})
+    for sensitive in (".Git/config", "data/.ssh/id.csv", ".env", "data/.env.local"):
+        for flags in policies:
+            reports = host.check(host.package(table(sensitive)) + flags, 1)
+            assert all(report["errors"][0]["field"] == "path/data" for report in reports)
     collision = host.package(table(["__mf_bound__/0/part A.csv", first]))
     host.call(*collision, "--bind-hidden", first, status=2)
 
@@ -285,10 +296,14 @@ def bindings(host):
         bundle = host.root / "bundle"
         (bundle / "link.csv").symlink_to(outside / "items.csv")
         (bundle / ".link").symlink_to(outside, target_is_directory=True)
-        for name, extra in (("link.csv", ()), (".link/items.csv", ("--bind-hidden", ".link/items.csv"))):
+        host.put(".ssh/private.csv", "id\n1\n")
+        (bundle / "public.csv").symlink_to(bundle / ".ssh" / "private.csv")
+        for name, extra in (("link.csv", ()), ("public.csv", ()), (".link/items.csv", ()),
+                            (".link/items.csv", ("--bind-hidden", ".link/items.csv"))):
             args = host.package(table(name))
             for mode in MODES:
-                host.call(*args, *extra, *mode, status=2)
+                for flags in policies:
+                    host.call(*args, *extra, *mode, *flags, status=2)
 
 
 def profiles(host):
@@ -665,8 +680,8 @@ def frictionless_policy(host, compare_node, validator):
             if not node:
                 policy_formats(host, command, default, validator)
                 policy_formats(host, command + (STRICT,), strict, validator)
-            for left in (STRICT, ALIAS):
-                for right in (STRICT, ALIAS):
+            for left in (STRICT, ALIAS, "--reference-frictionless"):
+                for right in (STRICT, ALIAS, "--reference-frictionless"):
                     host.call(*command, left, right, status=2, node=node)
 
             # A full topology cannot be downgraded to a fragment. A failed
@@ -735,6 +750,46 @@ def frictionless_policy(host, compare_node, validator):
         assert (item["row"], item["code"], item["source"]) == (2, LOCAL[2], span(last, 2, 3)), item
 
 
+def reference_import(host, compare_node):
+    # Run the packaged binary on every OS. Check normalized values via constraints,
+    # and require evidence for a physical line that could contain another row.
+    path = ".incoming/.nested/events.csv"
+    schema = dict(fields=[field("day", "date"),
+                          field("choice", "date", format="any",
+                                constraints=dict(enum=["2024-01-02"])),
+                          field("y", "year"), field("note")])
+    args = host.package(table(path, schema))
+    ref = ("--reference-frictionless",)
+    date_warnings = [(1, "day", "date-unpadded"), (1, "choice", "date-ambiguous")]
+    header = "day,choice,y,note\r\n"
+    plain = "2024-02-29,2024-01-02,"
+    for node, command in policy_commands(args, compare_node):
+        host.put(path, header + "2024-2-29,01/02/2024,2024,ok\r\n")
+        for flags in [(), ref]:
+            policy_report(host, command, node, "items", path=path, flags=flags, warnings=date_warnings)
+        policy_report(host, command, node, "items", path=path, flags=(STRICT,),
+                      errors=[(1, "day", "type"), (1, "choice", "type")])
+        host.put(path, header + plain + "20241,ok\r\n")
+        policy_report(host, command, node, "items", path=path)
+        policy_report(host, command, node, "items", path=path, flags=ref, errors=[(1, "y", "type")])
+        for raw, code, last in [('"snow"tail', "csv-trailing-text", 2),
+                                ('"snow\r\n2024-03-01,2024-01-02,2024,other', "csv-unclosed-quote", 3)]:
+            host.put(path, header + plain + "2024," + raw + "\r\n")
+            for flags in [(), (STRICT,)]:
+                status = 2 if not node and "--external" in command else 1
+                bad = host.call(*command, *flags, node=node, status=status)
+                assert bad["errors"][0]["code"] == "csv" and "csvRecovery" not in bad, bad
+            report = host.call(*command, *ref, node=node)
+            warning, = report["warnings"]
+            assert report["ok"] and report["resources"] == [dict(name="items", rows=1)], report
+            assert warning["code"] == code and warning["source"] == span(path, 2, last), warning
+            audit = report["csvRecovery"]
+            assert audit["complete"] and audit["repairCount"] == audit["affectedParts"] == 1, audit
+            assert audit["inputPhysicalLines"] == last and audit["outputDataRows"] == 1, audit
+            assert audit["possibleRowLoss"] is (last > 2) and audit["possibleAbsorbedLines"] == last - 2, audit
+            assert bool(audit.get("warning")) is (last > 2), audit
+
+
 def run(exe, schema=None, compare_node=False, check_example=False):
     validator = None
     if schema:
@@ -747,6 +802,7 @@ def run(exe, schema=None, compare_node=False, check_example=False):
             case(host)
         descriptors(host, compare_node)
         frictionless_policy(host, compare_node, validator)
+        reference_import(host, compare_node)
         if check_example:
             packaged_example(host, compare_node)
         formats(host, validator)

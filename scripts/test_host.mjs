@@ -161,7 +161,7 @@ try{
  await assert.rejects(loadBundle(compatFile, {exporting:true, compatFrictionless:true}), /validation only/);
  await assert.rejects(loadBundle(compatFile, {analyze:true, compatFrictionless:true}), /validation only/);
  assert.equal(generic('export', compatFile, blocked).status, 1);
- const policyFlags = ['--strict', '--compat-frictionless'];
+ const policyFlags = ['--strict', '--compat-frictionless', '--reference-frictionless'];
  for (const flag of policyFlags) {
    for (const [command, ...args] of [['inspect'], ['inspect-package'], ['export', blocked],
        ['export-package', blocked], ['plan', '--analyze']]) {

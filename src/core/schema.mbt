@@ -1,15 +1,27 @@
 ///|
-/// StrictV1 keeps the existing validation contract. Frictionless5 adds two
-/// input forms only: unzoned ISO datetimes and standalone TopoJSON geometries.
+/// StrictV1 keeps the original validation contract. Frictionless5 accepts
+/// unpadded dates, month-first ties for date/any, unzoned ISO datetimes and
+/// standalone TopoJSON geometries. Reference5 additionally uses four-digit
+/// years (0000..9999) instead of the expanded Table Schema year domain.
 /// Local times never imply UTC. A fragment has no arc table to resolve against.
 /// The caller chooses this policy, never the untrusted document.
 pub(all) enum FieldPolicy {
   StrictV1
   Frictionless5
+  Reference5
 }
 
 ///|
 // Internal compiled formats cannot be selected via a descriptor's format.
+const ImportDate = "x-moonfriction-import-date"
+
+///|
+const ImportAnyDate = "x-moonfriction-import-any-date"
+
+///|
+const ReferenceYear = "x-moonfriction-reference-year"
+
+///|
 const LocalIso = "x-moonfriction-local-iso"
 
 ///|
@@ -22,8 +34,12 @@ fn FieldPolicy::effective_format(
   format : String,
 ) -> String {
   match (self, kind, format) {
-    (Frictionless5, DateTime, "default") => LocalIso
-    (Frictionless5, GeoJson, "topojson") => TopoObject
+    (StrictV1, _, _) => format
+    (Reference5, Year, "default") => ReferenceYear
+    (_, Date, "default") => ImportDate
+    (_, Date, "any") => ImportAnyDate
+    (_, DateTime, "default") => LocalIso
+    (_, GeoJson, "topojson") => TopoObject
     _ => format
   }
 }
@@ -323,8 +339,8 @@ fn parse_schema_value(
     let wire_format = json_text(declared_format).unwrap_or("default")
     if (!(declared_format is Null) && !(declared_format is String(_))) ||
       !supported_field_format(kind, wire_format) ||
-      wire_format == TopoObject ||
-      wire_format == LocalIso ||
+      wire_format
+      is (TopoObject | LocalIso | ImportDate | ImportAnyDate | ReferenceYear) ||
       temporal_policy_base(kind_label(kind), wire_format) is Some(_) {
       errors.push(
         issue("unsupported", resource, 0, fname, "Unsupported field format"),

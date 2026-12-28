@@ -1,4 +1,4 @@
-# MoonFriction 0.45.3 符合性实测报告
+# MoonFriction 0.45.4 符合性实测报告
 
 [跨宿主对照与复验命令](NATIVE-VALIDATION.md#复核一致性与历史失败) · [逐项判定和缩减样例](benchmarks/native-exchange.json)。这组对照覆盖本地 UTF-8 CSV、内联 schema 与方言。外部 JSON、远程获取、自定义 profile 不在这组差分的覆盖范围内。
 
@@ -20,7 +20,7 @@
 | Table Schema · datetime | 时区偏移含秒、小数秒及非法输入 | Python strptime / Frictionless | 通过 |
 | Table Schema · date constraints | 自定义日期格式 + ISO 上下限（相等/越界/无效） | Python datetime / MoonFriction（Frictionless 5.21.0 抛 TypeError） | 通过 |
 | Table Schema · pattern | XML 字符类、Unicode 字母等五组正反例 | xmllint | 通过 |
-| Data Resource · path safety | 隐藏目录、隐藏文件、./、POSIX 冒号、URI/盘符 | 规范 glossary / MoonFriction（Frictionless 接受隐藏目录，已知差异） | 通过 |
+| Data Resource · path safety | 隐藏目录、隐藏文件、./、POSIX 冒号、URI/盘符 | Data Resource v1 / Frictionless 5.21.0 与本地路径保护 | 通过 |
 | Data Package · resources | 本地分片、内嵌数据、远程位置导出读回 | Frictionless | 通过 |
 | Data Package · profile | 内置表格 profile、缺 schema 和非法行 | Frictionless | 通过 |
 | Data Package · custom profiles | 包和资源的扩展字段及导出 | jsonschema | 通过 |
@@ -61,7 +61,7 @@
 
 带时区年月按周期起点比较。对同一周期的 +02:00 下限及 -02:00 上限，MoonFriction 与 Python UTC 起点计算一致，xmllint 的原生年月 facet 返回不同结果。最后两行显示外层正则锚点的差异。任一用例结果发生变化都需要复核。
 
-Frictionless 5.21.0 在自定义日期格式配 ISO 约束值时抛 `TypeError`（`datetime.date` 与 `None` 比较），因此该组合以 Python `datetime.date` 和 MoonFriction 自身的上/下界断言为独立判据，不把 Frictionless 当作该组合的 oracle；隐藏目录按[新版路径规则](https://datapackage.org/standard/glossary/)默认拒绝。Frictionless 5.21.0 接受该 v1 样例，使用显式授权时另行核对。
+Frictionless 5.21.0 在自定义日期格式配 ISO 约束值时抛 `TypeError`（`datetime.date` 与 `None` 比较），因此该组合以 Python `datetime.date` 和 MoonFriction 自身的上/下界断言为独立判据，不把 Frictionless 当作该组合的 oracle；[v1 路径](https://specs.frictionlessdata.io/data-resource/#url-or-path)允许包内普通隐藏目录。实测 .hidden/data.csv 与 Frictionless 5.21.0 一致。保留敏感路径及包外链接保护。
 
 从仓库根目录构建后运行 `python scripts/conformance.py` 可重新生成；`--check` 校验仓库中的报告。运行需要 xmllint 和参考测试的 Python 依赖。 [用例生成器](../scripts/conformance.py) · [交换测试](../scripts/test_reference.py)
 

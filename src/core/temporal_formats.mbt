@@ -793,6 +793,8 @@ pub fn supports_temporal_format(type_name : String, format : String) -> Bool {
       _ => false
     }
   } else {
+    (type_name == "date" && format is (ImportDate | ImportAnyDate)) ||
+    (type_name == "year" && format == ReferenceYear) ||
     (type_name == "datetime" && format == LocalIso) ||
     temporal_policy_base(type_name, format) is Some(_) ||
     supports_pattern(type_name, format)
@@ -838,6 +840,7 @@ fn strip_day_ordinal(text : String) -> String {
 fn normalize_any_date(
   raw : String,
   month_first~ : Bool? = None,
+  on_ambiguous~ : (() -> Unit)? = None,
 ) -> Result[String, String] {
   if normalize_temporal("date", raw) is Ok(value) {
     return Ok(value)
@@ -862,7 +865,12 @@ fn normalize_any_date(
       return match (dmy, mdy) {
         (Ok(a), Ok(b)) if a != b =>
           match month_first {
-            Some(true) => Ok(b)
+            Some(true) => {
+              if on_ambiguous is Some(emit) {
+                emit()
+              }
+              Ok(b)
+            }
             Some(false) => Ok(a)
             None => Err("Ambiguous date: declare an explicit day/month order")
           }
@@ -884,6 +892,31 @@ fn normalize_any_date(
     }
   }
   Err("No unambiguous supported date form matched")
+}
+
+///|
+// Explicit formats need no warning. An automatic tie-break only warns
+// for distinct dates, so 01/01/2024 remains unambiguous.
+fn normalize_import_date(
+  raw : String,
+  format : String,
+  on_fallback? : () -> Unit,
+) -> Result[String, String] {
+  if format == ImportAnyDate {
+    return normalize_any_date(
+      raw,
+      month_first=Some(true),
+      on_ambiguous=on_fallback,
+    )
+  }
+  if normalize_temporal("date", raw) is Ok(value) {
+    return Ok(value)
+  }
+  let fallback = normalize_pattern("date", raw, "%Y-%m-%d")
+  if fallback is Ok(_) && on_fallback is Some(emit) {
+    emit()
+  }
+  fallback
 }
 
 ///|
@@ -993,6 +1026,13 @@ pub fn normalize_temporal_format(
   if !supports_temporal_format(type_name, format) {
     return Err("Unsupported temporal format: " + type_name + " / " + format)
   }
+  if format == ReferenceYear {
+    guard temporal_digits(raw, 0, 4) is Some((year, end, _)) &&
+      end == raw.length() else {
+      return Err("Expected four decimal digits for a year from 0000 to 9999")
+    }
+    return Ok(pad4(year))
+  }
   if !temporal_domain_allows(format, raw) {
     return Err("Expected a year from 0001 to 9999")
   }
@@ -1000,6 +1040,7 @@ pub fn normalize_temporal_format(
     "default" | "x-moonfriction-four-digits" =>
       normalize_temporal(type_name, raw)
     "any" => normalize_any(type_name, raw)
+    ImportDate | ImportAnyDate => normalize_import_date(raw, format)
     "x-moonfriction-unpadded" => normalize_pattern("date", raw, "%Y-%m-%d")
     "x-moonfriction-month-first" =>
       normalize_any_date(raw, month_first=Some(true))

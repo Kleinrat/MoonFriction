@@ -2,13 +2,14 @@
 /// Non-fatal observations for a single validation run. The total counts cells,
 /// independently of the error budget. Retain only the first 100 examples.
 struct ImportWarnings {
+  csv : CsvRecoveryStats
   mut total : Int64
   samples : Array[(Diagnostic, ExternalLocation?)]
 }
 
 ///|
 pub fn ImportWarnings::new() -> ImportWarnings {
-  { total: 0L, samples: [], }
+  { total: 0L, samples: [], csv: CsvRecoveryStats::new(), }
 }
 
 ///|
@@ -17,7 +18,8 @@ pub fn ImportWarnings::count(self : ImportWarnings) -> Int64 {
 }
 
 ///|
-/// External CSV positions use file indexes. Batch callers can resolve
+/// Recovered CSV positions use file indexes. Batch callers can use
+/// csv_warning_path for repairs. Other batch warnings resolve
 /// (resource, row) against validate_mixed_package's on_source callback.
 pub fn ImportWarnings::examples(
   self : ImportWarnings,
@@ -37,22 +39,39 @@ fn ImportWarnings::for_row(
   fn(field) {
     self.total += 1
     if self.samples.length() < 100 {
-      let diagnostic = if field.kind == DateTime {
-        issue(
-          "datetime-no-zone",
-          resource,
-          row,
-          field.name,
-          "Datetime has no timezone. Kept the local clock without assuming UTC. Supply Z or an offset for an absolute instant.",
-        )
-      } else {
-        issue(
-          "topojson-fragment",
-          resource,
-          row,
-          field.name,
-          "Standalone TopoJSON geometry. Checked structure only. Supply a complete Topology to verify arc references and connectivity.",
-        )
+      let diagnostic = match field.format {
+        ImportDate =>
+          issue(
+            "date-unpadded",
+            resource,
+            row,
+            field.name,
+            "Normalized a non-canonical year-month-day date. Use zero-padded YYYY-MM-DD for strict validation.",
+          )
+        ImportAnyDate =>
+          issue(
+            "date-ambiguous",
+            resource,
+            row,
+            field.name,
+            "Both month/day and day/month are valid. Interpreted as month/day/year. Declare a date format to specify the order.",
+          )
+        LocalIso =>
+          issue(
+            "datetime-no-zone",
+            resource,
+            row,
+            field.name,
+            "Datetime has no timezone. Kept the local clock without assuming UTC. Supply Z or an offset for an absolute instant.",
+          )
+        _ =>
+          issue(
+            "topojson-fragment",
+            resource,
+            row,
+            field.name,
+            "Standalone TopoJSON geometry. Checked structure only. Supply a complete Topology to verify arc references and connectivity.",
+          )
       }
       self.samples.push((diagnostic, location))
     }
@@ -61,5 +80,7 @@ fn ImportWarnings::for_row(
 
 ///|
 fn observes_imports(fields : Array[Field]) -> Bool {
-  fields.any(f => f.format == LocalIso || f.format == TopoObject)
+  fields.any(f => {
+    f.format is (LocalIso | TopoObject | ImportDate | ImportAnyDate)
+  })
 }

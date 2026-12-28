@@ -297,7 +297,7 @@ test "Data Package validates contributor and source contacts at their owner" {
 }
 
 ///|
-test "package paths distinguish hidden folders from files and colon POSIX names" {
+test "v1 package paths accept hidden folders and POSIX colon names but reject unsafe locators" {
   let descriptor =
     #|{"name":"paths","resources":[{"name":"events","path":["./data/./events:2024.csv","data/events:2025.csv"],"schema":{"fields":[{"name":"day","type":"date"}]}}]}
   let data = parse_data_package(descriptor).unwrap()
@@ -308,7 +308,7 @@ test "package paths distinguish hidden folders from files and colon POSIX names"
   }
   for
     path in [
-      ".hidden/events.csv", "data/.hidden/events.csv", "events:2024.csv", "C:/data.csv",
+      ".git/events.csv", "data/.ssh/events.csv", "events:2024.csv", "C:/data.csv",
       "C:data.csv",
     ] {
     let text = "{\"resources\":[{\"name\":\"events\",\"path\":\"" +
@@ -323,14 +323,21 @@ test "package paths distinguish hidden folders from files and colon POSIX names"
       "{\"name\":\"events\",\"path\":[\"data/a.csv\",\".hidden/b.csv\"]}",
     ] {
     let text = "{\"resources\":[" + resource + "]}"
-    assert_true(parse_data_package(text) is Err(_))
+    assert_true(parse_data_package(text) is Ok(_))
   }
   let direct : DataResource = {
     name: "events",
     location: LocalPaths([".hidden/events.csv"]),
     metadata: @json.parse("{\"schema\":\".hidden/schema.json\"}"),
   }
-  let read = fn(_path) { Ok(b"x") }
-  assert_true(direct.read(read, read) is Err(_))
-  assert_true(direct.resolve_schema(read, read) is Err(_))
+  let read = fn(path) {
+    match path {
+      ".hidden/events.csv" => Ok(b"x")
+      ".hidden/schema.json" => Ok(b"{}")
+      _ => Err("unexpected path")
+    }
+  }
+  let remote = fn(_url) { Err("unexpected URL") }
+  assert_true(direct.read(read, remote) is Ok(FileBytes(b"x")))
+  assert_true(direct.resolve_schema(read, remote) is Ok(Some(Object(_))))
 }

@@ -108,9 +108,8 @@ fn has_uri_scheme_prefix(path : String) -> Bool {
 }
 
 ///|
-/// A dot-leading non-final path component is a hidden folder and is forbidden
-/// by the Data Package glossary. A dot-leading final component is a hidden
-/// file and remains allowed; `./` and `./data/./events.csv` remain valid.
+/// The general path policy allows a dot-leading filename but no hidden
+/// directory. A current-directory segment is never a hidden directory.
 fn has_hidden_folder(parts : Array[StringView]) -> Bool {
   for i, part in parts {
     if part != "." && part.has_prefix(".") && i + 1 < parts.length() {
@@ -121,23 +120,49 @@ fn has_hidden_folder(parts : Array[StringView]) -> Bool {
 }
 
 ///|
-/// Only portable local relative paths. The I/O adapter must also enforce
-/// realpath containment and host-specific filename limits (Windows).
+/// Keep the conservative policy for non-package paths such as index files.
 pub fn safe_resource_path(path : String) -> Bool {
-  local_resource_path(path, false)
+  local_resource_path(path, v1=false)
 }
 
 ///|
-/// Check a single explicit local v1 filename for an import binding. Hidden
-/// directories are allowed here only. The host must require an exact grant
-/// from its caller and enforce realpath containment before opening any file.
-fn bindable_hidden_path(path : String) -> Bool {
-  local_resource_path(path, true) &&
-  has_hidden_folder(path.split("/").collect())
+/// Data Resource v1 permits explicit local files in hidden directories.
+/// This is a lexical check only. Hosts must isolate remote descriptors,
+/// enforce platform filename rules and check containment after resolution.
+pub fn local_v1_resource_path(path : String) -> Bool {
+  local_resource_path(path, v1=true)
 }
 
 ///|
-fn local_resource_path(path : String, allow_hidden : Bool) -> Bool {
+/// Never treat common repository metadata or credential stores as package
+/// files, even in the last component or with an explicit hidden-file grant.
+fn sensitive_v1_component(part : StringView) -> Bool {
+  guard part.has_prefix(".") && part != "." else { return false }
+  let name = part.to_owned().to_lower()
+  match name {
+    ".git"
+    | ".hg"
+    | ".svn"
+    | ".ssh"
+    | ".gnupg"
+    | ".aws"
+    | ".azure"
+    | ".kube"
+    | ".docker"
+    | ".config"
+    | ".netrc"
+    | ".npmrc"
+    | ".pypirc"
+    | ".git-credentials"
+    | ".gitconfig"
+    | ".htpasswd"
+    | ".env" => true
+    _ => name.has_prefix(".env.")
+  }
+}
+
+///|
+fn local_resource_path(path : String, v1~ : Bool) -> Bool {
   if path == "" ||
     path.has_prefix("/") ||
     path.has_suffix("/") ||
@@ -145,19 +170,20 @@ fn local_resource_path(path : String, allow_hidden : Bool) -> Bool {
     path.contains("\u0000") ||
     path == "." ||
     path.has_suffix("/.") ||
-    has_uri_scheme_prefix(path) {
+    has_uri_scheme_prefix(path) ||
+    (v1 && path.iter().any(c => c < ' ' || c == '\u007f')) {
     return false
   }
   let parts = path.split("/").collect()
   if parts.is_empty() {
     return false
   }
-  for _, part in parts {
-    if part == ".." {
+  for part in parts {
+    if part == ".." || (v1 && sensitive_v1_component(part)) {
       return false
     }
   }
-  allow_hidden || !has_hidden_folder(parts)
+  v1 || !has_hidden_folder(parts)
 }
 
 ///|
@@ -396,7 +422,7 @@ fn parse_tabular_descriptor_value(
       json_text(prop(item, "path")).unwrap_or("")
     }
     if !mixed &&
-      (!safe_resource_path(path) || prop(item, "data") != Json::null()) {
+      (!local_v1_resource_path(path) || prop(item, "data") != Json::null()) {
       errors.push(
         issue(
           "unsupported", name, 0, "", "Only one safe local resource path is supported, without inline data",

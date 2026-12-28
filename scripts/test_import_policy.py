@@ -12,10 +12,14 @@ import tempfile
 CLI = Path(__file__).resolve().with_name("cli.mjs")
 
 
-def run(root, *args, success=True):
+def run(root, *args, success=True, error=None):
     p = subprocess.run(["node", CLI, *args], cwd=root, capture_output=True, encoding="utf-8")
     if (p.returncode == 0) != success or p.returncode not in (0, 1, 2):
         raise RuntimeError((args, p.returncode, p.stdout[:350], p.stderr[:350]))
+    if error:
+        assert p.returncode == 1, p
+        result = json.loads(p.stdout)
+        assert not result["ok"] and [e["code"] for e in result["errors"]] == [error], result
     if success:
         result = json.loads(p.stdout)
         assert result["ok"], result
@@ -41,7 +45,7 @@ def check(root, reference):
     package(path)
     validate = ["validate", doc.name]
     grant = ["--bind-hidden", path]
-    run(root, *validate, success=False)
+    assert run(root, *validate)["resources"][0]["rows"] == 1
     assert run(root, *validate, *grant)["resources"][0]["rows"] == 1
     if reference:
         assert Package(str(doc)).validate().valid
@@ -52,6 +56,8 @@ def check(root, reference):
     assert not (root / "unwanted").exists()
     (data / "s.json").write_text(json.dumps(schema), encoding="utf-8")
     package(path, ".hidden/s.json")
+    assert run(root, *validate)["resources"][0]["rows"] == 1
+    # An explicit grant list must be exhaustive even for otherwise safe paths.
     run(root, *validate, *grant, success=False)
     both = grant + ["--bind-hidden", ".hidden/s.json"]
     run(root, *validate, *both)
@@ -89,6 +95,29 @@ def check(root, reference):
         if reference:
             values = [Resource(str(f)).read_rows()[0].to_dict() for f in (raw, clean)]
             assert values[0] == values[1] == {"id": 1, "n": rows[1][1]}, values
+        # Exercise validation directly on the original bytes. An exact enum
+        # checks the recovered value, including embedded physical newlines.
+        field = dict(name="n", type="string", constraints=dict(enum=[rows[1][1]]))
+        package(raw.name, dict(fields=[*schema["fields"], field]))
+        if reference:
+            assert Package(str(doc)).validate().valid
+        for mode in ("validate", "validate-external"):
+            for flags in ([], ["--strict"], ["--compat-frictionless"]):
+                run(root, mode, doc.name, *flags, success=False, error="csv")
+            report = run(root, mode, doc.name, "--reference-frictionless")
+            assert report["resources"][0]["rows"] == 1 and report["warning_count"] == 1, report
+            stats = report["csvRecovery"]
+            extra = int("乙" in text)
+            assert stats["repairCount"] == stats["affectedParts"] == stats["outputDataRows"] == 1
+            assert stats["complete"] and stats["inputPhysicalLines"] == 2 + extra
+            assert stats["possibleAbsorbedLines"] == extra and stats["possibleRowLoss"] is bool(extra)
+            warning, = report["warnings"]
+            assert (warning["row"], warning["field"], warning["code"]) == (1, "n", "csv-" + reason), report
+            assert warning["source"] == dict(path=raw.name, startLine=2, endLine=2 + int("乙" in text)), report
+        field["constraints"]["enum"] = ["different"]
+        package(raw.name, dict(fields=[*schema["fields"], field]))
+        for mode in ("validate", "validate-external"):
+            run(root, mode, doc.name, "--reference-frictionless", success=False, error="enum")
         original = clean.read_bytes()
         run(root, *normalize, recover, success=False)
         assert original == clean.read_bytes() and text.encode() == raw.read_bytes()

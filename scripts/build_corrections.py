@@ -57,7 +57,7 @@ def generate():
                  ROOT/"third_party/unicode/LICENSE", ROOT/".mooncakes/moonbitstack/moonschema/LICENSE",
                  ROOT/"action/notices/moonbit-core-LICENSE", ROOT/"action/notices/moonbit-core-NOTICE",
                  modules/"papaparse/LICENSE", modules/"sql.js/LICENSE", modules/"sql.js/AUTHORS"]:
-        notice.append(file.parent.name + "/" + file.name + "\n" + file.read_text(encoding="utf8"))
+        notice.append(("MoonFriction" if file.parent == ROOT else file.parent.name) + "/" + file.name + "\n" + file.read_text(encoding="utf8"))
     module = "data:text/javascript;base64,"
     app = (source/"app.mjs").read_text(encoding="utf8")
     app = app.replace("@@VERSION@@", version).replace("@@WASM@@", b64((modules/"sql.js/dist/sql-wasm.wasm").read_bytes()))

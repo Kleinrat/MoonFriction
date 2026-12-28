@@ -19,20 +19,20 @@ def exercise(opts, root):
             return
         raise AssertionError(f"expected a replay failure containing {reason!r}")
 
-    # Keep the real date reduction. Simulate both native modes overlooking a
-    # separate hidden-directory violation, which has no reduced witness.
+    # Keep the real date reduction. Simulate both native modes spuriously
+    # rejecting a safe hidden path, which has no reduced witness.
     run = exchange.run
     calls = []
 
-    def overlook_hidden(opts, host, manifest, payload, records, protocol=None):
+    def reject_hidden(opts, host, manifest, payload, records, protocol=None):
         errors = run(opts, host, manifest, payload, records, protocol)
         if json.loads(manifest.read_bytes())["resources"][0]["path"] == ".hidden/data.csv":
-            check([e["code"] for e in errors] == ["descriptor"], errors)
+            check(not errors, errors)
             calls.append(host)
-            return []
+            return exchange.policy("descriptor", 0, {})
         return errors
 
-    with patch.object(exchange, "run", overlook_hidden):
+    with patch.object(exchange, "run", reject_hidden):
         report = json.loads(json.dumps(exchange.suite(opts, root)))
         check([w["case"] for w in report["reduced"]] == ["full-date"], report)
         check(len(report["unexpected"]) == 2, report)

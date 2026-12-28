@@ -1,5 +1,12 @@
 # 更新记录
 
+## 0.45.4 — 2026-12-28
+
+- 允许读取 v1 本地包内的普通隐藏目录，检查资源、schema 和方言的真实路径。拒绝敏感目标、目录穿越和包外链接。显式隐藏文件清单仍需逐项匹配。
+- 默认导入未补零日期与可推断的月日歧义时给出位置和告警。显式日期约定优先，严格模式继续拒绝这些未声明的写法。
+- 新增 `--reference-frictionless` 与 MoonBit `FieldPolicy::Reference5`。复核四位年份和两种 CSV 引号恢复时，报告受影响分片的行数和可能的记录合并。默认校验保留扩展年份并拒绝损坏引号。
+- [七个历史反例](docs/INTEROP.md#七个历史反例)和[独立参考复验](docs/NATIVE-VALIDATION.md#复核一致性与历史失败)涵盖三种读法与四条校验路径。[升级提示](docs/STABLE-API.md)
+
 ## 0.45.3 — 2026-12-28
 
 - 原生 `validate`、`validate-schema` 和 Node `validate`、`validate-external` 默认保留无时区的 ISO 日期时间，并对独立 TopoJSON 几何对象做结构检查。遇到这些值会报告位置及限制。依赖原先拒绝行为的检查请加 `--strict`。[同一数据包的两种读法](docs/UPSTREAM-V1.md)

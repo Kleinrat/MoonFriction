@@ -51,10 +51,14 @@ fn component_ok(part : String) -> Bool {
 fn local_parts(
   relative : String,
   strict~ : Bool,
-  granted~ : Bool = false,
+  v1~ : Bool = false,
 ) -> Array[String] raise HostError {
   ensure(
-    granted || @core.safe_resource_path(relative),
+    if v1 {
+      @core.local_v1_resource_path(relative)
+    } else {
+      @core.safe_resource_path(relative)
+    },
     "Unsafe relative path: " + relative,
   )
   let names = []
@@ -77,15 +81,11 @@ async fn contained(
   base : String,
   relative : String,
   bindings~ : Map[String, String] = Map([]),
+  v1~ : Bool = false,
 ) -> String {
-  // Only bind_hidden_files may create these aliases. An input descriptor
-  // cannot authorize its own hidden directory.
-  let granted = bindings.get(relative)
-  let parts = local_parts(
-    granted.unwrap_or(relative),
-    strict=false,
-    granted=granted is Some(_),
-  )
+  // Recheck the actual locator even when an explicit binding supplied it.
+  let name = bindings.get(relative).unwrap_or(relative)
+  let parts = local_parts(name, strict=false, v1~)
   let mut full = base
   for i, name in parts {
     full = joined(full, name)
@@ -100,19 +100,29 @@ async fn contained(
     )
   }
   let real = @fs.realpath(full)
-  ensure(inside(base, real), "Path escapes plan directory: " + relative)
+  ensure(inside(base, real, v1~), "Path escapes allowed directory: " + relative)
   real
 }
 
 ///|
-fn inside(root : String, file : String) -> Bool raise HostError {
+fn inside(
+  root : String,
+  file : String,
+  v1~ : Bool = false,
+) -> Bool raise HostError {
   let base = @path.Path(root)
   let path = @path.Path(file)
   let relative = path.relative(base~) catch {
     _ => raise Invalid("Cannot compare local paths")
   }
   let first = relative.to_string().split(@path.sep.to_string()).next()
-  !relative.is_absolute() && first != Some("..")
+  if relative.is_absolute() || first == Some("..") {
+    return false
+  }
+  // Also check canonical names (e.g. Windows short aliases). Restore the
+  // leading ./ so a legal POSIX name like ./events:2024.csv remains local.
+  !v1 ||
+  @core.local_v1_resource_path("./" + portable_path(relative.to_string()))
 }
 
 ///|

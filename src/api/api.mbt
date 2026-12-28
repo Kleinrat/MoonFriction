@@ -26,6 +26,12 @@ pub fn bind_hidden_files_json(text : String, grants : String) -> String {
 }
 
 ///|
+#export_name("local_v1_resource_path")
+pub fn local_v1_resource_path(path : String) -> Bool {
+  @core.local_v1_resource_path(path)
+}
+
+///|
 #export_name("safe_resource_path")
 pub fn safe_resource_path(path : String) -> Bool {
   @core.safe_resource_path(path)
@@ -300,6 +306,12 @@ pub fn inspect_frictionless_package_json(text : String) -> String {
 }
 
 ///|
+#export_name("inspect_reference_package_json")
+pub fn inspect_reference_package_json(text : String) -> String {
+  inspect_package(text, @core.Reference5)
+}
+
+///|
 fn inspect_package(text : String, policy : @core.FieldPolicy) -> String {
   match policy.parse_data_package(text) {
     Err(errors) =>
@@ -365,6 +377,15 @@ pub fn validate_frictionless_profiles_json(
 }
 
 ///|
+#export_name("validate_reference_profiles_json")
+pub fn validate_reference_profiles_json(
+  text : String,
+  documents : String,
+) -> String {
+  validate_profiles(text, documents, @core.Reference5)
+}
+
+///|
 fn validate_profiles(
   text : String,
   documents : String,
@@ -410,6 +431,7 @@ pub fn validate_mixed_json(descriptor : String, inputs : String) -> String {
 fn validate_mixed_result(
   descriptor : Result[@core.Descriptor, Array[@core.Diagnostic]],
   inputs : String,
+  policy~ : @core.FieldPolicy = @core.StrictV1,
   analyze~ : Bool = false,
 ) -> String {
   let parsed = match descriptor {
@@ -423,7 +445,7 @@ fn validate_mixed_result(
     _ =>
       return "{\"ok\":false,\"errors\":[{\"code\":\"input\",\"message\":\"Expected named tabular resource parts\"}]}"
   }
-  validate_resolved_tables(parsed, sources, analyze~)
+  validate_resolved_tables(parsed, sources, analyze~, policy~)
 }
 
 ///|
@@ -432,6 +454,7 @@ fn validate_mixed_result(
 pub fn validate_resolved_tables(
   parsed : @core.Descriptor,
   sources : Array[@core.TabularResourceInput],
+  policy~ : @core.FieldPolicy = @core.StrictV1,
   analyze~ : Bool = false,
 ) -> String {
   let spans : Map[(String, Int32), (String, Int32, Int32)] = Map([])
@@ -448,6 +471,7 @@ pub fn validate_resolved_tables(
   let report = @core.validate_mixed_package(
     parsed,
     sources,
+    policy~,
     warnings~,
     on_source=(name, row, file, first, last) => {
       spans[(name, row)] = (file, first, last)
@@ -510,6 +534,23 @@ pub fn validate_frictionless_tables_json(
 }
 
 ///|
+#export_name("validate_reference_tables_json")
+pub fn validate_reference_tables_json(
+  descriptor : String,
+  documents : String,
+  references : String,
+  inputs : String,
+) -> String {
+  validate_with_policy(
+    descriptor,
+    documents,
+    references,
+    inputs,
+    @core.Reference5,
+  )
+}
+
+///|
 fn validate_with_policy(
   descriptor : String,
   documents : String,
@@ -525,7 +566,7 @@ fn validate_with_policy(
         ({ "ok": false, "errors": @json.to_json(errors) } : Json).stringify()
     }
   } else {
-    validate_mixed_result(parsed, inputs)
+    validate_mixed_result(parsed, inputs, policy~)
   }
 }
 

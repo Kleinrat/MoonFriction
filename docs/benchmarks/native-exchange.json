@@ -11,7 +11,7 @@
     "node-external",
     "api"
   ],
-  "policy": "The five paths use --strict or the strict JS API. default_cli repeats every input without policy flags.",
+  "policy": "Five strict paths. default_cli repeats all inputs. reference_cli and compat_cli repeat the policy cases with --reference-frictionless and --compat-frictionless.",
   "default_cli": {
     "hosts": [
       "native",
@@ -21,19 +21,204 @@
     ],
     "packages": 53,
     "policy_differences": [
-      "full-date",
-      "ambiguous",
       "expanded-gYear",
-      "hidden-directory",
       "unclosed",
       "after-quote"
     ],
     "warnings": [
       {
+        "case": "full-date",
+        "diagnostics": [
+          {
+            "code": "date-unpadded",
+            "resource": "items",
+            "row": 2,
+            "field": "值",
+            "source": {
+              "path": "rows.csv",
+              "startLine": 3,
+              "endLine": 3
+            }
+          }
+        ]
+      },
+      {
         "case": "explicit-zone",
         "diagnostics": [
           {
             "code": "datetime-no-zone",
+            "resource": "items",
+            "row": 1,
+            "field": "值",
+            "source": {
+              "path": "rows.csv",
+              "startLine": 2,
+              "endLine": 2
+            }
+          }
+        ]
+      },
+      {
+        "case": "ambiguous",
+        "diagnostics": [
+          {
+            "code": "date-ambiguous",
+            "resource": "items",
+            "row": 1,
+            "field": "值",
+            "source": {
+              "path": "rows.csv",
+              "startLine": 2,
+              "endLine": 2
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "reference_cli": {
+    "hosts": [
+      "native",
+      "native-external",
+      "node",
+      "node-external"
+    ],
+    "packages": 7,
+    "policy_differences": [],
+    "warnings": [
+      {
+        "case": "full-date",
+        "diagnostics": [
+          {
+            "code": "date-unpadded",
+            "resource": "items",
+            "row": 2,
+            "field": "值",
+            "source": {
+              "path": "rows.csv",
+              "startLine": 3,
+              "endLine": 3
+            }
+          }
+        ]
+      },
+      {
+        "case": "explicit-zone",
+        "diagnostics": [
+          {
+            "code": "datetime-no-zone",
+            "resource": "items",
+            "row": 1,
+            "field": "值",
+            "source": {
+              "path": "rows.csv",
+              "startLine": 2,
+              "endLine": 2
+            }
+          }
+        ]
+      },
+      {
+        "case": "ambiguous",
+        "diagnostics": [
+          {
+            "code": "date-ambiguous",
+            "resource": "items",
+            "row": 1,
+            "field": "值",
+            "source": {
+              "path": "rows.csv",
+              "startLine": 2,
+              "endLine": 2
+            }
+          }
+        ]
+      },
+      {
+        "case": "unclosed",
+        "diagnostics": [
+          {
+            "code": "csv-unclosed-quote",
+            "resource": "items",
+            "row": 1,
+            "field": "值",
+            "source": {
+              "path": "rows.csv",
+              "startLine": 2,
+              "endLine": 2
+            }
+          }
+        ]
+      },
+      {
+        "case": "after-quote",
+        "diagnostics": [
+          {
+            "code": "csv-trailing-text",
+            "resource": "items",
+            "row": 1,
+            "field": "值",
+            "source": {
+              "path": "rows.csv",
+              "startLine": 2,
+              "endLine": 2
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compat_cli": {
+    "hosts": [
+      "native",
+      "native-external",
+      "node",
+      "node-external"
+    ],
+    "packages": 7,
+    "policy_differences": [
+      "expanded-gYear",
+      "unclosed",
+      "after-quote"
+    ],
+    "warnings": [
+      {
+        "case": "full-date",
+        "diagnostics": [
+          {
+            "code": "date-unpadded",
+            "resource": "items",
+            "row": 2,
+            "field": "值",
+            "source": {
+              "path": "rows.csv",
+              "startLine": 3,
+              "endLine": 3
+            }
+          }
+        ]
+      },
+      {
+        "case": "explicit-zone",
+        "diagnostics": [
+          {
+            "code": "datetime-no-zone",
+            "resource": "items",
+            "row": 1,
+            "field": "值",
+            "source": {
+              "path": "rows.csv",
+              "startLine": 2,
+              "endLine": 2
+            }
+          }
+        ]
+      },
+      {
+        "case": "ambiguous",
+        "diagnostics": [
+          {
+            "code": "date-ambiguous",
             "resource": "items",
             "row": 1,
             "field": "值",
@@ -694,44 +879,6 @@
       "moonfriction": []
     },
     {
-      "case": "hidden-directory",
-      "input": {
-        ".hidden/data.csv": [
-          [
-            "1",
-            "甲"
-          ]
-        ]
-      },
-      "frictionless": [],
-      "moonfriction": [
-        {
-          "code": "descriptor",
-          "resource": "items",
-          "row": 0,
-          "field": "path/data"
-        }
-      ],
-      "cli": {
-        "native": {
-          "exit": 1,
-          "complete": true
-        },
-        "native-external": {
-          "exit": 1,
-          "complete": true
-        },
-        "node": {
-          "exit": 1,
-          "complete": null
-        },
-        "node-external": {
-          "exit": 1,
-          "complete": false
-        }
-      }
-    },
-    {
       "case": "unclosed",
       "input": {
         "rows.csv": "n,值\r\n1,\"unfinished\r\n"
@@ -808,6 +955,21 @@
       }
     }
   ],
+  "policy_matches": [
+    {
+      "case": "hidden-directory",
+      "input": {
+        ".hidden/data.csv": [
+          [
+            "1",
+            "甲"
+          ]
+        ]
+      },
+      "frictionless": [],
+      "moonfriction": []
+    }
+  ],
   "reduced": [
     {
       "case": "full-date",
@@ -843,7 +1005,10 @@
   "summary": {
     "valid": 22,
     "mutations": 24,
-    "policy_differences": 7,
+    "policy_differences": 6,
+    "policy_matches": 1,
+    "default_differences": 3,
+    "reference_differences": 0,
     "sql": 6,
     "unexpected": 0
   }

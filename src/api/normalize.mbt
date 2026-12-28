@@ -46,3 +46,26 @@ priv struct RecoveryAudit {
   repairs : Array[Json]
   mut count : Int64
 }
+
+///|
+/// Physical lines include the header. A damaged source has no trustworthy
+/// original data row count, especially when a quoted cell contains a break.
+fn RecoveryAudit::describe(
+  self : RecoveryAudit,
+  fields : Map[String, Json],
+  session : CsvSession,
+) -> Unit {
+  let reader = session.token_reader.unwrap()
+  let lines = if session.saw_header { reader.line } else { 0 }
+  let risk = reader.possible_absorbed_lines
+  fields["repairs"] = Json::array(self.repairs)
+  fields["repairCount"] = Json::number(self.count.to_double())
+  fields["needsReview"] = Json::boolean(self.count != 0)
+  fields["inputPhysicalLines"] = Json::number(lines.to_double())
+  fields["outputDataRows"] = Json::number(session.rows.to_double())
+  fields["possibleAbsorbedLines"] = Json::number(risk.to_double())
+  fields["possibleRowLoss"] = Json::boolean(risk > 0)
+  if risk > 0 {
+    fields["warning"] = "A damaged field spans physical lines. It may have absorbed other records. Verify the original rows before use."
+  }
+}

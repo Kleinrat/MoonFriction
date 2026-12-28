@@ -32,7 +32,7 @@ fn http_resource_url(value : String) -> Bool {
 
 ///|
 fn data_locator(value : Json) -> Bool {
-  value is String(s) && (safe_resource_path(s) || http_resource_url(s))
+  value is String(s) && (local_v1_resource_path(s) || http_resource_url(s))
 }
 
 ///|
@@ -66,13 +66,13 @@ fn data_location(
   match (fields.get("path"), fields.get("data")) {
     (Some(_), None) =>
       match paths {
-        Some(paths) if !paths.is_empty() && paths.all(safe_resource_path) =>
+        Some(paths) if !paths.is_empty() && paths.all(local_v1_resource_path) =>
           Ok(LocalPaths(paths))
         Some(paths) if !paths.is_empty() && paths.all(http_resource_url) =>
           Ok(RemoteUrls(paths))
         _ =>
           Err(
-            "path must contain relative POSIX paths or HTTP(S) URLs of one kind",
+            "path must contain permitted relative POSIX paths or HTTP(S) URLs of one kind",
           )
       }
     (None, Some(Array(_) | Object(_) as data)) => Ok(InlineData(data))
@@ -373,8 +373,9 @@ pub(all) enum ResourceContent {
 
 ///|
 /// Resolve a resource with caller-supplied I/O. The host provides the package
-/// root for local paths and decides which URLs it trusts. File parts are read
-/// in descriptor order and returned as one byte sequence.
+/// root for local paths, checks realpath containment and decides which URLs
+/// it trusts. For a remote package, never bind read_local to the local disk.
+/// File parts are read in descriptor order and returned as one byte sequence.
 pub fn DataResource::read(
   self : DataResource,
   read_local : (String) -> Result[Bytes, String],
@@ -383,7 +384,7 @@ pub fn DataResource::read(
 ) -> Result[ResourceContent, String] {
   let (paths, read) = match self.location {
     LocalPaths(paths) => {
-      if !paths.all(safe_resource_path) {
+      if !paths.all(local_v1_resource_path) {
         return Err("Invalid local resource path")
       }
       (paths, read_local)
@@ -424,7 +425,7 @@ pub fn DataResource::resolve_schema(
     Null => Ok(None)
     Object(_) => Ok(Some(value))
     String(location) => {
-      if !http_resource_url(location) && !safe_resource_path(location) {
+      if !http_resource_url(location) && !local_v1_resource_path(location) {
         return Err("Invalid schema locator: " + location)
       }
       let read = if http_resource_url(location) {

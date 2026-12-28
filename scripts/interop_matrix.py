@@ -36,7 +36,7 @@ def pack(root, *tables):
     return manifest
 
 
-def read(cli, manifest, mode="validate", *flags):
+def read(cli, manifest, mode="validate", *flags, warnings=None):
     p = subprocess.run(["node", cli, mode, manifest, *flags], capture_output=True, timeout=30)
     check(p.returncode in (0, 1), (mode, p.returncode, p.stderr[:200]))
     report = json.loads(p.stdout)
@@ -47,6 +47,10 @@ def read(cli, manifest, mode="validate", *flags):
         and p.returncode == int(bool(errors)),
         report,
     )
+    if warnings is not None:
+        observed = [[e["code"], e["row"]] for e in report.get("warnings", [])]
+        check(observed == warnings and report.get("warning_count", 0) == len(warnings),
+              (mode, flags, report, warnings))
     return errors
 
 
@@ -287,17 +291,20 @@ def paths(root, opts):
         )
         table["path"] = path
         manifest = pack(root, table)
-        target = [] if path in good else [["descriptor", 0]]
+        target = [["descriptor", 0]] if path in unsafe else []
         entry = dict(path=path, accepted=not target)
         for m in MODES:
             check(read(opts.cli, manifest, m) == target, (path, m))
+            if path == ".hidden/data.csv":
+                for flag in ("--strict", "--reference-frictionless"):
+                    check(read(opts.cli, manifest, m, flag, warnings=[]) == [], (path, m, flag))
         if opts.reference and path not in unsafe:
             check(not reference_read(manifest), path)
             entry["reference"] = True
-        if opts.baseline_cli and path in good:
+        if opts.baseline_cli and path not in unsafe:
             entry["november"] = read(opts.baseline_cli, manifest)
             check(
-                entry["november"] == ([] if path == "data/.hidden.csv" else [["descriptor", 0]]), entry
+                entry["november"] == ([] if path in ("data/.hidden.csv", ".hidden/data.csv") else [["descriptor", 0]]), entry
             )
         cases.append(entry)
     return cases
@@ -324,18 +331,25 @@ def differences(root, opts):
                 raise ValueError("invalid CSV control no longer rejected")
         manifest = pack(root, write_table(root, "rows", field, [value], raw=raw))
         entry = dict(input=value, basis=reason, field=field, accepted=allowed)
-        # Preserve the historical comparison for strict v1, and exercise
-        # the current read policy on the very same file before that check.
-        flags = ["--strict"] if reason == "explicit-zone" else []
-        for m in MODES:
-            if flags:
-                check(read(opts.cli, manifest, m) == [], (reason, m, "default import"))
-            check(
-                read(opts.cli, manifest, m, *flags) == ([] if allowed else [["csv" if raw else "type", 1]]),
-                entry,
-            )
+        # Keep accepted as the historical strict verdict. Re-read exactly
+        # the same bytes with each CLI policy, including the default alias.
+        default = not raw
+        warning = {"full-date": "date-unpadded", "explicit-zone": "datetime-no-zone",
+                   "ambiguous": "date-ambiguous"}.get(reason)
+        repair = "csv-unclosed-quote" if value == '"unfinished' else "csv-trailing-text"
+        entry.update(default_cli=default, reference_cli=ref)
+        for flag, accepts, diagnostic in [
+            ("--strict", allowed, None), (None, default, warning),
+            ("--compat-frictionless", default, warning),
+            ("--reference-frictionless", ref, repair if raw else warning)
+        ]:
+            target = [] if accepts else [["csv" if raw else "type", 1]]
+            flags = [flag] if flag else []
+            for m in MODES:
+                errors = read(opts.cli, manifest, m, *flags, warnings=[[diagnostic, 1]] if diagnostic else [])
+                check(errors == target, (entry, m, flag, errors))
         if opts.reference:
-            check((not reference_read(manifest)) == ref, entry)
+            check(reference_read(manifest) == ([] if ref else [["type-error", 1]]), entry)
             if reason == "expanded-gYear":
                 from conformance import schema_probe
 
@@ -438,7 +452,7 @@ def main():
                 typed_pairs=sum(sum(v is not None for v in g["python"]) for g in tests),
                 paths=len(result["paths"]),
                 constraints=len(result["constraints"]),
-                reviewed_differences=len(result["differences"]) + 1,
+                reviewed_differences=len(result["differences"]),
                 historical_reductions=len(prior),
                 unexpected=len(changes),
             )

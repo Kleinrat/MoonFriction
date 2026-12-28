@@ -49,6 +49,10 @@ node scripts/cli.mjs validate examples/frictionless-import/datapackage.json --st
 | 诊断码 | 含义 | 处理方法 |
 |---|---|---|
 | csv | CSV 格式无法读取 | 检查引号是否成对、引号内的转义和分隔符。 |
+| csv-trailing-text | 告警，闭引号后仍有文字 | 参考模式已将尾随文字并入当前字段。请核对分隔符和原始引号。 |
+| csv-unclosed-quote | 告警，引号未闭合 | 参考模式已读到文件末尾。请核对原始行数与字段边界，防止后续记录被并入同一字段。 |
+| date-ambiguous | 告警，月日顺序有歧义 | 已按月在前、日在后读取。请核对数据提供方的约定。若日应在前，请指定 %d/%m/%Y。 |
+| date-unpadded | 告警，日期书写不规范（如月或日未补零） | 已按年月日读取。建议将月和日写为两位数字，或在字段中显式指定 %Y-%m-%d。 |
 | datetime-no-zone | 告警，日期时间缺少时区 | 已保留原钟面时间。若要比较绝对时刻，请向数据提供方核实时区，再补上正确的偏移量或 Z。 |
 | descriptor | 数据包规则文件不合法 | 检查 datapackage.json 的属性、字段和资源声明。 |
 | enum | 取值不在允许范围内 | 对照该字段 constraints.enum 中列出的值，检查拼写、大小写和类型。 |

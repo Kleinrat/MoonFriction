@@ -36,8 +36,9 @@ fn command_help() -> String {
   [
     "moonfriction replay [EXAMPLES_DIR]", "moonfriction validate PACKAGE.json [--profile-schemas FILE | --bind-hidden NAME ...] [--external] [--memory-mib N] [--temp-dir DIR]",
     "moonfriction validate-schema SCHEMA.json DATA.csv [--dialect FILE] [--external]",
-    "  validation input: [--strict | --compat-frictionless] warn by default on datetimes without a time zone and standalone TopoJSON geometries",
-    "  --strict rejects these values. --compat-frictionless selects the default behavior.",
+    "  validation input: [--strict | --compat-frictionless | --reference-frictionless]",
+    "  Default (--compat-frictionless) warns about unpadded dates, ambiguous date order, missing time zones and standalone TopoJSON geometries.",
+    "  --strict enforces the original field rules. --reference-frictionless uses four-digit years and recovers two CSV quote errors with warnings.",
     "  external sort: [--partitions N] [--errors-jsonl FILE]", "  validation output: [--format json|text|sarif] [--max-errors N]",
     "moonfriction infer DATA.csv [--schema-only]", "moonfriction csv diff OLD NEW --key ID [--key ...]",
     "moonfriction csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key K --child-key K --ref FK",
@@ -93,7 +94,7 @@ async fn main {
     if args is ["--help"] || args is ["-h"] {
       @stdio.stdout.text.write(command_help() + "\n")
     } else if args is ["--version"] {
-      @stdio.stdout.text.write("moonfriction 0.45.3\n")
+      @stdio.stdout.text.write("moonfriction 0.45.4\n")
     } else {
       let mut render = "json"
       let mut origin = "."

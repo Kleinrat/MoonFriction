@@ -1,6 +1,6 @@
 # 用单个程序检查数据包
 
-解压 [原生 ZIP](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.45.3)，进入含有 `examples` 的目录。Windows PowerShell 把 `./moonfriction` 换成 `.\moonfriction.exe`。这几条命令不需要 Node、Python 或联网。
+解压 [原生 ZIP](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.45.4)，进入含有 `examples` 的目录。Windows PowerShell 把 `./moonfriction` 换成 `.\moonfriction.exe`。这几条命令不需要 Node、Python 或联网。
 
 ```sh
 ./moonfriction replay
@@ -27,7 +27,7 @@
 
 第一条通过并指出 `events.csv` 第 2 行的两个字段。`datetime-no-zone` 表示按原文保留了没有时区的日期时间。`topojson-fragment` 表示独立几何对象通过了结构检查，缺少弧表，无法验证弧引用。第二条将这两个值判为类型错误，退出 1。去掉 `--strict` 后，外存模式与内存模式同样可以读取这条记录。
 
-`validate` 和 `validate-schema` 都支持 `--strict`。`--compat-frictionless` 与默认读法等效，不能与 `--strict` 并用。两种读法都保留显式字段约定，都会拒绝无效日期和损坏的完整拓扑。[逐项说明与字段对照](UPSTREAM-V1.md)
+`validate` 和 `validate-schema` 支持 `--strict`、`--compat-frictionless`（默认）和 `--reference-frictionless`，一次只选一个。选择参考模式时请检查引号恢复告警，避免误把跨行合并当成完整数据。默认及严格读法拒绝损坏的引号。原生内存模式可报 CSV 错误并退出 1，外存读取中断时退出 2，错误写入标准错误流且 `complete` 为假。[策略和行数说明](INTEROP.md#七个历史反例)
 
 ## 读懂结果和文件位置
 
@@ -110,7 +110,9 @@ python3 scripts/test_native_journal.py --binary "$BIN"
 
 ## 复核一致性与历史失败
 
-[差分记录](benchmarks/native-exchange.json)涵盖 22 个合法包、24 个单项错误包和 7 个[策略反例](INTEROP.md#七个保留差异)。[脚本](../scripts/test_native_exchange.py)对照五条严格校验路径，包括原生和 Node 的内存与外存命令（均加 `--strict`），以及 MoonBit API 的 JS 导出。四个命令行入口还会按默认设置重跑全部 53 个包，结果见 `default_cli`。默认读取对无时区 ISO 日期时间给出 `datetime-no-zone` 告警，接受结果与参考工具一致，仍有六项策略差异。样本限本地 UTF-8 CSV、内嵌 schema 和方言。参考端用 Python 3.12 和 Frictionless 5.21.0，其中 6 个包还用 SQLite 和 DuckDB 复核组合键。
+[差分记录](benchmarks/native-exchange.json)含 22 个合法包、24 个单项错误包和 7 个[历史反例](INTEROP.md#七个历史反例)。[脚本](../scripts/test_native_exchange.py)对照原生与 Node 的内存、外存命令和 MoonBit API 的 JS 导出。严格读取有 6 个策略差异。四个 CLI 入口还会按默认与参考模式重跑全部 53 个包，结果见 `default_cli` 和 `reference_cli`，分别有 3 和 0 个策略差异。样本限本地 UTF-8 CSV、内嵌 schema 和方言。参考端用 Python 3.12 和 Frictionless 5.21.0，其中 6 个包还用 SQLite 和 DuckDB 复核组合键。
+
+独立的 94 包测试可分两步复现。先记录参考工具实际读到的值、拒绝原因和 Python 严格 CSV 的判断，再用同一批输入测试 4 个入口及 3 种策略，共 1,128 次。输入或参考观测摘要变化会中止测试。使用下面同一个 Python 环境。
 
 在源码根目录运行。先执行 `sh scripts/build.sh`，准备 Node.js 24，并将 `BIN` 设为原生程序路径。以下命令共用一个 Python 环境。
 
@@ -118,6 +120,8 @@ python3 scripts/test_native_journal.py --binary "$BIN"
 python3.12 -m venv work/exchange-env
 PY=work/exchange-env/bin/python
 "$PY" -m pip install -r scripts/requirements-reference.txt duckdb==1.3.2
+"$PY" scripts/test_import_holdout.py --freeze-only --output work/frozen.json
+"$PY" scripts/test_import_holdout.py --binary "$BIN" --frozen work/frozen.json --output work/import-holdout.json
 "$PY" scripts/test_native_exchange.py --binary "$BIN" --check --output work/exchange.json
 "$PY" scripts/test_native_exchange.py --binary "$BIN" --replay work/exchange.json
 ```

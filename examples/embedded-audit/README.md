@@ -10,7 +10,7 @@
 # 在临时工作区把本地库和消费方作为两个不同模块编译
 python3 scripts/test_embedded_audit.py --local .
 
-# 安装并核实注册表的 Kleinrat/frictionless 0.45.3
+# 安装并核实注册表的 Kleinrat/frictionless 0.45.4
 python3 scripts/test_embedded_audit.py --registry
 ```
 

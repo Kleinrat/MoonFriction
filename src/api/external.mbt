@@ -18,11 +18,17 @@ pub fn open_frictionless_disk_plan(text : String) -> DiskPlan {
 }
 
 ///|
+#export_name("open_reference_disk_plan")
+pub fn open_reference_disk_plan(text : String) -> DiskPlan {
+  compile_disk_plan(text, @core.Reference5)
+}
+
+///|
 fn compile_disk_plan(text : String, policy : @core.FieldPolicy) -> DiskPlan {
   let parsed = policy.parse_mixed_descriptor(text)
   let compiled = match parsed {
     Err(errors) => Err(errors)
-    Ok(d) => @core.ExternalPlan::new(d)
+    Ok(d) => @core.ExternalPlan::new(d, policy~)
   }
   match compiled {
     Ok(plan) => { plan: Some(plan), errors: [], }
@@ -92,7 +98,17 @@ pub fn open_external_part(
   }
   let r = plan.resources[index]
   let header = r.fields.map(f => f.name)
-  let session = new_csv_session(r.name, dialect)
+  let initial = new_csv_session(r.name, dialect)
+  let session = if plan.reference_quotes {
+    {
+      ..initial,
+      token_reader: Some(
+        plan.reference_reader(index, file, offset, initial.settings),
+      ),
+    }
+  } else {
+    initial
+  }
   let missing = session.settings.missing_values(r.missing_values)
   let visit : (Array[String], Int32, Int32, Int32) -> Unit = (
     fields,

@@ -743,8 +743,9 @@
     },
     {
       "path": ".hidden/data.csv",
-      "accepted": false,
-      "reference": true
+      "accepted": true,
+      "reference": true,
+      "november": []
     }
   ],
   "differences": [
@@ -755,6 +756,8 @@
         "type": "date"
       },
       "accepted": false,
+      "default_cli": true,
+      "reference_cli": true,
       "reference": true
     },
     {
@@ -764,6 +767,8 @@
         "type": "datetime"
       },
       "accepted": false,
+      "default_cli": true,
+      "reference_cli": true,
       "reference": true
     },
     {
@@ -774,6 +779,8 @@
         "format": "any"
       },
       "accepted": false,
+      "default_cli": true,
+      "reference_cli": true,
       "reference": true
     },
     {
@@ -783,6 +790,8 @@
         "type": "year"
       },
       "accepted": true,
+      "default_cli": true,
+      "reference_cli": false,
       "reference": false
     },
     {
@@ -792,6 +801,8 @@
         "type": "string"
       },
       "accepted": false,
+      "default_cli": false,
+      "reference_cli": true,
       "reference": true
     },
     {
@@ -801,6 +812,8 @@
         "type": "string"
       },
       "accepted": false,
+      "default_cli": false,
+      "reference_cli": true,
       "reference": true
     }
   ],

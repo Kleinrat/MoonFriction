@@ -244,6 +244,7 @@ fn csv_table_from_parts(
   names : Array[String],
   settings : TabularCsvSettings,
   locate? : (Int32, Int32, Int32, Int32) -> Unit,
+  recovery? : (Int32, Int32) -> CsvRecordReader,
 ) -> Result[InputTable, Diagnostic] {
   let rows = []
   if parts.is_empty() {
@@ -263,7 +264,18 @@ fn csv_table_from_parts(
       }
       local_row += 1
     }
-    let part = match settings.decode_records(name, text, on_span~) {
+    let decoded = match recovery {
+      Some(make) =>
+        decode_token_csv(
+          settings,
+          name,
+          text,
+          on_span~,
+          reader=make(index, offset),
+        )
+      None => settings.decode_records(name, text, on_span~)
+    }
+    let part = match decoded {
       Ok(table) => table
       Err(message) =>
         return Err(
@@ -362,10 +374,13 @@ fn json_table_from_parts(
 ///|
 /// Validate CSV and JSON resources together, ensuring every constraint and
 /// foreign key sees the complete logical table across all parts.
+/// Supply the same policy as when parsing the descriptor. Only Reference5
+/// recovers malformed quotes. Pass warnings to review any recovered records.
 pub fn validate_mixed_package(
   descriptor : Descriptor,
   inputs : Array[TabularResourceInput],
   warnings? : ImportWarnings,
+  policy~ : FieldPolicy = StrictV1,
   on_source? : (String, Int32, String, Int32, Int32) -> Unit,
   on_duplicate? : (String, Int32, Int32) -> Unit,
   on_relationships? : (ValidationPlan, RelationshipWork) -> Unit,
@@ -448,8 +463,30 @@ pub fn validate_mixed_package(
             emit(resource.name, row, file, start, end)
           }
         })
+        let recovery = if policy is Reference5 {
+          Some(fn(part : Int32, offset : Int32) {
+            reference_csv_reader(
+              settings,
+              resource.name,
+              names,
+              part,
+              offset,
+              warnings,
+              path=paths.get(part).unwrap_or(resource.name),
+            )
+          })
+        } else {
+          None
+        }
         match
-          csv_table_from_parts(resource.name, parts, names, settings, locate?) {
+          csv_table_from_parts(
+            resource.name,
+            parts,
+            names,
+            settings,
+            locate?,
+            recovery?,
+          ) {
           Ok(t) =>
             validate_table(
               resource.name,

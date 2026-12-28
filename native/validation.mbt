@@ -129,7 +129,7 @@ async fn validate_package(path : String, flags : ValidationFlags) -> Json {
     for key in ["schema", "dialect"] {
       if json_field(r.metadata, key) is Some(String(name)) &&
         !refs.contains(name) {
-        let source = contained(base, name, bindings~)
+        let source = contained(base, name, bindings~, v1=true)
         let locator = bindings.get(name).unwrap_or(name)
         let value = match read_reference(source, locator, r.name, key) {
           Ok(document) => document
@@ -346,7 +346,12 @@ async fn run_validation(bundle : PackageFiles, flags : ValidationFlags) -> Json 
       let hash = ResourceDigest::new(resource)
       let mut total = 0L
       for name in paths {
-        let path = contained(bundle.base, name, bindings=bundle.bindings)
+        let path = contained(
+          bundle.base,
+          name,
+          bindings=bundle.bindings,
+          v1=true,
+        )
         let data = read_bytes(path, remaining.min(16777216))
         remaining -= data.length()
         total += data.length().to_int64()
@@ -358,7 +363,9 @@ async fn run_validation(bundle : PackageFiles, flags : ValidationFlags) -> Json 
     }
     inputs.push({ name: resource.name, parts, })
   }
-  let output = @json.parse(@api.validate_resolved_tables(bundle.tables, inputs))
+  let output = @json.parse(
+    @api.validate_resolved_tables(bundle.tables, inputs, policy=flags.policy),
+  )
   if output is Object(fields) && fields.get("errors") is Some(Array(errors)) {
     fields["complete"] = true
     fields["error_count"] = @json.to_json(errors.length())

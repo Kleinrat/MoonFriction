@@ -27,14 +27,29 @@ node scripts/explain.mjs "$MOONFRICTION_DEMO/exported/datapackage.json"
 
 如果目标目录已存在，请换一个新名称。导出保留原始数据，不自动修复。
 
-## 看懂失败
+## 看懂告警和错误
 
 按[错误演示](errors-demo.md)依次运行四个坏包。explain 提供中文解释；原有 cli 输出 JSON，便于程序调用。成功退出码0，数据不合格1，参数或文件访问错误2。
 
+以下示例读入一条记录，在 `warnings` 中标出两个字段。只有告警时退出码为 0。
+
+<!-- test: exit=0 -->
+```sh
+node scripts/cli.mjs validate examples/frictionless-import/datapackage.json
+```
+
+追加 `--strict` 后，同一份输入会产生两个类型错误，退出码为 1。`explain` 和导出命令沿用严格校验。
+
+<!-- test: exit=1 -->
+```sh
+node scripts/cli.mjs validate examples/frictionless-import/datapackage.json --strict
+```
+
 <!-- diagnostics:start -->
-| 错误码 | 含义 | 处理方法 |
+| 诊断码 | 含义 | 处理方法 |
 |---|---|---|
 | csv | CSV 格式无法读取 | 检查引号是否成对、引号内的转义和分隔符。 |
+| datetime-no-zone | 告警，日期时间缺少时区 | 已保留原钟面时间。若要比较绝对时刻，请向数据提供方核实时区，再补上正确的偏移量或 Z。 |
 | descriptor | 数据包规则文件不合法 | 检查 datapackage.json 的属性、字段和资源声明。 |
 | enum | 取值不在允许范围内 | 对照该字段 constraints.enum 中列出的值，检查拼写、大小写和类型。 |
 | extra-property | JSON 行出现未声明属性 | 删除多余属性，或先在 Table Schema 中声明该字段。 |
@@ -60,6 +75,7 @@ node scripts/explain.mjs "$MOONFRICTION_DEMO/exported/datapackage.json"
 | row-rule-schema | 跨列规则定义无效 | 检查左右字段名、数值类型及比较符。支持 <、<= 和 =。 |
 | row-width | 记录列数不匹配 | 检查分隔符、引号和缺少或多余的列。 |
 | schema | 字段规则不合法 | 检查字段名称、类型及约束是否适用和互相矛盾。 |
+| topojson-fragment | 告警，独立几何对象缺少拓扑上下文 | 仅检查了几何结构。要核对弧编号、端点连接和环闭合，请提供带弧表的完整 Topology 对象。 |
 | type | 字段类型不正确 | 按字段定义填写数字、文字或布尔值。 |
 | unique | 字段值重复 | 检查重复记录或字段的唯一约束。 |
 | unsupported | 使用了尚不支持的功能 | 查看兼容范围，调整规则；不要将此结果视为通过。 |

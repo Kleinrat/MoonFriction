@@ -134,20 +134,29 @@ def check(folder, cli, baseline):
         assert sorted((e["code"], e["row"]) for e in errors) == sorted(expected), errors
         assert all(e["source"]["startLine"] == e["row"] + 1 == e["source"]["endLine"] for e in errors)
     result.update(invalid=len(invalid), duplicates=3)
-    # An unqualified ambiguous date must not change meaning with host locale.
-    path, _ = write(folder, ["01/02/2024"], {})
-    result["ambiguous_reference_choice"] = str(read(path)[0])
-    assert [e["code"] for e in run(cli, path, "validate")["errors"]] == ["type"]
-    # %d allows a leading space. It must not force either day/month order.
+    # Bind the reference day to a key. A successful parse could still swap day and month.
     variants = [s.replace("/", sep) for sep in ("/", "-", ".")
-                for s in ("1/2/2024", "1/ 2/2024", " 1/2/2024")]
+                for s in ("01/02/2024", "1/2/2024", "1/ 2/2024", " 1/2/2024", "2/1/2024")]
+    variants += ["1 / 2 / 2024", "1/2/ 2024", "01- 02-2024", "2/ 29/2023"]
     path, _ = write(folder, variants, {})
+    reference = read(path)
+    assert len(reference) == len(variants) and reference[0] == date(2024, 1, 2)
+    rejected = [i for i, value in enumerate(reference, 1) if value is None]
+    assert rejected == [13, 17, 19], reference
+    accepted = [(text, value) for text, value in zip(variants, reference) if value is not None]
     for mode in ["validate", "validate-external"]:
-        errors = run(cli, path, mode)["errors"]
-        assert [(e["code"], e["row"]) for e in errors] == [
-            ("type", i+1) for i in range(len(variants))], errors
-    result["ambiguous_refused"] = len(variants)
-    result["ambiguous_local_choice"] = "explicit format required"
+        for flags in [(), ("--reference-frictionless",), ("--strict",)]:
+            report = run(cli, path, mode, *flags)
+            strict = flags == ("--strict",)
+            expected = list(range(1, len(variants) + 1)) if strict else rejected
+            assert [(e["code"], e["row"]) for e in report["errors"]] == [
+                ("type", i) for i in expected], report
+            warned = [] if strict else [i for i in range(1, len(variants)+1) if i not in rejected]
+            assert [(w["code"], w["row"], w["source"]["startLine"]) for w in report.get("warnings", [])] == [
+                ("date-ambiguous", i, i + 1) for i in warned], report
+    logical_keys(folder, cli, accepted)
+    result.update(ambiguous_reference_choice=str(reference[0]), ambiguous_verified=len(accepted),
+                  ambiguous_strict_refused=len(variants), invalid_spacing_or_calendar=len(rejected))
     return result
 
 

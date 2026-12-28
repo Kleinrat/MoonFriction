@@ -475,3 +475,41 @@ test "Reference5 shares dates and year zero across CSV and JSON composite keys" 
     ("visits", 1, "date-ambiguous"),
   ])
 }
+
+///|
+test "import numeric date spacing preserves calendar meaning, strict isolation and source rows" {
+  let doc =
+    #|{"fields":[{"name":"day","type":"date","format":"any"}]}
+  let rows = [
+    ["1/ 2/2024"],
+    [" 1/2/2024"],
+    ["2 - 1 - 2024"],
+    [" 1.2.2024"],
+    ["29 / 2 / 2024"],
+    ["1. 2.2024"],
+    ["1/2/ 2024"],
+    ["1/2/20 24"],
+    ["2/ 29/2023"],
+    ["1 /2-2024"],
+    ["1 2/1/2024"],
+  ]
+  for policy in [FieldPolicy::Frictionless5, FieldPolicy::Reference5] {
+    let warnings = ImportWarnings::new()
+    let result = policy
+      .parse_table_schema(doc)
+      .unwrap()
+      .validate("calendar", ["day"], rows, warnings~)
+    assert_eq(result.errors.map(e => e.row), [6, 7, 8, 9, 10, 11])
+    assert_eq(warnings.examples().map(e => e.0.row), [1, 2, 3, 4])
+    for
+      i, expected in [
+        "2024-01-02", "2024-01-02", "2024-02-01", "2024-01-02", "2024-02-29",
+      ] {
+      assert_eq(result.table.rows[i][0], TemporalValue(expected))
+    }
+  }
+  assert_eq(
+    parse_table_schema(doc).unwrap().validate("calendar", ["day"], rows).errors.length(),
+    rows.length(),
+  )
+}

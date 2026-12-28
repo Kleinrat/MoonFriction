@@ -769,6 +769,12 @@ def reference_import(host, compare_node):
             policy_report(host, command, node, "items", path=path, flags=flags, warnings=date_warnings)
         policy_report(host, command, node, "items", path=path, flags=(STRICT,),
                       errors=[(1, "day", "type"), (1, "choice", "type")])
+        host.put(path, header + "2024-02-29,1/ 2/2024,2024,ok\r\n")
+        for flags in [(), ref]:
+            policy_report(host, command, node, "items", path=path, flags=flags, warnings=date_warnings[1:])
+        policy_report(host, command, node, "items", path=path, flags=(STRICT,), errors=[(1, "choice", "type")])
+        host.put(path, header + "2024-02-29,1. 2.2024,2024,ok\r\n")
+        policy_report(host, command, node, "items", path=path, flags=ref, errors=[(1, "choice", "type")])
         host.put(path, header + plain + "20241,ok\r\n")
         policy_report(host, command, node, "items", path=path)
         policy_report(host, command, node, "items", path=path, flags=ref, errors=[(1, "y", "type")])

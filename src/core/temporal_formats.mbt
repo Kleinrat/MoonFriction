@@ -835,6 +835,39 @@ fn strip_day_ordinal(text : String) -> String {
 }
 
 ///|
+// Only trim around complete numeric components. Removing all whitespace
+// can join digits from separate tokens, or turn a dotted decimal into a
+// date. Restrict this fallback to a year-last date with an explicit year.
+fn import_date_components(raw : String) -> String {
+  if !raw.iter().any(c => c.is_whitespace()) {
+    return raw
+  }
+  let text = raw.trim().to_owned()
+  for sep in ["/", "-"] {
+    if text.contains(sep) {
+      let parts = text.split(sep).take(4).collect()
+      guard parts.length() == 3 else { return text }
+      let fields = parts.map(part => part.trim().to_owned())
+      for i, field in fields {
+        let n = field.length()
+        if (if i == 2 { n != 4 } else { n < 1 || n > 2 }) ||
+          !field.iter().all(c => c >= '0' && c <= '9') {
+          return text
+        }
+      }
+      // With only a gap before the year the reference reader doesn't
+      // resolve the final token as a year. Don't invent a calendar date.
+      if parts[0].length() == fields[0].length() &&
+        parts[1].length() == fields[1].length() {
+        return text
+      }
+      return fields[0] + sep + fields[1] + sep + fields[2]
+    }
+  }
+  text
+}
+
+///|
 // The optional preference only breaks ties. A unique valid reading is
 // independent of locale, as are compact, ISO and month-name forms.
 fn normalize_any_date(
@@ -845,7 +878,12 @@ fn normalize_any_date(
   if normalize_temporal("date", raw) is Ok(value) {
     return Ok(value)
   }
-  let text = fold_decimal_digits(raw)
+  let folded = fold_decimal_digits(raw)
+  let text = if month_first is Some(_) {
+    import_date_components(folded)
+  } else {
+    folded
+  }
   if text.length() == 8 && text.iter().all(c => c >= '0' && c <= '9') {
     return normalize_pattern("date", text, "%Y%m%d")
   }

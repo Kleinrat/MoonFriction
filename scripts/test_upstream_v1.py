@@ -168,7 +168,7 @@ fn main {
 '''
 
 
-def read_cells(root, module, tests, target):
+def read_cells(root, module, tests, target, strict):
     version = re.search(r'(?m)^version\s*=\s*"([^"]+)"', (module / "moon.mod").read_text())[1]
     app = root / "consumer"
     app.mkdir()
@@ -178,7 +178,11 @@ def read_cells(root, module, tests, target):
     (app / "moon.pkg").write_text(
         'import { "Kleinrat/frictionless/src/core", "moonbitlang/core/json" }\npkgtype(kind: "executable")\n')
     pairs = [(json.dumps(dict(fields=[t["field"]])), t["raw"]) for t in tests]
-    (app / "main.mbt").write_text(CONSUMER.replace("INPUT", json.dumps(pairs)), encoding="utf-8")
+    consumer = CONSUMER
+    # The original library entry point stays strict, including on older versions.
+    if not strict:
+        consumer = consumer.replace("@core.parse_table_schema", "@core.FieldPolicy::Frictionless5.parse_table_schema")
+    (app / "main.mbt").write_text(consumer.replace("INPUT", json.dumps(pairs)), encoding="utf-8")
     result = subprocess.run(["moon", "run", ".", "--target", target], cwd=app, check=True,
                             stdout=subprocess.PIPE, encoding="utf-8", timeout=180)
     check(not (root / ".mooncakes/Kleinrat/frictionless").exists(), "Unexpected registry fallback")
@@ -235,10 +239,24 @@ def check_reference(path, tests, counts):
     check(report.valid == (not expected) and sorted(actual) == expected, (actual, expected))
 
 
-def check_cli(label, cmd, tests, counts):
+def check_cli(label, cmd, tests, counts, warning_codes):
     proc = subprocess.run(cmd, capture_output=True, timeout=90)
     check(proc.returncode in (0, 1), (cmd, proc.returncode, proc.stderr[:1000]))
     report = json.loads(proc.stdout)
+    check("fieldPolicy" not in report and "policyNotice" not in report, (cmd, report))
+    if warning_codes:
+        warnings = report["warnings"]
+        check(report["warning_count"] == len(warnings) == len(warning_codes), (cmd, warnings))
+        expected_warnings = sorted((t["resource"], t["row"], warning_codes[t["id"]])
+                                   for t in tests if t["id"] in warning_codes)
+        for w in warnings:
+            line = w["row"] + 1
+            check(w["message"] and w["field"] == "value" and
+                  w["source"] == dict(path=w["resource"] + ".csv", startLine=line, endLine=line), w)
+        check(sorted((w["resource"], w["row"], w["code"]) for w in warnings) == expected_warnings,
+              (label, warnings, expected_warnings))
+    else:
+        check("warning_count" not in report and "warnings" not in report, (cmd, report))
     expected = diagnostics(tests, "moonbit")
     check(proc.returncode == int(bool(expected)) and report["ok"] == (not expected), report)
     if label != "node":
@@ -263,6 +281,7 @@ REJECTIONS = {
     "datetime:15": "default datetime needs an explicit zone",
     "geojson:33": "standalone arcs without a Topology root",
 }
+WARNINGS = {"datetime:15": "datetime-no-zone", "geojson:33": "topojson-fragment"}
 OLD_REJECTIONS = {
     "datetime:28": "any datetime needs an explicit zone",
     "datetime:30": "English datetime without an explicit zone",
@@ -278,7 +297,8 @@ BEFORE = {
 
 def differences(tests, baseline):
     rejected = dict(REJECTIONS)
-    if baseline:
+    old_temporal = baseline in ("0.45.0", "0.45.1")
+    if old_temporal:
         rejected.update(OLD_REJECTIONS)
     if baseline == "0.45.0":
         rejected.update(BEFORE)
@@ -288,16 +308,16 @@ def differences(tests, baseline):
         if uid in rejected:
             check(ref[0] not in {"error", "missing"} and actual == ["error", "type"], test)
             changed[uid] = rejected[uid]
-        elif baseline and uid == "datetime:39":
+        elif old_temporal and uid == "datetime:39":
             check(ref[0] == "temporal" and actual == ["temporal", ref[1] + "Z"], test)
             changed[uid] = "explicit format without zone gets a UTC key"
         else:
             check(actual == ref, test)
-    check(set(changed) == set(rejected) | ({"datetime:39"} if baseline else set()), changed)
+    check(set(changed) == set(rejected) | ({"datetime:39"} if old_temporal else set()), changed)
     return changed
 
 
-def check_package(root, module, binary, tests):
+def check_package(root, module, binary, tests, flags, warning_codes):
     root.mkdir()
     manifest, counts = make_package(root, tests)
     check_reference(manifest, tests, counts)
@@ -310,7 +330,7 @@ def check_package(root, module, binary, tests):
         commands["native"] = [binary.resolve(), "validate", manifest, "--max-errors", "500"]
         commands["native-external"] = commands["native"] + ["--external"]
     for label, cmd in commands.items():
-        check_cli(label, cmd, tests, counts)
+        check_cli(label, cmd + flags, tests, counts, warning_codes)
     return list(commands), len(counts)
 
 
@@ -319,11 +339,14 @@ def main():
     parser.add_argument("--local", type=Path, default=ROOT, help="local built module and CLI")
     parser.add_argument("--target", default="js", choices=("js", "native", "wasm-gc"))
     parser.add_argument("--binary", type=Path, help="also check the standalone executable")
-    old = parser.add_mutually_exclusive_group()
-    for version in ("0.45.0", "0.45.1"):
-        old.add_argument("--baseline-" + version.replace(".", ""), dest="baseline",
-                         action="store_const", const=version,
-                         help=f"require the original differences for {version}")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--strict", action="store_true", help="require both strict rejections")
+    mode.add_argument("--compat-frictionless", action="store_true",
+                      help="exercise the explicit alias for the default CLI behavior")
+    for version in ("0.45.0", "0.45.1", "0.45.2"):
+        mode.add_argument("--baseline-" + version.replace(".", ""), dest="baseline",
+                          action="store_const", const=version,
+                          help=f"require the original default behavior of {version}")
     parser.add_argument("--report", type=Path, help="write per-case evidence outside the source tree")
     args = parser.parse_args()
     tests, excluded = cases_from_wheel()
@@ -331,14 +354,24 @@ def main():
     module = args.local.resolve()
     with tempfile.TemporaryDirectory(prefix="upstream-v1-") as folder:
         root = Path(folder)
-        version = read_cells(root, module, tests, args.target)
+        strict = args.strict or args.baseline is not None
+        flags = ["--strict"] if args.strict else ["--compat-frictionless"] if args.compat_frictionless else []
+        warning_codes = {} if strict else WARNINGS
+        version = read_cells(root, module, tests, args.target, strict)
         check(not args.baseline or version == args.baseline, version)
-        changed = differences(tests, args.baseline)
-        commands, resources = check_package(root / "full", module, args.binary, tests)
+        if strict:
+            changed = differences(tests, args.baseline)
+        else:
+            # Compare the entire input set without the strict policy exception list.
+            for test in tests:
+                check(test["moonbit"] == test["reference"], test)
+            changed = {}
+        commands, resources = check_package(root / "full", module, args.binary, tests, flags, warning_codes)
         # A validator that only reports failures must also pass the clean subset.
         clean = [dict(t) for t in tests if t["reference"][0] != "error" and t["id"] not in changed]
-        check_package(root / "clean", module, args.binary, clean)
+        check_package(root / "clean", module, args.binary, clean, flags, warning_codes)
     summary = dict(frictionless=frictionless.__version__, upstream=COMMIT, moonfriction=version,
+                   policy="strict" if strict else "frictionless5", cli_flags=flags, warnings=warning_codes,
                    target=args.target, cli=commands, resources=resources, clean=len(clean),
                    excluded=Counter(excluded.values()), included=len(tests), equal=len(tests) - len(changed),
                    reference=Counter(t["reference"][0] for t in tests),

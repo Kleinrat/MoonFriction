@@ -36,6 +36,11 @@ try {
         Require ($drift.complete -and $drift.report.changed_references -eq 719) 'OpenFlights reassignment count changed'
         $escaped = Run-Cli 0 @('validate', (Join-Path $app 'examples\escaped-csv\datapackage.json'))
         Require ($escaped.ok -and $escaped.resources[0].rows -eq 3) 'Escaped dialect failed in the offline package'
+        $importExample = Join-Path $app 'examples/frictionless-import/datapackage.json'
+        $compatible = Run-Cli 0 @('validate', $importExample)
+        Require ($compatible.ok -and $compatible.warning_count -eq 2 -and $compatible.warnings.code -contains 'datetime-no-zone' -and $compatible.warnings.code -contains 'topojson-fragment') 'Missing compatibility warnings'
+        $strictReport = Run-Cli 1 @('validate', $importExample, '--strict')
+        Require (-not $strictReport.ok -and $strictReport.errors.Count -eq 2) 'Strict field checks changed'
         $example = Join-Path $app 'examples\escaped-csv'
         $normalized = Join-Path $work '规范 输出.csv'
         $arguments = @('csv', 'normalize', (Join-Path $example 'readings.csv'), $normalized, '--dialect', (Join-Path $example 'dialect.json'))

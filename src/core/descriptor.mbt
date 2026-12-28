@@ -259,10 +259,19 @@ fn parse_descriptor_document(text : String) -> Json raise @json.ParseError {
 ///|
 /// Parse the documented local tabular subset, preserving original metadata for export.
 pub fn parse_descriptor(text : String) -> Result[Descriptor, Array[Diagnostic]] {
+  FieldPolicy::StrictV1.parse_descriptor(text)
+}
+
+///|
+/// Apply the caller's field policy during parsing, including bounds and enums.
+pub fn FieldPolicy::parse_descriptor(
+  self : FieldPolicy,
+  text : String,
+) -> Result[Descriptor, Array[Diagnostic]] {
   let original = parse_descriptor_document(text) catch {
     _ => return Err([issue("json", "", 0, "", "Invalid JSON descriptor")])
   }
-  parse_tabular_descriptor_value(original, mixed=false)
+  parse_tabular_descriptor_value(original, self, mixed=false)
 }
 
 ///|
@@ -270,7 +279,16 @@ pub fn parse_descriptor(text : String) -> Result[Descriptor, Array[Diagnostic]] 
 pub fn parse_mixed_descriptor(
   text : String,
 ) -> Result[Descriptor, Array[Diagnostic]] {
-  parse_profiled_mixed_descriptor(text, Map([]), Map([]))
+  FieldPolicy::StrictV1.parse_mixed_descriptor(text)
+}
+
+///|
+/// Apply the caller's field policy during parsing, including bounds and enums.
+pub fn FieldPolicy::parse_mixed_descriptor(
+  self : FieldPolicy,
+  text : String,
+) -> Result[Descriptor, Array[Diagnostic]] {
+  self.parse_profiled_mixed_descriptor(text, Map([]), Map([]))
 }
 
 ///|
@@ -281,7 +299,20 @@ pub fn parse_profiled_mixed_descriptor(
   profile_schemas : Map[String, Json],
   resolved_documents : Map[String, Json],
 ) -> Result[Descriptor, Array[Diagnostic]] {
-  match parse_data_package(text) {
+  FieldPolicy::StrictV1.parse_profiled_mixed_descriptor(
+    text, profile_schemas, resolved_documents,
+  )
+}
+
+///|
+/// Apply the caller's field policy during parsing, including bounds and enums.
+pub fn FieldPolicy::parse_profiled_mixed_descriptor(
+  self : FieldPolicy,
+  text : String,
+  profile_schemas : Map[String, Json],
+  resolved_documents : Map[String, Json],
+) -> Result[Descriptor, Array[Diagnostic]] {
+  match self.parse_data_package(text) {
     Err(errors) => Err(errors)
     Ok(descriptor) => {
       let errors = descriptor.validate_profiles(profile_schemas)
@@ -297,7 +328,7 @@ pub fn parse_profiled_mixed_descriptor(
           }
         }
       }
-      parse_tabular_descriptor_value(descriptor.original, mixed=true)
+      parse_tabular_descriptor_value(descriptor.original, self, mixed=true)
     }
   }
 }
@@ -305,6 +336,7 @@ pub fn parse_profiled_mixed_descriptor(
 ///|
 fn parse_tabular_descriptor_value(
   original : Json,
+  policy : FieldPolicy,
   mixed~ : Bool,
 ) -> Result[Descriptor, Array[Diagnostic]] {
   if unsupported_package_standard(original) is Some(error) {
@@ -420,7 +452,7 @@ fn parse_tabular_descriptor_value(
       )
     }
     let schema_value = prop(item, "schema")
-    let schema = parse_schema_value(schema_value, name, true, errors)
+    let schema = parse_schema_value(schema_value, name, true, errors, policy)
     let resource : Resource = {
       name,
       path,

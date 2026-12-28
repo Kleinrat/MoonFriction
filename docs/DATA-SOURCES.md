@@ -48,6 +48,7 @@ Fisher, R. (1936). [Iris](https://doi.org/10.24432/C56C76) [Dataset]. UCI Machin
 
 ## 其他文件及复核方法
 
+- [frictionless-import](../examples/frictionless-import/datapackage.json) 的一条演示记录把 Frictionless 5.21.0 的 [datetime 第 15 行](https://github.com/frictionlessdata/frictionless-py/blob/c08fa29cb0708427ae65bb689ded8e2691078a82/frictionless/fields/__spec__/test_datetime.py#L15)和 [geojson 第 33 行](https://github.com/frictionlessdata/frictionless-py/blob/c08fa29cb0708427ae65bb689ded8e2691078a82/frictionless/fields/__spec__/test_geojson.py#L33)两个测试输入组合成 CSV。字段名、打包方式及描述符由本项目编写。© 2020 Open Knowledge Foundation，随附 [MIT 许可](../third_party/frictionless-LICENSE)。[复验说明](UPSTREAM-V1.md)
 - [row-rules/cycles.csv](../examples/row-rules/NOTICE.md) 为 [MoonRainflow 的七行输出](https://github.com/Mr-Shi123/MoonRainflow/blob/8c22bca1c702183dfb978bae267b96ee71f2d4b1/examples/mathworks-nine.cycles.csv)，原件和随附 [Apache-2.0](../examples/row-rules/MoonRainflow-LICENSE.txt) 均保留。网页额外嵌入故意改动第 4 行终点索引的错误副本。保留许可与通知并标明改动。未收录 MathWorks 的实现、文档或图像。
 - CI 按锁定提交下载 Chinook SQLite 样例库到临时目录，仅用于 CSV 往返和导入检查。[该版本的 MIT 许可](https://github.com/lerocha/chinook-database/blob/4a944a942426e1f3263fe539155fb7ef92b04b4a/LICENSE.md)标明 © 2008–2024 Luis Rocha，再分发副本或实质部分须保留版权和许可。仓库未附该库，报告保存指纹、计数和个别差异示例。该许可不构成任何外部媒体内容的授权。
 - [公共基准](../examples/public-benchmark/README.md)内的项目生成面板、合成变异及标签按 CC0 1.0 公开。其余借用、库存、门店、订单、设备、传感器和格式校验小样由项目构造。试验台内置 IANA、MoonRainflow 及项目样例，无需上传用户 CSV。`tests/browser` 为浏览器测试和依赖锁文件。工具及捆绑库的许可另见 [NOTICE](../NOTICE.md)。

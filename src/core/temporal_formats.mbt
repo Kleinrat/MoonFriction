@@ -793,6 +793,7 @@ pub fn supports_temporal_format(type_name : String, format : String) -> Bool {
       _ => false
     }
   } else {
+    (type_name == "datetime" && format == LocalIso) ||
     temporal_policy_base(type_name, format) is Some(_) ||
     supports_pattern(type_name, format)
   }
@@ -1004,6 +1005,7 @@ pub fn normalize_temporal_format(
       normalize_any_date(raw, month_first=Some(true))
     "x-moonfriction-day-first" =>
       normalize_any_date(raw, month_first=Some(false))
+    LocalIso => normalize_iso_datetime(raw, KeepLocal)
     "x-moonfriction-assume-utc" => normalize_iso_datetime(raw, AssumeUTC)
     _ => normalize_pattern(type_name, raw, format)
   }

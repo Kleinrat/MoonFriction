@@ -1,5 +1,10 @@
 # 更新记录
 
+## 0.45.3 — 2026-12-28
+
+- 原生 `validate`、`validate-schema` 和 Node `validate`、`validate-external` 默认保留无时区的 ISO 日期时间，并对独立 TopoJSON 几何对象做结构检查。遇到这些值会报告位置及限制。依赖原先拒绝行为的检查请加 `--strict`。[同一数据包的两种读法](docs/UPSTREAM-V1.md)
+- JSON 仅在有告警时增加 `warning_count` 和 `warnings`，最多展示 100 条。告警不计入错误数。原有 MoonBit 解析函数继续严格校验，可显式选择 `FieldPolicy::Frictionless5`。[升级提示](docs/STABLE-API.md)
+
 ## 0.45.2 — 2026-12-28
 
 - 修复无时区日期时间的误拒与 UTC 误标、数字两侧空白的误拒，以及小数弧下标经舍入后通过的错误。对受影响的旧索引要求重建。[七项差异及保留判定](docs/UPSTREAM-V1.md)

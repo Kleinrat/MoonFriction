@@ -23,6 +23,7 @@ pub fn PackageReport::valid(self : PackageReport) -> Bool {
 pub fn validate_package(
   descriptor : Descriptor,
   inputs : Array[InputTable],
+  warnings? : ImportWarnings,
 ) -> PackageReport {
   validate_inputs(descriptor, inputs, t => t.name, (resource, input) => {
     validate_table(
@@ -32,6 +33,7 @@ pub fn validate_package(
       input.rows,
       missing_values=resource.missing_values,
       row_rules=resource.row_rules,
+      warnings?,
     )
   })
 }
@@ -41,6 +43,7 @@ pub fn validate_package(
 pub fn validate_json_package(
   descriptor : Descriptor,
   inputs : Array[JsonInputTable],
+  warnings? : ImportWarnings,
 ) -> PackageReport {
   validate_inputs(descriptor, inputs, t => t.name, (resource, input) => {
     validate_json_table(
@@ -49,6 +52,7 @@ pub fn validate_json_package(
       input,
       missing_values=resource.missing_values,
       row_rules=resource.row_rules,
+      warnings?,
     )
   })
 }

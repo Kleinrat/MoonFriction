@@ -11,6 +11,42 @@
     "node-external",
     "api"
   ],
+  "policy": "The five paths use --strict or the strict JS API. default_cli repeats every input without policy flags.",
+  "default_cli": {
+    "hosts": [
+      "native",
+      "native-external",
+      "node",
+      "node-external"
+    ],
+    "packages": 53,
+    "policy_differences": [
+      "full-date",
+      "ambiguous",
+      "expanded-gYear",
+      "hidden-directory",
+      "unclosed",
+      "after-quote"
+    ],
+    "warnings": [
+      {
+        "case": "explicit-zone",
+        "diagnostics": [
+          {
+            "code": "datetime-no-zone",
+            "resource": "items",
+            "row": 1,
+            "field": "值",
+            "source": {
+              "path": "rows.csv",
+              "startLine": 2,
+              "endLine": 2
+            }
+          }
+        ]
+      }
+    ]
+  },
   "scope": "Local UTF-8 CSV, inline schemas and dialects. No remote, profile or non-CSV tests.",
   "sql": "SQLite and DuckDB check composite keys on Python CSV rows. Python converts dates to ISO.",
   "protocol": "CLI exit status and scan completeness are distinct. Null means the CLI omits complete.",

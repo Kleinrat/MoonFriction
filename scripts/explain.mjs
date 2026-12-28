@@ -11,7 +11,7 @@ if (json) args.shift();
 const [file, ...tables] = args;
 if(!file || (json && !tables.length)){console.error('用法：node scripts/explain.mjs 数据包/datapackage.json 或 --json 描述文件 资源名=JSON文件 ...');process.exitCode=2;}
 else try {
- const report = json ? await checkJsonFiles(file, tables) : (await loadBundle(file)).report;
+ const report = json ? await checkJsonFiles(file, tables) : (await loadBundle(file, {strict:true})).report;
  console.log(report.ok?(json?'检查通过：JSON 数据符合数据包规则。':'检查通过：可以继续使用或导出数据包。'):'检查未通过：请核对以下问题。');
  for(const e of report.errors??[]){
   if(e.source) console.log('文件位置：' + place(e.source));

@@ -264,7 +264,7 @@ fn supported_field_format(kind : FieldType, format : String) -> Bool {
   format == "default" ||
   kind == Any ||
   (temporal_kind(kind) && supports_temporal_format(kind_label(kind), format)) ||
-  (kind == GeoJson && format == "topojson") ||
+  (kind == GeoJson && (format == "topojson" || format == TopoObject)) ||
   (kind == GeoPoint && ["array", "object"].contains(format)) ||
   (kind == Text && ["email", "uri", "binary", "uuid"].contains(format))
 }
@@ -286,24 +286,62 @@ fn text_format_matches(raw : String, format : String) -> Bool {
 }
 
 ///|
+fn cast_topo_object(value : Json, format : String) -> Result[Cell, String] {
+  if format == TopoObject {
+    return topojson_compatible_cell(value)
+  }
+  if !(prop(value, "type") is String("Topology")) &&
+    topojson_compatible_cell(value) is Ok(_) {
+    return Err(
+      "Standalone TopoJSON geometry. Strict validation requires a complete Topology with an arc table",
+    )
+  }
+  topojson_cell(value)
+}
+
+///|
+fn cast_topo_field(
+  value : Json,
+  f : Field,
+  warn : ((Field) -> Unit)?,
+) -> Result[Cell, String] {
+  let result = cast_topo_object(value, f.format)
+  if f.format == TopoObject &&
+    result is Ok(_) &&
+    !(prop(value, "type") is String("Topology")) &&
+    warn is Some(emit) {
+    emit(f)
+  }
+  result
+}
+
+///|
 fn cast_field_text(
   raw : String,
   f : Field,
   missing : Array[String],
+  warn? : (Field) -> Unit,
 ) -> Result[Cell, String] {
   if missing.contains(raw) {
     return Ok(Missing)
   }
   if temporal_kind(f.kind) && f.format != "default" {
     return temporal_cell_key(f.kind, raw, f.format).map(value => {
+      if f.format == LocalIso && !value.has_suffix("Z") && warn is Some(emit) {
+        emit(f)
+      }
       TemporalValue(value)
     })
   }
-  if f.kind == GeoJson && f.format == "topojson" {
-    let value = @json.parse(raw, preserve_number_repr=true) catch {
+  if f.kind == GeoJson && (f.format == "topojson" || f.format == TopoObject) {
+    let value = @json.parse(
+      raw,
+      preserve_number_repr=true,
+      reject_duplicate_keys=true,
+    ) catch {
       _ => return Err("Expected TopoJSON")
     }
-    return topojson_cell(value)
+    return cast_topo_field(value, f, warn)
   }
   if f.kind == GeoPoint && f.format != "default" {
     let value = @json.parse(raw, preserve_number_repr=true) catch {
@@ -338,13 +376,15 @@ fn cast_field_json(
   value : Json,
   f : Field,
   missing : Array[String],
+  warn? : (Field) -> Unit,
 ) -> Result[Cell, String] {
   match value {
-    String(raw) => cast_field_text(raw, f, missing)
+    String(raw) => cast_field_text(raw, f, missing, warn?)
     Number(_) if f.kind == Year && f.format == "x-moonfriction-four-digits" =>
       cast_field_text(value.stringify(), f, missing)
-    Object(_) if f.kind == GeoJson && f.format == "topojson" =>
-      topojson_cell(value)
+    Object(_) if f.kind == GeoJson &&
+      (f.format == "topojson" || f.format == TopoObject) =>
+      cast_topo_field(value, f, warn)
     Array(_) | Object(_) if f.kind == GeoPoint => geopoint_json(value, f.format)
     _ => cast_json_cell(value, f.kind, missing)
   }

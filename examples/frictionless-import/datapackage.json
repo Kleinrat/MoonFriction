@@ -1,0 +1,21 @@
+{
+  "resources": [
+    {
+      "name": "events",
+      "path": "./events.csv",
+      "schema": {
+        "fields": [
+          {
+            "name": "observed",
+            "type": "datetime"
+          },
+          {
+            "name": "route",
+            "type": "geojson",
+            "format": "topojson"
+          }
+        ]
+      }
+    }
+  ]
+}

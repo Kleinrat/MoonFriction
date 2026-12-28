@@ -4,7 +4,7 @@
 
 ## 从字段到交付
 
-- [字段与约束](../src/core/cast.mbt)处理物理值、缺失值、逻辑类型、格式、边界及枚举。[七项差异](UPSTREAM-V1.md)给出了默认日期时间、可变格式、数字和拓扑引用的独立对照。
+- [字段与约束](../src/core/cast.mbt)处理物理值、缺失值、逻辑类型、格式、边界及枚举。[0.45.1 的七项差异及后续复验](UPSTREAM-V1.md)给出了默认日期时间、可变格式、数字和拓扑引用的独立对照。
 - [数据包](../src/core/mixed_package.mbt)解析资源、外置规则、分片 CSV 和内联记录。[校验器](../src/core/validate.mbt)按类型建立主外键，保留错误位置。命令行负责文件访问。只给单表规则时，不能据此证明跨资源引用有效。
 - [表结构变化](../src/api/schema_impact.mbt)核对修改规则前后受影响的记录。[跨期比较](CSV-COUNTS.md)按业务键统计差异，结合[历史更正](CORRECTIONS.md)复核。更正回放、监控与行级规则为项目扩展。
 
@@ -30,6 +30,7 @@ python scripts/test_import_workflows.py
 python scripts/test_schema_impact.py
 python scripts/test_reference.py
 python scripts/test_upstream_v1.py --report work/upstream.json
+python scripts/test_upstream_v1.py --strict --report work/upstream-strict.json
 ```
 
 [独立调用示例](../examples/check-csv/) · [软件许可](SOFTWARE-NOTICES.md) · [数据来源](DATA-SOURCES.md)

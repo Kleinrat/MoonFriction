@@ -8,7 +8,18 @@ struct DiskPlan {
 ///|
 #export_name("open_disk_plan")
 pub fn open_disk_plan(text : String) -> DiskPlan {
-  let parsed = @core.parse_mixed_descriptor(text)
+  compile_disk_plan(text, @core.StrictV1)
+}
+
+///|
+#export_name("open_frictionless_disk_plan")
+pub fn open_frictionless_disk_plan(text : String) -> DiskPlan {
+  compile_disk_plan(text, @core.Frictionless5)
+}
+
+///|
+fn compile_disk_plan(text : String, policy : @core.FieldPolicy) -> DiskPlan {
+  let parsed = policy.parse_mixed_descriptor(text)
   let compiled = match parsed {
     Err(errors) => Err(errors)
     Ok(d) => @core.ExternalPlan::new(d)

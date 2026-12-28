@@ -36,8 +36,8 @@ def pack(root, *tables):
     return manifest
 
 
-def read(cli, manifest, mode="validate"):
-    p = subprocess.run(["node", cli, mode, manifest], capture_output=True, timeout=30)
+def read(cli, manifest, mode="validate", *flags):
+    p = subprocess.run(["node", cli, mode, manifest, *flags], capture_output=True, timeout=30)
     check(p.returncode in (0, 1), (mode, p.returncode, p.stderr[:200]))
     report = json.loads(p.stdout)
     errors = [[e["code"], e["row"]] for e in report["errors"]]
@@ -324,9 +324,14 @@ def differences(root, opts):
                 raise ValueError("invalid CSV control no longer rejected")
         manifest = pack(root, write_table(root, "rows", field, [value], raw=raw))
         entry = dict(input=value, basis=reason, field=field, accepted=allowed)
+        # Preserve the historical comparison for strict v1, and exercise
+        # the current read policy on the very same file before that check.
+        flags = ["--strict"] if reason == "explicit-zone" else []
         for m in MODES:
+            if flags:
+                check(read(opts.cli, manifest, m) == [], (reason, m, "default import"))
             check(
-                read(opts.cli, manifest, m) == ([] if allowed else [["csv" if raw else "type", 1]]),
+                read(opts.cli, manifest, m, *flags) == ([] if allowed else [["csv" if raw else "type", 1]]),
                 entry,
             )
         if opts.reference:

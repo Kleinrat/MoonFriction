@@ -1,4 +1,34 @@
 ///|
+/// StrictV1 keeps the existing validation contract. Frictionless5 adds two
+/// input forms only: unzoned ISO datetimes and standalone TopoJSON geometries.
+/// Local times never imply UTC. A fragment has no arc table to resolve against.
+/// The caller chooses this policy, never the untrusted document.
+pub(all) enum FieldPolicy {
+  StrictV1
+  Frictionless5
+}
+
+///|
+// Internal compiled formats cannot be selected via a descriptor's format.
+const LocalIso = "x-moonfriction-local-iso"
+
+///|
+const TopoObject = "x-moonfriction-topo-object"
+
+///|
+fn FieldPolicy::effective_format(
+  self : FieldPolicy,
+  kind : FieldType,
+  format : String,
+) -> String {
+  match (self, kind, format) {
+    (Frictionless5, DateTime, "default") => LocalIso
+    (Frictionless5, GeoJson, "topojson") => TopoObject
+    _ => format
+  }
+}
+
+///|
 /// A parsed Table Schema that can be used without wrapping it in a Data Package.
 /// The field, constraint, primary-key and diagnostics semantics are shared with
 /// the package reader: `parse_descriptor` stores the same values on `Resource`.
@@ -21,6 +51,15 @@ pub(all) struct TableSchema {
 pub fn parse_table_schema(
   text : String,
 ) -> Result[TableSchema, Array[Diagnostic]] {
+  FieldPolicy::StrictV1.parse_table_schema(text)
+}
+
+///|
+/// Apply the caller's field policy during parsing, including bounds and enums.
+pub fn FieldPolicy::parse_table_schema(
+  self : FieldPolicy,
+  text : String,
+) -> Result[TableSchema, Array[Diagnostic]] {
   let original = @json.parse(
     text,
     preserve_number_repr=true,
@@ -37,7 +76,7 @@ pub fn parse_table_schema(
     return Err([error])
   }
   let errors : Array[Diagnostic] = []
-  let schema = parse_schema_value(original, "", false, errors)
+  let schema = parse_schema_value(original, "", false, errors, self)
   let table : Table = { name: "", fields: schema.fields, rows: [], }
   if !schema.primary_key.is_empty() {
     for e in validate_primary_key(table, schema.primary_key) {
@@ -80,6 +119,7 @@ pub fn validate_table_schema(
   header : Array[String],
   rows : Array[Array[String]],
   missing_values~ : Array[String]? = None,
+  warnings? : ImportWarnings,
 ) -> TableReport {
   let effective_missing_values = match missing_values {
     Some(values) => values
@@ -92,6 +132,7 @@ pub fn validate_table_schema(
     rows,
     missing_values=effective_missing_values,
     row_rules=schema.row_rules,
+    warnings?,
   )
   finish_schema_report(name, schema, report)
 }
@@ -154,6 +195,7 @@ pub fn TableSchema::validate_json(
   self : TableSchema,
   name : String,
   input : JsonInputTable,
+  warnings? : ImportWarnings,
 ) -> TableReport {
   let report = validate_json_table(
     name,
@@ -161,6 +203,7 @@ pub fn TableSchema::validate_json(
     input,
     missing_values=self.missing_values,
     row_rules=self.row_rules,
+    warnings?,
   )
   finish_schema_report(name, self, report)
 }
@@ -173,8 +216,9 @@ pub fn TableSchema::validate(
   header : Array[String],
   rows : Array[Array[String]],
   missing_values~ : Array[String]? = None,
+  warnings? : ImportWarnings,
 ) -> TableReport {
-  validate_table_schema(name, self, header, rows, missing_values~)
+  validate_table_schema(name, self, header, rows, missing_values~, warnings?)
 }
 
 ///|
@@ -187,6 +231,7 @@ fn parse_schema_value(
   resource : String,
   normalize_self : Bool,
   errors : Array[Diagnostic],
+  policy : FieldPolicy,
 ) -> TableSchema {
   reject_nulls(
     schema,
@@ -278,14 +323,17 @@ fn parse_schema_value(
     let wire_format = json_text(declared_format).unwrap_or("default")
     if (!(declared_format is Null) && !(declared_format is String(_))) ||
       !supported_field_format(kind, wire_format) ||
+      wire_format == TopoObject ||
+      wire_format == LocalIso ||
       temporal_policy_base(kind_label(kind), wire_format) is Some(_) {
       errors.push(
         issue("unsupported", resource, 0, fname, "Unsupported field format"),
       )
     }
-    let format = resolve_temporal_policy(
+    let resolved = resolve_temporal_policy(
       entry, kind, wire_format, resource, fname, errors,
     )
+    let format = policy.effective_format(kind, resolved)
     let boolean_tokens = boolean_tokens(entry, kind, resource, fname, errors)
     let numeric_format = numeric_format(entry, kind, resource, fname, errors)
     let constraints = prop(entry, "constraints")

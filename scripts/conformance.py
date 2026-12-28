@@ -87,16 +87,22 @@ def generate():
     executed = suite.stdout + paths.stdout
     upstream = json.loads(subprocess.check_output(
         [sys.executable, "scripts/test_upstream_v1.py"], cwd=ROOT, text=True))
-    if upstream["moonfriction"] != version:
+    strict = json.loads(subprocess.check_output(
+        [sys.executable, "scripts/test_upstream_v1.py", "--strict"], cwd=ROOT, text=True))
+    if any(result["moonfriction"] != version for result in (upstream, strict)):
         raise RuntimeError("Upstream field report was built for a different version")
+    if (upstream["policy"] != "frictionless5" or strict["policy"] != "strict"
+            or any(upstream[k] != strict[k] for k in ("frictionless", "upstream", "included", "reference"))):
+        raise RuntimeError("Inconsistent policy or reference inputs in upstream field reports")
     # test_upstream_v1 verifies each difference by upstream identity and logical value.
-    rejected = upstream["moonbit"]["error"] - upstream["reference"]["error"]
-    temporal = len(upstream["differences"]) - rejected
+    rejected = strict["moonbit"]["error"] - strict["reference"]["error"]
     lines = [f"# MoonFriction {version} 符合性实测报告", "",
              '[跨宿主对照与复验命令](NATIVE-VALIDATION.md#复核一致性与历史失败) · [逐项判定和缩减样例](benchmarks/native-exchange.json)。这组对照覆盖本地 UTF-8 CSV、内联 schema 与方言。外部 JSON、远程获取、自定义 profile 不在这组差分的覆盖范围内。', "",
-             "[七个保留差异与可选导入策略](INTEROP.md)分别记录默认判定和显式处理结果。[时间约定](TEMPORAL-POLICY.md)单独验证键值与诊断。", "",
-             f"[上游字段样本](UPSTREAM-V1.md)另有 {upstream['included']} 个对照，{upstream['equal']} 个一致，"
-             f"{rejected} 个额外拒绝，{temporal} 个时区值不同。此组与导入实验各自统计。"
+             "[数据包导入实验](INTEROP.md)分别记录兼容和严格读取结果。[时间约定](TEMPORAL-POLICY.md)单独验证键值与诊断。", "",
+             f"[上游字段样本](UPSTREAM-V1.md)另有 {upstream['included']} 个对照。"
+             f"命令行默认读法与 Frictionless {upstream['frictionless']} 一致的有 {upstream['equal']} 个，"
+             f"其中 {len(upstream['warnings'])} 个附有告警。严格读取有 {strict['equal']} 个一致，"
+             f"{rejected} 个额外拒绝。此组与导入实验各自统计。"
              "用[发布版本复验脚本](VERIFY-DISTRIBUTION.md)检查下载的原生程序、离线工具与注册表源码。", "",
              "下表列出实际运行的用例。结果只适用于列出的输入。完整范围及待验证条款见[兼容性记录](COMPATIBILITY.md)。", "",
              "| 条款 | 复验数据 | 对照工具 | 结果 |", "|---|---|---|---|"]

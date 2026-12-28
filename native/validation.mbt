@@ -64,7 +64,7 @@ async fn validate_package(path : String, flags : ValidationFlags) -> Json {
         // Binding runs before package validation. Keep malformed JSON a
         // descriptor finding while invalid grants remain argument errors.
         if !@api.is_descriptor_json(text) &&
-          @core.parse_data_package(text) is Err(errors) {
+          flags.policy.parse_data_package(text) is Err(errors) {
           return report_errors(errors, flags)
         }
         raise Invalid(message)
@@ -75,7 +75,7 @@ async fn validate_package(path : String, flags : ValidationFlags) -> Json {
       }
     }
   }
-  let manifest = match @core.parse_data_package(text) {
+  let manifest = match flags.policy.parse_data_package(text) {
     Err(errors) => return report_errors(errors, flags)
     Ok(manifest) => manifest
   }
@@ -141,7 +141,7 @@ async fn validate_package(path : String, flags : ValidationFlags) -> Json {
       }
     }
   }
-  match @core.parse_profiled_mixed_descriptor(text, profiles, refs) {
+  match flags.policy.parse_profiled_mixed_descriptor(text, profiles, refs) {
     Err(errors) => report_errors(errors, flags)
     Ok(tables) =>
       run_validation(
@@ -158,7 +158,7 @@ async fn validate_schema(
   flags : ValidationFlags,
 ) -> Json {
   let source = document_text(schema)
-  match @core.parse_table_schema(source) {
+  match flags.policy.parse_table_schema(source) {
     Err(errors) => return report_errors(errors, flags)
     Ok(parsed) =>
       if parsed.foreign_keys.any(fk => fk.resource != "") {
@@ -203,11 +203,11 @@ async fn validate_schema(
         },
       ],
     } : Json).stringify()
-  let tables = match @core.parse_mixed_descriptor(text) {
+  let tables = match flags.policy.parse_mixed_descriptor(text) {
     Err(errors) => return report_errors(errors, flags)
     Ok(tables) => tables
   }
-  let manifest = @core.parse_data_package(text).unwrap()
+  let manifest = flags.policy.parse_data_package(text).unwrap()
   let base = @fs.realpath(directory(data))
   run_validation(
     { base, tables, bindings: Map([]), resources: manifest.resources, },
@@ -366,12 +366,15 @@ async fn run_validation(bundle : PackageFiles, flags : ValidationFlags) -> Json 
       fields["errors"] = Json::array(errors[:flags.limit].to_owned())
     }
     if !bundle.bindings.is_empty() {
-      for e in errors {
-        for key in ["source", "firstOccurrence"] {
-          if json_field(e, key) is Some(Object(span)) &&
-            span.get("path") is Some(String(path)) &&
-            bundle.bindings.get(path) is Some(real) {
-            span["path"] = Json::string(real)
+      for group in ["errors", "warnings"] {
+        guard fields.get(group) is Some(Array(items)) else { continue }
+        for e in items {
+          for key in ["source", "firstOccurrence"] {
+            if json_field(e, key) is Some(Object(span)) &&
+              span.get("path") is Some(String(path)) &&
+              bundle.bindings.get(path) is Some(real) {
+              span["path"] = Json::string(real)
+            }
           }
         }
       }

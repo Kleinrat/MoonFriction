@@ -564,7 +564,178 @@ def descriptors(host, compare_node):
             assert (error["code"], error["field"]) == ("descriptor", "dialect"), report
 
 
-def run(exe, schema=None, compare_node=False):
+LOCAL = (1, "observed", "datetime-no-zone")
+FRAGMENT = (1, "route", "topojson-fragment")
+REJECTED = [(1, "observed", "type"), (1, "route", "type")]
+ALIAS = "--compat-frictionless"
+STRICT = "--strict"
+
+
+def policy_commands(args, compare_node):
+    for mode in MODES:
+        yield False, args + mode
+    if compare_node and args[0] == "validate":
+        yield True, args
+        yield True, ("validate-external", args[1], *EXTERNAL[1:])
+
+
+def policy_report(host, command, node, resource, *, flags=(), path="records.csv",
+                  warnings=(), errors=(), rows=1):
+    report = host.call(*command, *flags, status=int(bool(errors)), node=node)
+    assert report["ok"] is (not errors) and "fieldPolicy" not in report and "policyNotice" not in report, report
+    if not node or command[0] == "validate-external":
+        assert report["complete"] and report["error_count"] == len(errors), report
+    if not errors:
+        assert report["resources"] == [dict(name=resource, rows=rows)], report
+    if warnings:
+        assert report["warning_count"] == len(warnings), report
+    else:
+        assert "warning_count" not in report and "warnings" not in report, report
+    for items, expected in [(report["errors"], errors), (report.get("warnings", []), warnings[:100])]:
+        assert sorted((e["row"], e["field"], e["code"]) for e in items) == sorted(expected), report
+        for e in items:
+            assert e["resource"] == resource and e["message"] and e["source"] == span(path, e["row"] + 1), e
+    return report
+
+
+def policy_formats(host, command, report, validator):
+    errors = report["errors"]
+    warnings = report.get("warnings", [])
+    status = int(bool(errors))
+    text = host.call(*command, "--format", "text", text=True, status=status)
+    assert text.startswith("FAIL" if errors else "PASS") and f"errors={len(errors)}" in text, text
+    doc = host.call(*command, "--format", "sarif", status=status)
+    if validator:
+        validator.validate(doc)
+    run, = doc["runs"]
+    props = dict(errorCount=len(errors), reported=len(errors))
+    if warnings:
+        count = report["warning_count"]
+        props.update(warningCount=count, warningsReported=len(warnings))
+        assert f"warnings={count}" in text and f"warnings_shown={len(warnings)}" in text, text
+        lines = text.splitlines()
+        for warning in warnings:
+            line = warning["source"]["startLine"]
+            assert any("warning" in s and warning["code"] in s and f"bundle/records.csv:{line}-" in s
+                       for s in lines), warning
+    else:
+        assert "warnings=" not in text, text
+    assert run["properties"] == props and len(run["results"]) == len(errors) + len(warnings), run
+    for level, items in [("error", errors), ("warning", warnings)]:
+        results = [item for item in run["results"] if item["level"] == level]
+        assert [item["properties"] for item in results] == items, results
+        for item in results:
+            diagnostic = item["properties"]
+            assert item["ruleId"] == diagnostic["code"] and item["message"]["text"] == diagnostic["message"]
+            loc = item["locations"][0]["physicalLocation"]
+            assert loc["artifactLocation"]["uri"] == "bundle/records.csv", loc
+            line = diagnostic["row"] + 1
+            assert loc["region"] == dict(startLine=line, endLine=line), loc
+
+
+def packaged_example(host, compare_node):
+    # Use only the extracted files, an unrelated cwd and (for native) an empty PATH.
+    manifest = host.exe.parent / "examples/frictionless-import/datapackage.json"
+    assert host.root != manifest.parent and (manifest.parent / "events.csv").is_file()
+    for node, command in policy_commands(("validate", manifest), compare_node):
+        policy_report(host, command, node, "events", path="./events.csv", warnings=[LOCAL, FRAGMENT])
+        policy_report(host, command, node, "events", path="./events.csv", flags=(STRICT,), errors=REJECTED)
+
+
+def frictionless_policy(host, compare_node, validator):
+    schema = dict(fields=[field("observed", "datetime"), field("route", "geojson", format="topojson")])
+    stamp = "2014-01-01T06:00:00"
+    shape = '{"type":"LineString","arcs":[42]}'
+    full = '{"type":"Topology","objects":{"p":{"type":"LineString","arcs":[0]}},"arcs":[[[0,0],[1,1]]]}'
+    broken = '{"type":"Topology","objects":{"p":' + shape + '},"arcs":[]}'
+
+    def data(value, obj):
+        return 'observed,route\n' + value + ',"' + obj.replace('"', '""') + '"\n'
+
+    standalone = host.standalone(schema, data(stamp, shape))
+    package = host.package(table("records.csv", "schema.json"))
+    for args, resource in [(standalone, "table"), (package, "items")]:
+        for node, command in policy_commands(args, compare_node):
+            host.put("schema.json", schema)
+            host.put("records.csv", data(stamp, shape))
+            default = policy_report(host, command, node, resource, warnings=[LOCAL, FRAGMENT])
+            alias = policy_report(host, command, node, resource, flags=(ALIAS,), warnings=[LOCAL, FRAGMENT])
+            assert alias["warnings"] == default["warnings"]
+            strict = policy_report(host, command, node, resource, flags=(STRICT,), errors=REJECTED)
+            if not node:
+                policy_formats(host, command, default, validator)
+                policy_formats(host, command + (STRICT,), strict, validator)
+            for left in (STRICT, ALIAS):
+                for right in (STRICT, ALIAS):
+                    host.call(*command, left, right, status=2, node=node)
+
+            # A full topology cannot be downgraded to a fragment. A failed
+            # calendar check or nonintegral arc reference cannot be a warning.
+            for flags in [(), (ALIAS,), (STRICT,)]:
+                host.put("records.csv", data("2014-02-29T06:00:00", broken))
+                policy_report(host, command, node, resource, flags=flags, errors=REJECTED)
+                host.put("records.csv", data(stamp + "Z", full))
+                clean = policy_report(host, command, node, resource, flags=flags)
+                if not node and not flags:
+                    policy_formats(host, command, clean, validator)
+            host.put("records.csv", data(stamp, shape.replace("42", "42.5")))
+            mixed = policy_report(host, command, node, resource, warnings=[LOCAL], errors=[REJECTED[1]])
+            if not node:
+                policy_formats(host, command, mixed, validator)
+            host.put("records.csv", data("bad", shape))
+            policy_report(host, command, node, resource, warnings=[FRAGMENT], errors=[REJECTED[0]])
+
+            # Constraints are parsed under the same policy as the data. UTC
+            # and local times remain distinct, even with equal wall clocks.
+            host.put("schema.json", dict(fields=[
+                field("observed", "datetime", constraints=dict(enum=[stamp])),
+                field("route", "geojson", format="topojson", constraints=dict(enum=[json.loads(shape)]))]))
+            host.put("records.csv", data(stamp, shape))
+            policy_report(host, command, node, resource, warnings=[LOCAL, FRAGMENT])
+            strict = host.call(*command, STRICT, status=1, node=node)
+            assert strict["errors"] and all(e["row"] == 0 for e in strict["errors"]), strict
+            assert "warnings" not in strict and "warning_count" not in strict, strict
+            host.put("records.csv", data(stamp + "Z", full))
+            policy_report(host, command, node, resource, errors=[(1, "observed", "enum"), (1, "route", "enum")])
+
+            # The same cell can be well-formed but below a local time bound.
+            host.put("schema.json", dict(fields=[field("observed", "datetime", constraints=dict(minimum=stamp))]))
+            host.put("records.csv", "observed\n2014-01-01T05:59:59\n" + stamp + "\n")
+            policy_report(host, command, node, resource, errors=[(1, "observed", "minimum")],
+                          warnings=[LOCAL, (2, "observed", "datetime-no-zone")])
+            # A field-level agreement takes priority and emits no warning.
+            agreed = field("observed", "datetime", **{"x-moonfriction-temporal": "assume-utc"})
+            host.put("schema.json", dict(fields=[agreed]))
+            for flags in [(), (STRICT,)]:
+                policy_report(host, command, node, resource, flags=flags, rows=2)
+
+            # Warning samples have their own cap. A real error after the cap
+            # still fails the run, and is independent of the warning count.
+            host.put("schema.json", dict(fields=[field("observed", "datetime")]))
+            host.put("records.csv", "observed\n" + (stamp + "\n") * 101 + "bad\n")
+            many = policy_report(host, command, node, resource, errors=[(102, "observed", "type")],
+                                 warnings=[(i, "observed", "datetime-no-zone") for i in range(1, 102)])
+            if not node:
+                policy_formats(host, command, many, validator)
+            if not node or command[0] == "validate-external":
+                hidden = host.call(*command, "--max-errors", "0", node=node, status=1)
+                assert hidden["error_count"] == 1 and hidden["errors"] == [], hidden
+                assert hidden["warning_count"] == 101 and hidden["warnings"] == many["warnings"], hidden
+
+    # A logical row in the second shard spans two physical lines. The source
+    # must preserve its descriptor spelling even when the host normalizes IO.
+    first = host.put("first.csv", "observed,note\n" + stamp + "Z,ok\n")
+    last = host.put("./data/./second.csv", 'observed,note\n' + stamp + ',"two\nlines"\n')
+    schema = dict(fields=[field("observed", "datetime"), field("note")])
+    package = host.package(table([first, last], schema))
+    for node, command in policy_commands(package, compare_node):
+        report = host.call(*command, node=node)
+        assert report["warning_count"] == 1 and report["ok"] and report["errors"] == [], report
+        item, = report["warnings"]
+        assert (item["row"], item["code"], item["source"]) == (2, LOCAL[2], span(last, 2, 3)), item
+
+
+def run(exe, schema=None, compare_node=False, check_example=False):
     validator = None
     if schema:
         from jsonschema.validators import validator_for
@@ -575,19 +746,26 @@ def run(exe, schema=None, compare_node=False):
         for case in (infer, constraints, relationships, encodings, bindings, profiles, framing, failures):
             case(host)
         descriptors(host, compare_node)
+        frictionless_policy(host, compare_node, validator)
+        if check_example:
+            packaged_example(host, compare_node)
         formats(host, validator)
         diagnostic_paths(host, validator)
         stats = spill(host)
-        return dict(calls=host.calls, node_calls=host.node_calls, spill=stats)
+        return dict(calls=host.calls, node_calls=host.node_calls, spill=stats,
+                    packaged_example=check_example)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--compare-node", action="store_true",
-                        help="Also compare descriptor diagnostics with both built Node CLI modes")
+                        help="Also compare descriptor and field diagnostics with both built Node CLI modes")
+    parser.add_argument("--packaged-example", action="store_true",
+                        help="Require the unpacked frictionless-import example alongside the executable")
     if not __debug__:
         parser.error("Enable Python assertions")
     parser.add_argument("--sarif-schema", type=Path, help="Check reports against the SARIF 2.1.0 schema")
     options = parser.parse_args()
-    print(json.dumps(run(options.binary.resolve(), options.sarif_schema, options.compare_node), sort_keys=True))
+    print(json.dumps(run(options.binary.resolve(), options.sarif_schema, options.compare_node,
+                         options.packaged_example), sort_keys=True))

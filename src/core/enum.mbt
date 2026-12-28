@@ -30,8 +30,14 @@ fn enum_member_matches(cell : Cell, field : Field) -> Bool {
       geopoint_json(value, "array") is Ok(_)
     }
     (StructuredValue(raw), GeoJson) => {
-      let value = @json.parse(raw) catch { _ => return false }
-      geojson_cell(value) is Ok(_) || topojson_cell(value) is Ok(_)
+      let value = @json.parse(raw, preserve_number_repr=true) catch {
+        _ => return false
+      }
+      if field.format == "topojson" || field.format == TopoObject {
+        cast_topo_object(value, field.format) is Ok(_)
+      } else {
+        geojson_cell(value) is Ok(_)
+      }
     }
     (StructuredValue(raw), ObjectValueType | ArrayValueType) =>
       cast_cell(raw, kind, []) is Ok(_)

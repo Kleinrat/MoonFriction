@@ -1,5 +1,6 @@
 """Bundle the offline transit exercise and verify it from a clean extraction."""
 import argparse
+import json
 import os
 import re
 from package_docs import markdown, source_inventory
@@ -93,6 +94,7 @@ def package(destination):
                             "完整千万行实验和大批异常复验见 docs/MONITOR-SCALE.md。\n"
                             "python3 scripts/benchmark_delivery_scale.py 在 macOS 或 Linux 复验外存模式。\n"
                             "在解压目录运行 python3 scripts/test_transit_replay.py 即可离线核对三期样例。\n"
+                            "运行 node scripts/cli.mjs validate examples/frictionless-import/datapackage.json 查看两条告警。用 --strict 核对两个类型错误。详见 docs/UPSTREAM-V1.md。\n"
                             "运行 python3 scripts/interop_matrix.py 复验导入边界，详见 docs/INTEROP.md。\n"
                             "运行 python3 scripts/test_csv_counts.py 可核对公交缺站和门店分组的条数变化。\n"
                             "运行 python3 scripts/test_csv_diagnosis.py 可核对具体缺失记录与下游引用。\n"
@@ -102,6 +104,14 @@ def package(destination):
         extracted = working / "extracted"
         with ZipFile(archive) as bundle:
             bundle.extractall(extracted)
+        example = ["node", "scripts/cli.mjs", "validate", "examples/frictionless-import/datapackage.json"]
+        compatible = json.loads(subprocess.check_output(example, cwd=extracted))
+        if (not compatible["ok"] or compatible["warning_count"] != 2
+                or {w["code"] for w in compatible["warnings"]} != {"datetime-no-zone", "topojson-fragment"}):
+            raise RuntimeError("Missing compatibility warnings in the offline package")
+        strict = subprocess.run([*example, "--strict"], cwd=extracted, stdout=subprocess.PIPE)
+        if strict.returncode != 1 or [e["code"] for e in json.loads(strict.stdout)["errors"]] != ["type", "type"]:
+            raise RuntimeError("Unexpected strict result in the offline package")
         subprocess.run(["node", "scripts/cli.mjs", "reconcile", "examples/iana-tzdb/countries.csv",
                         "examples/iana-tzdb/memberships.csv", "--key", "country", "country", "--format", "csv"],
                        cwd=extracted, check=True, stdout=subprocess.DEVNULL)

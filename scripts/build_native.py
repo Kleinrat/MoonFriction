@@ -93,6 +93,7 @@ def package(work, dest, registry):
     files = {name: binary, "README.md": sources["native/README.md"], "LICENSE": sources["LICENSE"],
              "NOTICE.md": sources["NOTICE.md"], "notices/Go-LICENSE": sources["third_party/go-LICENSE"],
              "notices/Unicode-LICENSE": sources["third_party/unicode/LICENSE"],
+             "notices/frictionless-LICENSE": sources["third_party/frictionless-LICENSE"],
              "notices/simdutf-LICENSE": sources["third_party/simdutf-LICENSE"]}
     for doc in ("docs/DATA-SOURCES.md", "docs/SOFTWARE-NOTICES.md", "examples/pair-audit/README.md"):
         files[doc] = sources[doc]
@@ -100,6 +101,9 @@ def package(work, dest, registry):
         files["notices/moonbit-core-" + key] = sources["action/notices/moonbit-core-" + key]
     for dep in DEPENDENCIES:
         files["notices/" + dep.replace("/", "-") + "-LICENSE"] = work / ".mooncakes" / dep / "LICENSE"
+    for sample in ("datapackage.json", "events.csv"):
+        key = "examples/frictionless-import/" + sample
+        files[key] = sources[key]
     for sample in ("stations.csv","stations.schema.json"):
         key = "examples/producer/" + sample
         files[key] = sources[key]

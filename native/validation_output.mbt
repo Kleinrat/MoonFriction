@@ -4,6 +4,7 @@ priv struct ValidationFlags {
   limit : Int32
   budget : Int32
   external : Bool
+  policy : @core.FieldPolicy
   partitions : Int32
   jsonl : String?
   temp : String?
@@ -38,7 +39,9 @@ fn validation_options(
     let key = args[i]
     ensure(!options.contains(key), "Duplicate option: " + key)
     i += 1
-    if key == "--external" {
+    if key == "--external" ||
+      key == "--strict" ||
+      key == "--compat-frictionless" {
       options[key] = ""
       continue
     }
@@ -62,6 +65,10 @@ fn validation_options(
     }
   }
   let external = options.contains("--external")
+  ensure(
+    !options.contains("--strict") || !options.contains("--compat-frictionless"),
+    "--strict and --compat-frictionless cannot be combined",
+  )
   ensure(
     external ||
     (
@@ -99,6 +106,11 @@ fn validation_options(
   )
   {
     partitions,
+    policy: if options.contains("--strict") {
+      @core.StrictV1
+    } else {
+      @core.Frictionless5
+    },
     jsonl: options.get("--errors-jsonl"),
     format,
     limit: unsigned_option(
@@ -221,10 +233,10 @@ fn diagnostic_uri(path : String) -> String {
 }
 
 ///|
-fn diagnostic_result(e : Json, origin : String) -> Json {
+fn diagnostic_result(e : Json, origin : String, level : String) -> Json {
   let result : Json = {
     "ruleId": property(e, "code"),
-    "level": "error",
+    "level": level,
     "message": { "text": property(e, "message") },
     "properties": e,
   }
@@ -260,8 +272,13 @@ async fn render_report(data : Json, format : String, origin : String) -> String 
     Some(Array(items)) => items
     _ => []
   }
+  let warnings = match json_field(data, "warnings") {
+    Some(Array(items)) => items
+    _ => []
+  }
   // Schema errors can be reported before the data directory is accessed.
-  let origin = if errors.any(e => json_field(e, "source") is Some(_)) {
+  let origin = if errors.any(e => json_field(e, "source") is Some(_)) ||
+    warnings.any(e => json_field(e, "source") is Some(_)) {
     diagnostic_origin(origin)
   } else {
     origin
@@ -269,8 +286,14 @@ async fn render_report(data : Json, format : String, origin : String) -> String 
   let count = json_field(data, "error_count").unwrap_or(
     @json.to_json(errors.length()),
   )
+  let warning_count = json_field(data, "warning_count").unwrap_or(
+    @json.to_json(warnings.length()),
+  )
   if format == "sarif" {
-    let results = errors.map(e => diagnostic_result(e, origin))
+    let results = errors.map(e => diagnostic_result(e, origin, "error"))
+    for warning in warnings {
+      results.push(diagnostic_result(warning, origin, "warning"))
+    }
     if count is Number(total, ..) && total > errors.length().to_double() {
       results.push({
         "ruleId": "moonfriction.truncated",
@@ -280,6 +303,11 @@ async fn render_report(data : Json, format : String, origin : String) -> String 
         },
       })
     }
+    let properties : Json = { "errorCount": count, "reported": errors.length() }
+    if !warnings.is_empty() && properties is Object(props) {
+      props["warningCount"] = warning_count
+      props["warningsReported"] = @json.to_json(warnings.length())
+    }
     return (
       {
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
@@ -288,7 +316,7 @@ async fn render_report(data : Json, format : String, origin : String) -> String 
           {
             "tool": { "driver": { "name": "MoonFriction" } },
             "results": Json::array(results),
-            "properties": { "errorCount": count, "reported": errors.length() },
+            "properties": properties,
           },
         ],
       } : Json).stringify()
@@ -301,12 +329,17 @@ async fn render_report(data : Json, format : String, origin : String) -> String 
   let lines = [
     "\{summary}  errors=\{count.stringify()}  shown=\{errors.length()}",
   ]
+  if !warnings.is_empty() {
+    lines.push(
+      "warnings=\{warning_count.stringify()}  warnings_shown=\{warnings.length()}",
+    )
+  }
   if json_field(data, "resources") is Some(Array(tables)) {
     for table in tables {
       lines.push(property(table, "name") + "  rows=" + property(table, "rows"))
     }
   }
-  for e in errors {
+  fn add_line(e : Json, prefix : String) -> Unit {
     let at = match json_field(e, "source") {
       Some(s) =>
         display_path(origin, property(s, "path")) +
@@ -326,6 +359,7 @@ async fn render_report(data : Json, format : String, origin : String) -> String 
     }
     let line = at +
       "  " +
+      prefix +
       property(e, "code") +
       "  " +
       property(e, "field") +
@@ -333,6 +367,12 @@ async fn render_report(data : Json, format : String, origin : String) -> String 
       property(e, "message")
     // Keep untrusted filenames and values on one terminal line.
     lines.push(Json::string(line).stringify())
+  }
+  for e in errors {
+    add_line(e, "")
+  }
+  for warning in warnings {
+    add_line(warning, "warning  ")
   }
   lines.join("\n")
 }

@@ -118,6 +118,7 @@ fn package_result(
   report : @core.PackageReport,
   render? : (@core.Diagnostic) -> Json,
   relationships? : Json,
+  warnings? : @core.ImportWarnings,
 ) -> String {
   let value : Json = {
     "ok": report.valid(),
@@ -130,6 +131,9 @@ fn package_result(
         ({ "name": t.name, "rows": t.rows.length() } : Json)
       }),
     ),
+  }
+  if warnings is Some(sample) && render is Some(show) {
+    attach_warnings(value, sample, (e, _) => show(e))
   }
   if relationships is Some(details) && value is Object(fields) {
     fields["relationships"] = details
@@ -286,7 +290,18 @@ pub fn schema_diff_json(old_text : String, new_text : String) -> String {
 ///|
 #export_name("inspect_data_package_json")
 pub fn inspect_data_package_json(text : String) -> String {
-  match @core.parse_data_package(text) {
+  inspect_package(text, @core.StrictV1)
+}
+
+///|
+#export_name("inspect_frictionless_package_json")
+pub fn inspect_frictionless_package_json(text : String) -> String {
+  inspect_package(text, @core.Frictionless5)
+}
+
+///|
+fn inspect_package(text : String, policy : @core.FieldPolicy) -> String {
+  match policy.parse_data_package(text) {
     Err(errors) =>
       ({ "ok": false, "errors": @json.to_json(errors) } : Json).stringify()
     Ok(descriptor) => {
@@ -337,7 +352,25 @@ pub fn validate_data_package_profiles_json(
   text : String,
   documents : String,
 ) -> String {
-  match @core.parse_data_package(text) {
+  validate_profiles(text, documents, @core.StrictV1)
+}
+
+///|
+#export_name("validate_frictionless_profiles_json")
+pub fn validate_frictionless_profiles_json(
+  text : String,
+  documents : String,
+) -> String {
+  validate_profiles(text, documents, @core.Frictionless5)
+}
+
+///|
+fn validate_profiles(
+  text : String,
+  documents : String,
+  policy : @core.FieldPolicy,
+) -> String {
+  match policy.parse_data_package(text) {
     Err(errors) =>
       ({ "ok": false, "errors": @json.to_json(errors) } : Json).stringify()
     Ok(descriptor) => {
@@ -411,9 +444,11 @@ pub fn validate_resolved_tables(
   } else {
     None
   }
+  let warnings = @core.ImportWarnings::new()
   let report = @core.validate_mixed_package(
     parsed,
     sources,
+    warnings~,
     on_source=(name, row, file, first, last) => {
       spans[(name, row)] = (file, first, last)
     },
@@ -423,7 +458,7 @@ pub fn validate_resolved_tables(
   fn location(span : (String, Int32, Int32)) -> Json {
     { "path": span.0, "startLine": span.1, "endLine": span.2 }
   }
-  package_result(report, relationships?=details, render=e => {
+  package_result(report, relationships?=details, warnings~, render=e => {
     let result = @json.to_json(e)
     if result is Object(fields) {
       if (e.row > 0 || e.code == "csv" || e.code == "header") &&
@@ -448,7 +483,41 @@ pub fn validate_profiled_tables_json(
   references : String,
   inputs : String,
 ) -> String {
-  let parsed = resolved_descriptor(descriptor, documents, references)
+  validate_with_policy(
+    descriptor,
+    documents,
+    references,
+    inputs,
+    @core.StrictV1,
+  )
+}
+
+///|
+#export_name("validate_frictionless_tables_json")
+pub fn validate_frictionless_tables_json(
+  descriptor : String,
+  documents : String,
+  references : String,
+  inputs : String,
+) -> String {
+  validate_with_policy(
+    descriptor,
+    documents,
+    references,
+    inputs,
+    @core.Frictionless5,
+  )
+}
+
+///|
+fn validate_with_policy(
+  descriptor : String,
+  documents : String,
+  references : String,
+  inputs : String,
+  policy : @core.FieldPolicy,
+) -> String {
+  let parsed = resolved_descriptor(descriptor, documents, references, policy~)
   if inputs == "" {
     match parsed {
       Ok(_) => "{\"ok\":true}"
@@ -465,6 +534,7 @@ fn resolved_descriptor(
   descriptor : String,
   documents : String,
   references : String,
+  policy~ : @core.FieldPolicy = @core.StrictV1,
 ) -> Result[@core.Descriptor, Array[@core.Diagnostic]] {
   guard descriptor_envelope(documents) is Object(profile_schemas) &&
     descriptor_envelope(references) is Object(resolved_documents) else {
@@ -478,7 +548,7 @@ fn resolved_descriptor(
       },
     ])
   }
-  @core.parse_profiled_mixed_descriptor(
+  policy.parse_profiled_mixed_descriptor(
     descriptor, profile_schemas, resolved_documents,
   )
 }

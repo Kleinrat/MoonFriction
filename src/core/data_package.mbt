@@ -205,6 +205,7 @@ fn check_tabular_profile(
   resource : Json,
   name : String,
   package_is_tabular : Bool,
+  policy : FieldPolicy,
   errors : Array[Diagnostic],
 ) -> Unit {
   if !(prop(resource, "profile") is String("tabular-data-resource")) {
@@ -219,7 +220,7 @@ fn check_tabular_profile(
   }
   match prop(resource, "schema") {
     Object(_) as schema =>
-      parse_schema_value(schema, name, true, errors) |> ignore
+      parse_schema_value(schema, name, true, errors, policy) |> ignore
     String(_) => () // The general locator check and the caller handle references.
     Null =>
       errors.push(
@@ -251,6 +252,15 @@ fn check_tabular_profile(
 ///|
 /// Parse the general v1 descriptor and classify each locator without loading it.
 pub fn parse_data_package(
+  text : String,
+) -> Result[DataPackage, Array[Diagnostic]] {
+  FieldPolicy::StrictV1.parse_data_package(text)
+}
+
+///|
+/// Apply the caller's field policy during parsing, including bounds and enums.
+pub fn FieldPolicy::parse_data_package(
+  self : FieldPolicy,
   text : String,
 ) -> Result[DataPackage, Array[Diagnostic]] {
   let original = parse_descriptor_document(text) catch {
@@ -340,7 +350,7 @@ pub fn parse_data_package(
         issue("descriptor", name, 0, "bytes", "Expected a nonnegative integer"),
       )
     }
-    check_tabular_profile(item, name, package_is_tabular, errors)
+    check_tabular_profile(item, name, package_is_tabular, self, errors)
     match data_location(fields) {
       Ok(location) => resources.push({ name, location, metadata: item, })
       Err(message) =>

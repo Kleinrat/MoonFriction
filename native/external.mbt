@@ -332,7 +332,7 @@ async fn external_validation(
         )
         guard json_field(result, "complete") is Some(True) &&
           json_field(result, "rows") is Some(Number(count, ..)) else {
-          return result
+          return @api.with_disk_warnings(result, plan, paths)
         }
         ensure(
           count >= 0.0 && count + rows.to_double() <= 2147483647.0,
@@ -347,5 +347,6 @@ async fn external_validation(
     let stats = sort.finish(findings)
     (stats, journal.writer.finish())
   }
-  findings.report(scanned, stats, run, flags.jsonl)
+  let result = findings.report(scanned, stats, run, flags.jsonl)
+  @api.with_disk_warnings(result, plan, findings.paths)
 }

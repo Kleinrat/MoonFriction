@@ -129,19 +129,19 @@ pub fn trace_disk_relation(Int32, Int32, Bool, Int32, Bool) -> Int32
 
 pub fn validate_foreign_key(Table, Array[String], Table, Array[String]) -> Array[Diagnostic]
 
-pub fn validate_json_package(Descriptor, Array[JsonInputTable]) -> PackageReport
+pub fn validate_json_package(Descriptor, Array[JsonInputTable], warnings? : ImportWarnings) -> PackageReport
 
-pub fn validate_json_table(String, Array[Field], JsonInputTable, missing_values? : Array[String], row_rules? : Array[RowRule]) -> TableReport
+pub fn validate_json_table(String, Array[Field], JsonInputTable, missing_values? : Array[String], row_rules? : Array[RowRule], warnings? : ImportWarnings) -> TableReport
 
-pub fn validate_mixed_package(Descriptor, Array[TabularResourceInput], on_source? : (String, Int32, String, Int32, Int32) -> Unit, on_duplicate? : (String, Int32, Int32) -> Unit, on_relationships? : (ValidationPlan, RelationshipWork) -> Unit) -> PackageReport
+pub fn validate_mixed_package(Descriptor, Array[TabularResourceInput], warnings? : ImportWarnings, on_source? : (String, Int32, String, Int32, Int32) -> Unit, on_duplicate? : (String, Int32, Int32) -> Unit, on_relationships? : (ValidationPlan, RelationshipWork) -> Unit) -> PackageReport
 
-pub fn validate_package(Descriptor, Array[InputTable]) -> PackageReport
+pub fn validate_package(Descriptor, Array[InputTable], warnings? : ImportWarnings) -> PackageReport
 
 pub fn validate_primary_key(Table, Array[String], on_duplicate? : (String, Int32, Int32) -> Unit) -> Array[Diagnostic]
 
-pub fn validate_table(String, Array[Field], Array[String], Array[Array[String]], missing_values? : Array[String], row_rules? : Array[RowRule]) -> TableReport
+pub fn validate_table(String, Array[Field], Array[String], Array[Array[String]], missing_values? : Array[String], row_rules? : Array[RowRule], warnings? : ImportWarnings) -> TableReport
 
-pub fn validate_table_schema(String, TableSchema, Array[String], Array[Array[String]], missing_values? : Array[String]?) -> TableReport
+pub fn validate_table_schema(String, TableSchema, Array[String], Array[Array[String]], missing_values? : Array[String]?, warnings? : ImportWarnings) -> TableReport
 
 pub fn verify_csv_manifest(ManifestSnapshot, ManifestSnapshot) -> Result[ManifestVerification, String]
 
@@ -721,6 +721,7 @@ pub(all) struct ExternalLocation {
 pub struct ExternalPlan {
   resources : Array[Resource]
   rules : Array[ExternalRule]
+  warnings : ImportWarnings
   // private fields
 }
 pub fn ExternalPlan::feed(Self, Int32, Array[String], Array[String], ExternalLocation, (String) -> Unit, (Int32, Diagnostic) -> Unit) -> Unit
@@ -768,6 +769,16 @@ pub struct FieldPattern {
   source : String
   matcher : @string.Regex
 }
+
+pub(all) enum FieldPolicy {
+  StrictV1
+  Frictionless5
+}
+pub fn FieldPolicy::parse_data_package(Self, String) -> Result[DataPackage, Array[Diagnostic]]
+pub fn FieldPolicy::parse_descriptor(Self, String) -> Result[Descriptor, Array[Diagnostic]]
+pub fn FieldPolicy::parse_mixed_descriptor(Self, String) -> Result[Descriptor, Array[Diagnostic]]
+pub fn FieldPolicy::parse_profiled_mixed_descriptor(Self, String, Map[String, @json.Json], Map[String, @json.Json]) -> Result[Descriptor, Array[Diagnostic]]
+pub fn FieldPolicy::parse_table_schema(Self, String) -> Result[TableSchema, Array[Diagnostic]]
 
 #derive(Eq, @debug.Debug)
 pub(all) enum FieldType {
@@ -844,6 +855,11 @@ pub(all) struct ImpactSummary {
   regressions : Array[ImpactExample]
   recoveries : Array[ImpactExample]
 }
+
+type ImportWarnings
+pub fn ImportWarnings::count(Self) -> Int64
+pub fn ImportWarnings::examples(Self) -> Array[(Diagnostic, ExternalLocation?)]
+pub fn ImportWarnings::new() -> Self
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct IndexHeader {
@@ -1389,8 +1405,8 @@ pub(all) struct TableSchema {
   foreign_keys : Array[ForeignKey]
   row_rules : Array[RowRule]
 }
-pub fn TableSchema::validate(Self, String, Array[String], Array[Array[String]], missing_values? : Array[String]?) -> TableReport
-pub fn TableSchema::validate_json(Self, String, JsonInputTable) -> TableReport
+pub fn TableSchema::validate(Self, String, Array[String], Array[Array[String]], missing_values? : Array[String]?, warnings? : ImportWarnings) -> TableReport
+pub fn TableSchema::validate_json(Self, String, JsonInputTable, warnings? : ImportWarnings) -> TableReport
 
 pub struct TabularCsvSettings {
   dialect : CsvDialect

@@ -144,6 +144,7 @@ RELEASE_CASES = {
     "0.44.9": CASES_0447,
     "0.45.0": CASES_0447,
     "0.45.1": CASES_0447,
+    "0.45.2": CASES_0447,
 }
 CURRENT_CASES = CASES_0447.copy()
 
@@ -229,7 +230,7 @@ def exercise(work, version, cases, *, local=False, historical_sources=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--upgrade-from", metavar="VERSION", choices=RELEASE_CASES,
-                        help="Test frozen consumers from Mooncakes 0.28.0 through 0.45.1 (except Git-only 0.42.0)")
+                        help="Test frozen consumers from Mooncakes 0.28.0 through 0.45.2 (except Git-only 0.42.0)")
     parser.add_argument("--published", action="store_true",
                         help="Resolve the candidate version from Mooncakes instead of the checkout")
     args = parser.parse_args()

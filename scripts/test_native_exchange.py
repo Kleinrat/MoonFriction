@@ -279,7 +279,7 @@ def expected(opts, case, manifest, spans, records):
     return errors
 
 
-def run(opts, host, manifest, payload, records, protocol=None):
+def read_host(opts, host, manifest, payload, records, *, strict, protocol=None):
     commands = {
         "native": [opts.binary, "validate", manifest],
         "native-external": [opts.binary, "validate", manifest, "--external", "--memory-mib", "1"],
@@ -288,6 +288,8 @@ def run(opts, host, manifest, payload, records, protocol=None):
         "api": ["node", HERE / "exchange_api.mjs"],
         "baseline": ["node", opts.baseline_cli, "validate", manifest],
     }
+    if strict and host not in ("api", "baseline"):
+        commands[host].append("--strict")
     native = host.startswith("native")
     proc = subprocess.run(commands[host], input=payload if host == "api" else None, capture_output=True,
                           env={**os.environ, "PATH": ""} if native else None, timeout=30)
@@ -312,6 +314,14 @@ def run(opts, host, manifest, payload, records, protocol=None):
             check(result["error_count"] == len(errors), (host, result))
     if protocol is not None and code in ("csv", "descriptor") and host != "api":
         protocol[host] = dict(exit=proc.returncode, complete=result.get("complete"))
+    return result, errors
+
+
+def run(opts, host, manifest, payload, records, protocol=None):
+    # Keep the original five-path comparison and its replay on the strict
+    # policy of validate_mixed_json. Historical CLIs had no policy flags.
+    result, errors = read_host(opts, host, manifest, payload, records, strict=True, protocol=protocol)
+    check("warning_count" not in result and "warnings" not in result, (host, result))
     return errors
 
 
@@ -471,7 +481,11 @@ def replay(opts, root, report):
 
 
 def suite(opts, root):
+    defaults = dict(hosts=[host for host in HOSTS if host != "api"], packages=0,
+                    policy_differences=[], warnings=[])
     report = dict(profile="native-v1-exchange/1", readers=PINS, hosts=list(HOSTS),
+                  policy="The five paths use --strict or the strict JS API. default_cli repeats every input without policy flags.",
+                  default_cli=defaults,
                   scope="Local UTF-8 CSV, inline schemas and dialects. No remote, profile or non-CSV tests.",
                   sql="SQLite and DuckDB check composite keys on Python CSV rows. Python converts dates to ISO.",
                   protocol="CLI exit status and scan completeness are distinct. Null means the CLI omits complete.",
@@ -484,6 +498,25 @@ def suite(opts, root):
         digest.update(payload + b"\n")
         sql_packages += int(len(records) > 1)
         ref, wanted = verdict(opts, case, group, code, row, manifest, spans, records)
+        # All four default CLI paths accept a missing zone and must locate the
+        # warning. None of the other policy witnesses should change behavior.
+        expected = ref if name == "explicit-zone" else wanted
+        warnings = policy("datetime-no-zone", 1, spans) if name == "explicit-zone" else []
+        for host in defaults["hosts"]:
+            result, errors = read_host(opts, host, manifest, payload, records, strict=False)
+            check(errors == expected, (name, host, "default", errors, expected))
+            if warnings:
+                check(result["warning_count"] == len(result["warnings"]) == 1, (host, result))
+                warning, = result["warnings"]
+                check(warning["message"] and {k: warning[k] for k in warnings[0]} == warnings[0],
+                      (host, warning))
+            else:
+                check("warning_count" not in result and "warnings" not in result, (host, result))
+        defaults["packages"] += 1
+        if expected != ref:
+            defaults["policy_differences"].append(name)
+        if warnings:
+            defaults["warnings"].append(dict(case=name, diagnostics=warnings))
         protocol = {}
         for host in HOSTS:
             observed = run(opts, host, manifest, payload, records, protocol)

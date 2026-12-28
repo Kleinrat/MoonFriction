@@ -415,8 +415,7 @@ fn normalize_iso_datetime(
   raw : String,
   missing_zone : MissingDatetimeZone,
 ) -> Result[String, String] {
-  if raw.length() < (if missing_zone is RequireZone { 20 } else { 19 }) ||
-    !expect_char(raw, 10, 'T') {
+  if raw.length() < 19 || !expect_char(raw, 10, 'T') {
     return Err(
       if missing_zone is RequireZone {
         "Expected datetime as YYYY-MM-DDThh:mm:ssZ or ±HH:MM"
@@ -433,6 +432,11 @@ fn normalize_iso_datetime(
     parse_time_at(raw, 11, allow_leap_second=true) {
     Ok(value) => value
     Err(message) => return Err(message)
+  }
+  if time_end == raw.length() && missing_zone is RequireZone && second != 60 {
+    return Err(
+      "Missing datetime zone. Strict validation requires Z or a numeric offset",
+    )
   }
   if time_end == raw.length() && missing_zone is KeepLocal {
     if second == 60 {
@@ -589,9 +593,9 @@ fn canonical_time_parts(
 }
 
 ///|
-// Only "any" can yield both kinds of datetime. A literal %%z is text.
+// Both "any" and the Frictionless 5 ISO reader can yield either key. A literal %%z is text.
 fn datetime_key_matches_format(format : String, value : String) -> Bool {
-  if format == "any" {
+  if format == "any" || format == LocalIso {
     return true
   }
   let zoned = format == "default" ||

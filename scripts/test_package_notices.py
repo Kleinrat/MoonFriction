@@ -87,8 +87,11 @@ def check_bundle(archive, kind):
         for name in DOCS:
             document(z.read(base + name), name)
         same(z.read(base + "LICENSE"), "LICENSE")
+        for sample in ("datapackage.json", "events.csv"):
+            name = "examples/frictionless-import/" + sample
+            same(z.read(base + name), name)
         if kind.startswith("native-"):
-            for name in CORE + ["third_party/simdutf-LICENSE"]:
+            for name in CORE + ["third_party/simdutf-LICENSE", "third_party/frictionless-LICENSE"]:
                 same(z.read(base + "notices/" + Path(name).name), name)
             for target, name in (("Unicode", UNICODE), ("Go", "third_party/go-LICENSE"),
                                  ("moonbit-community-NyaCSV", APACHE), ("moonbitstack-moonschema", APACHE)):
@@ -98,7 +101,7 @@ def check_bundle(archive, kind):
                 check(sha256(raw).hexdigest() == "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4", dep)
             document(z.read(base + "examples/pair-audit/README.md"), "examples/pair-audit/README.md")
             return
-        for name in [UNICODE, APACHE, "examples/openflights/DATA-LICENSE"]:
+        for name in [UNICODE, APACHE, "third_party/frictionless-LICENSE", "examples/openflights/DATA-LICENSE"]:
             same(z.read(base + name), name)
         for name in CORE:
             target = "third_party/" + Path(name).name if kind == "windows-x64" else name
@@ -106,8 +109,7 @@ def check_bundle(archive, kind):
         if kind != "source":
             same(z.read(base + "third_party/moonschema-LICENSE"), APACHE)
         else:
-            for name in ["action/NOTICE.md", "third_party/go-LICENSE", "third_party/simdutf-LICENSE",
-                         "third_party/frictionless-LICENSE", *WASM]:
+            for name in ["action/NOTICE.md", "third_party/go-LICENSE", "third_party/simdutf-LICENSE", *WASM]:
                 same(z.read(name), name)
         if kind == "windows-x64":
             license_text = z.read(base + "runtime/LICENSE")

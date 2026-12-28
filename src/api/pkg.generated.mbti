@@ -35,6 +35,8 @@ pub fn diagnosis_balance(String, Int32, Int32, Int32, Int32, Int32, Int32, Int32
 
 pub fn disk_plan_info(DiskPlan) -> String
 
+pub fn disk_plan_warnings(DiskPlan, String) -> String
+
 pub fn feed_code_audit(Result[@core.CodeAudit, String], Int32, String, String, Int32, Int32) -> String
 
 pub fn finish_code_audit(Result[@core.CodeAudit, String]) -> String
@@ -48,6 +50,8 @@ pub fn flush_disk_run(@core.ExternalRun, (String) -> Unit) -> Unit
 pub fn infer_json(String) -> String
 
 pub fn inspect_data_package_json(String) -> String
+
+pub fn inspect_frictionless_package_json(String) -> String
 
 pub fn inspect_json(String) -> String
 
@@ -106,6 +110,8 @@ pub fn open_disk_csv(DiskPlan, Int32, Int32, Int32, String, Int32, (String) -> U
 pub fn open_disk_plan(String) -> DiskPlan
 
 pub fn open_external_part(@core.ExternalPlan, Int32, Int32, Int32, String, Int32, (String) -> Unit, (Int32, @core.Diagnostic, Int32, Int32) -> Unit) -> CsvSession
+
+pub fn open_frictionless_disk_plan(String) -> DiskPlan
 
 pub fn open_group_count_csv(String, String) -> CsvSession
 
@@ -179,6 +185,10 @@ pub fn trace_disk_relation(Int32, Int32, Bool, Int32, Bool) -> Int32
 
 pub fn validate_data_package_profiles_json(String, String) -> String
 
+pub fn validate_frictionless_profiles_json(String, String) -> String
+
+pub fn validate_frictionless_tables_json(String, String, String, String) -> String
+
 pub fn validate_json(String) -> String
 
 pub fn validate_json_files(String, String) -> String
@@ -194,6 +204,8 @@ pub fn validate_resolved_tables(@core.Descriptor, Array[@core.TabularResourceInp
 pub fn verify_csv_manifest_json(String, String) -> String
 
 pub fn verify_shard_proof(String, String, String, String, (String) -> String) -> Bool
+
+pub fn with_disk_warnings(@json.Json, @core.ExternalPlan, Array[String]) -> @json.Json
 
 pub fn write_reconcile_csv_sarif(LookupCsv, LookupCsv, String, String, Bool, String, String, (String) -> Unit) -> String
 

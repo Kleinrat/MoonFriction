@@ -50,7 +50,7 @@ work/interop-env/bin/python scripts/test_calendar_combinations.py --binary "$BIN
 
 `format: "any"` 的 `time` 允许 1 至 12 点加 `am` 或 `pm`，忽略标记的大小写。可指定分钟、秒和 1 至 6 位小数秒。例子包括 `3:00 am`、`3PM` 和 `12:01:02.5 pm`。这些时间没有时区，`3:00 am` 匹配 `03:00:00`，不会匹配 `03:00:00Z`。带偏移的 ISO 时钟仍用原有规则比较。
 
-这两项只扩展各自的 `any` 入口。Frictionless 5.21.0 也会读取 `11st May 2024` 和 `0 am`，这里保留后缀与小时的检查。0.45.2 的 `datetime any` 同样会将 `10th Jan 1969 9 am` 读成无时区的日期时间。默认日期时间仍要求时区。参见[字段读值对照](UPSTREAM-V1.md)。
+这两项只扩展各自的 `any` 入口。Frictionless 5.21.0 也会读取 `11st May 2024` 和 `0 am`，这里保留后缀与小时的检查。0.45.2 的 `datetime any` 同样会将 `10th Jan 1969 9 am` 读成无时区的日期时间。0.45.3 的校验命令在默认 `datetime` 格式下也可保留无时区的 ISO 值，并附上告警。用 `--strict` 可恢复原来的时区要求。参见[字段读值对照](UPSTREAM-V1.md)。
 
 ## 按条款查证据
 
@@ -66,9 +66,9 @@ work/interop-env/bin/python scripts/test_calendar_combinations.py --binary "$BIN
 
 ## 七个保留差异
 
-这里列出这批样本已复核的差异。其余限制包括日期推断、数值扩展、远程加载和自定义 profile，见[兼容性记录](COMPATIBILITY.md)。这些实验没有覆盖 v1 的所有输入。
+这里保留严格读取时的七个差异样本。0.45.3 的原生和 Node 校验命令默认接受下表第二项并给出告警，与参考端仍有六项接受或拒绝的差异。[两种读法的对照](NATIVE-VALIDATION.md#复核一致性与历史失败)覆盖这一组数据包，与[214 条上游字段输入](UPSTREAM-V1.md)分开统计。其余限制包括日期推断、数值扩展、远程加载和自定义 profile，见[兼容性记录](COMPATIBILITY.md)。这些实验没有覆盖 v1 的所有输入。
 
-| 输入 | Frictionless 5.21.0 | MoonFriction | 依据 |
+| 输入 | Frictionless 5.21.0 | MoonFriction 严格读取 | 依据 |
 | --- | --- | --- | --- |
 | 默认日期 `2024-1-1` | 接受 | 拒绝 | v1 要求默认日期为 `YYYY-MM-DD` |
 | 默认日期时间 `2024-01-01T12:00:00` | 接受 | 拒绝 | v1 默认格式要求 UTC，示例没有时区 |
@@ -80,9 +80,9 @@ work/interop-env/bin/python scripts/test_calendar_combinations.py --binary "$BIN
 
 ## 处理这七种输入
 
-先按默认设置检查。只有确定数据提供方的意图后，再选择对应的操作。它们不改变上面的默认结果。
+先按默认设置检查，查看告警和错误。若仅允许带时区的默认格式日期时间，可用 `--strict` 核对。只有确定数据提供方的意图后，再选择对应的操作。
 
-- 前四项按列选择[日期时间约定](TEMPORAL-POLICY.md)。缺时区时须有明确 UTC 约定，月日顺序须由数据提供方确认。
+- 前四项按列选择[日期时间约定](TEMPORAL-POLICY.md)。只有明确约定 UTC 时才能为无时区值补上 UTC，月日顺序须由数据提供方确认。
 - 两类引号问题可用 `node scripts/cli.mjs csv normalize raw.csv clean.csv --recover-quotes`。只适用于默认方言。闭引号后的文字并入当前字段，未闭合字段一直读到文件尾，可能把多行合成一条记录。输出保存在新文件，核对 `needsReview`、总数 `repairCount` 和 `repairs` 中前 20 处记录的起止物理行、字段序号与原因，编号从 1 开始。逐条核实并复核行数后再导入。列宽错误或未加引号字段中间的引号仍会失败。
 - [v1 相对路径](https://specs.frictionlessdata.io/data-resource/#url-or-path)与[新版路径限制](https://datapackage.org/standard/glossary/)有别。只在信任该本地文件时用 `node scripts/cli.mjs validate datapackage.json --bind-hidden .hidden/data.csv`。每个隐藏目录中的文件分别授权一次，包括外部 schema 和 dialect。仅限本地校验，拒绝未匹配的授权、目录穿越和指向包外的符号链接。不能与远程、profile 映射或导出组合。MoonBit 的 `bind_hidden_files` 生成临时映射，调用方仍须检查真实文件路径，不能持久化虚拟描述符。
 
@@ -90,7 +90,7 @@ work/interop-env/bin/python scripts/test_calendar_combinations.py --binary "$BIN
 
 ## 复跑独立工具和旧版
 
-在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.2/.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，执行前两行后运行 `work/interop-env/bin/python scripts/interop_matrix.py --reference`。
+在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.3/.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，执行前两行后运行 `work/interop-env/bin/python scripts/interop_matrix.py --reference`。
 
 ```sh
 python3.12 -m venv work/interop-env

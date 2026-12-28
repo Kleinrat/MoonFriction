@@ -1,6 +1,6 @@
 # 用单个程序检查数据包
 
-解压 [原生 ZIP](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.45.2)，进入含有 `examples` 的目录。Windows PowerShell 把 `./moonfriction` 换成 `.\moonfriction.exe`。这几条命令不需要 Node、Python 或联网。
+解压 [原生 ZIP](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.45.3)，进入含有 `examples` 的目录。Windows PowerShell 把 `./moonfriction` 换成 `.\moonfriction.exe`。这几条命令不需要 Node、Python 或联网。
 
 ```sh
 ./moonfriction replay
@@ -18,9 +18,22 @@
 - `validate-schema` 适合单个 CSV，可传 `--dialect dialect.json`。自引用能在表内处理。若外键需要另一张表，报告 `foreign-key-scope`，请把两张表写入同一个包再执行 `validate`。
 - `infer` 使用默认 UTF-8 CSV，前 100 条记录用于推断，扫描至文件末尾检查语法与列数。单条记录按 Unicode 标量计数，上限 1 Mi，样本最多 4 Mi 个 UTF-16 码元，表头最多 4,096 列。`--schema-only` 只写出规则对象。先复核编号前导零、金额精度、主键和必填约束，再把规则作为长期契约。
 
+## 检查无时区时间和独立几何对象
+
+```sh
+./moonfriction validate examples/frictionless-import/datapackage.json --format text
+./moonfriction validate examples/frictionless-import/datapackage.json --external --strict
+```
+
+第一条通过并指出 `events.csv` 第 2 行的两个字段。`datetime-no-zone` 表示按原文保留了没有时区的日期时间。`topojson-fragment` 表示独立几何对象通过了结构检查，缺少弧表，无法验证弧引用。第二条将这两个值判为类型错误，退出 1。去掉 `--strict` 后，外存模式与内存模式同样可以读取这条记录。
+
+`validate` 和 `validate-schema` 都支持 `--strict`。`--compat-frictionless` 与默认读法等效，不能与 `--strict` 并用。两种读法都保留显式字段约定，都会拒绝无效日期和损坏的完整拓扑。[逐项说明与字段对照](UPSTREAM-V1.md)
+
 ## 读懂结果和文件位置
 
 两种校验命令默认输出 JSON，也可选 `--format text` 或 `--format sarif`。自动化先看退出码。0 表示通过，1 表示发现校验问题，2 表示未完成，此时从标准错误流读取 JSON。`--max-errors N` 限制展示数量，默认 100，接受 0 到 10,000。设为零仍计算 `error_count`，SARIF 在省略诊断时附加 `moonfriction.truncated` 提示。
+
+有告警时，JSON 的 `warning_count` 表示告警总数，`warnings` 最多列出 100 条。无告警时省略这两个字段。告警不占用 `--max-errors` 的错误名额，不改变退出码，SARIF 中对应 `level: warning`。即使出现告警，也要检查错误和退出码。
 
 数据包、表结构或方言文档的 JSON 语法错误、重复成员名、外置规则类型错误都返回 1，在标准输出给出诊断。缺文件或解码失败返回 2。另作配置的 `--profile-schemas` 文件若语法错误或根值不是对象，返回 2，重复成员名返回 1。[外部文件对照脚本](../scripts/test_native_validation.py)可加 `--compare-node` 复核。
 
@@ -97,7 +110,7 @@ python3 scripts/test_native_journal.py --binary "$BIN"
 
 ## 复核一致性与历史失败
 
-[差分记录](benchmarks/native-exchange.json)涵盖 22 个合法包、24 个单项错误包和 7 个[保留差异](INTEROP.md#七个保留差异)。[脚本](../scripts/test_native_exchange.py)对比原生与 Node 两端的内存和外存模式，以及 MoonBit API 的 JS 导出。样本限本地 UTF-8 CSV、内嵌 schema 和方言。参考端用 Python 3.12 和 Frictionless 5.21.0，其中 6 个包还用 SQLite 和 DuckDB 复核组合键。
+[差分记录](benchmarks/native-exchange.json)涵盖 22 个合法包、24 个单项错误包和 7 个[策略反例](INTEROP.md#七个保留差异)。[脚本](../scripts/test_native_exchange.py)对照五条严格校验路径，包括原生和 Node 的内存与外存命令（均加 `--strict`），以及 MoonBit API 的 JS 导出。四个命令行入口还会按默认设置重跑全部 53 个包，结果见 `default_cli`。默认读取对无时区 ISO 日期时间给出 `datetime-no-zone` 告警，接受结果与参考工具一致，仍有六项策略差异。样本限本地 UTF-8 CSV、内嵌 schema 和方言。参考端用 Python 3.12 和 Frictionless 5.21.0，其中 6 个包还用 SQLite 和 DuckDB 复核组合键。
 
 在源码根目录运行。先执行 `sh scripts/build.sh`，准备 Node.js 24，并将 `BIN` 设为原生程序路径。以下命令共用一个 Python 环境。
 

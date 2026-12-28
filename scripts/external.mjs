@@ -2,22 +2,29 @@ import {createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {SpillStore} from './spill.mjs';
-import {open_disk_plan, disk_plan_info, open_disk_csv, push_csv_chunk, finish_csv_stream,
+import {open_disk_plan, open_frictionless_disk_plan, disk_plan_info, disk_plan_warnings, open_disk_csv, push_csv_chunk, finish_csv_stream,
   new_disk_cursor, scan_disk_line} from '../_build/js/release/build/src/api/api.js';
 
 export function externalOptions(args) {
   const values = new Map();
-  for (let i = 0; i < args.length; i += 2) {
+  let compatFrictionless;
+  for (let i = 0; i < args.length;) {
+    if (args[i] === '--strict' || args[i] === '--compat-frictionless') {
+      if (compatFrictionless !== undefined) throw Error('Repeated or conflicting field policy');
+      compatFrictionless = args[i++] === '--compat-frictionless';
+      continue;
+    }
     if (!['--memory-mib','--temp-dir','--max-errors'].includes(args[i]) || !args[i+1] ||
         args[i+1].startsWith('--') || values.has(args[i])) throw Error('Invalid external validation options');
     values.set(args[i], args[i+1]);
+    i += 2;
   }
   function integer(flag, fallback, min, max) {
     const raw = values.get(flag) ?? String(fallback);
     if (!/^\d+$/.test(raw) || +raw < min || +raw > max) throw Error('Invalid ' + flag);
     return +raw;
   }
-  return {budget: integer('--memory-mib', 4, 1, 256) * 1048576,
+  return {compatFrictionless: compatFrictionless ?? true, budget: integer('--memory-mib', 4, 1, 256) * 1048576,
     limit: integer('--max-errors', 100, 0, 1000000), parent: values.get('--temp-dir') ?? tmpdir()};
 }
 
@@ -49,12 +56,13 @@ function diagnostics(rules, limit) {
   };
 }
 
-export async function validateExternal(prepared, {budget,limit,parent}, containedFile) {
+export async function validateExternal(prepared, {budget,limit,parent,compatFrictionless = true}, containedFile) {
   const {manifest, base, descriptor, text} = prepared;
-  const plan = open_disk_plan(text);
+  const plan = compatFrictionless ? open_frictionless_disk_plan(text) : open_disk_plan(text);
   const info = JSON.parse(disk_plan_info(plan));
   if (!info.ok) return {...info,complete:false};
   const paths = [];
+  const warnings = () => JSON.parse(disk_plan_warnings(plan, JSON.stringify(paths)));
   const scanned = [];
   const findings = diagnostics(info.rules, limit);
   const store = new SpillStore(parent, budget);
@@ -89,7 +97,7 @@ export async function validateExternal(prepared, {budget,limit,parent}, containe
             if (e.row > 0) e.row += rows;
             if (e.source) e.source.path = relative;
           }
-          return part;
+          return {...part, ...warnings()};
         }
         rows += part.rows;
         if (rows > 2147483647) throw Error('Too many logical rows in resource ' + resource.name);
@@ -112,7 +120,7 @@ export async function validateExternal(prepared, {budget,limit,parent}, containe
       findings.add(id, e);
     }
     store.finish(line => scan_disk_line(cursor, line, keyError));
-    return {...findings.finish(), resources:scanned, stats:store.stats};
+    return {...findings.finish(), ...warnings(), resources:scanned, stats:store.stats};
   } finally {
     process.removeListener('SIGTERM', terminate);
     process.removeListener('SIGINT', interrupt);

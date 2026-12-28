@@ -363,9 +363,11 @@ pub fn validate_table(
   rows : Array[Array[String]],
   missing_values~ : Array[String] = [""],
   row_rules~ : Array[RowRule] = [],
+  warnings? : ImportWarnings,
 ) -> TableReport {
   let errors : Array[Diagnostic] = []
   let output : Array[Array[Cell]] = []
+  let collect = if observes_imports(fields) { warnings } else { None }
   check_field_definitions(name, fields, errors)
   let bound = bind_row_rules(name, fields, row_rules, errors)
   if header != fields.map(f => f.name) {
@@ -385,8 +387,9 @@ pub fn validate_table(
       )
       continue
     }
+    let warn = collect.map(w => w.for_row(name, number))
     for column, f in fields {
-      let cell = match cast_field_text(row[column], f, missing_values) {
+      let cell = match cast_field_text(row[column], f, missing_values, warn?) {
         Ok(value) => value
         Err(message) => {
           errors.push(issue("type", name, number, f.name, message))

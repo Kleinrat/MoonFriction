@@ -20,6 +20,8 @@ struct Projection {
 pub struct ExternalPlan {
   resources : Array[Resource]
   rules : Array[ExternalRule]
+  warnings : ImportWarnings
+  priv observed : Array[Bool]
   priv projections : Array[Array[Projection]]
   priv row_rules : Array[Array[BoundRowRule]]
 }
@@ -128,7 +130,14 @@ pub fn ExternalPlan::new(
     }
   }
   if errors.is_empty() {
-    Ok({ resources, rules, projections, row_rules, })
+    Ok({
+      resources,
+      rules,
+      projections,
+      row_rules,
+      warnings: ImportWarnings::new(),
+      observed: resources.map(r => observes_imports(r.fields)),
+    })
   } else {
     Err(errors)
   }
@@ -191,6 +200,7 @@ fn cast_projection_row(
   missing : Array[String],
   row : Int32,
   diagnose : (Diagnostic) -> Unit,
+  warn? : (Field) -> Unit,
 ) -> Array[Cell]? {
   if values.length() != r.fields.length() {
     diagnose(
@@ -201,7 +211,7 @@ fn cast_projection_row(
   let cells = []
   let errors = []
   for col, f in r.fields {
-    match cast_field_text(values[col], f, missing) {
+    match cast_field_text(values[col], f, missing, warn?) {
       Err(message) => {
         errors.push(issue("type", r.name, row, f.name, message))
         cells.push(Missing)
@@ -305,9 +315,20 @@ pub fn ExternalPlan::feed(
     return
   }
   let r = self.resources[table]
-  guard cast_projection_row(r, self.row_rules[table], values, missing, row, e => {
-      diagnose(-1, e)
-    })
+  let warn = if self.observed[table] {
+    Some(self.warnings.for_row(r.name, row, location~))
+  } else {
+    None
+  }
+  guard cast_projection_row(
+      r,
+      self.row_rules[table],
+      values,
+      missing,
+      row,
+      e => diagnose(-1, e),
+      warn?,
+    )
     is Some(cells) else {
     return
   }

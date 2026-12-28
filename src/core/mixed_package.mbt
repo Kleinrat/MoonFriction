@@ -365,6 +365,7 @@ fn json_table_from_parts(
 pub fn validate_mixed_package(
   descriptor : Descriptor,
   inputs : Array[TabularResourceInput],
+  warnings? : ImportWarnings,
   on_source? : (String, Int32, String, Int32, Int32) -> Unit,
   on_duplicate? : (String, Int32, Int32) -> Unit,
   on_relationships? : (ValidationPlan, RelationshipWork) -> Unit,
@@ -427,6 +428,7 @@ pub fn validate_mixed_package(
               t,
               missing_values=resource.missing_values,
               row_rules=resource.row_rules,
+              warnings?,
             )
           Err(message) => failure("input", message)
         }
@@ -456,6 +458,7 @@ pub fn validate_mixed_package(
               t.rows,
               missing_values=settings.missing_values(resource.missing_values),
               row_rules=resource.row_rules,
+              warnings?,
             )
           Err(error) => { table, errors: [error], }
         }

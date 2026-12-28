@@ -24,6 +24,8 @@ REQUIRED = {
     "third_party/emscripten-LICENSE", "third_party/musl-COPYRIGHT",
     "scripts/test_import_workflows.py", "scripts/test_index_field_migration.py",
     "scripts/package_notices.py", "scripts/test_package_notices.py",
+    "examples/frictionless-import/datapackage.json", "examples/frictionless-import/events.csv",
+    "src/core/field_policy_wbtest.mbt", "src/core/topology_fragment_wbtest.mbt",
     "docs/UPSTREAM-V1.md", "docs/EMBEDDED-INDEX.md", "docs/MONITOR-REVISION.md",
     "examples/embedded-audit/moon.mod", "examples/embedded-audit/audit.mbt", "examples/embedded-audit/main/moon.pkg",
     "action.yml", "action/index.mjs", "action/bridge/bridge.mbt",

@@ -141,6 +141,93 @@ try{
  const generalDescriptor = {resources: [resource, {name:'inline', data:{items:[1]}},
    {name:'remote', path:'https://example.org/part'}]};
  const generic = (...args) => spawnSync(process.execPath, ['scripts/cli.mjs', ...args], {encoding:'utf8'});
+ // Reading a local datetime or standalone geometry does not authorize export.
+ const compatFile = 'examples/frictionless-import/datapackage.json';
+ const compat = await loadBundle(compatFile);
+ assert.equal(compat.report.ok, true);
+ assert.equal(compat.report.warning_count, 2);
+ assert.deepEqual(compat.report.warnings.map(issue => issue.code).sort(),
+   ['datetime-no-zone', 'topojson-fragment']);
+ assert.deepEqual(await loadBundle(compatFile, {compatFrictionless:true}), compat);
+ const blocked = path.join(temp, 'blocked');
+ await assert.rejects(exportBundle(compat, blocked), /validation-only/);
+ for (const options of [{strict:true}, {compatFrictionless:false}, {exporting:true}, {analyze:true}]) {
+   const {report} = await loadBundle(compatFile, options);
+   assert.equal(report.ok, false);
+   assert.deepEqual(report.errors.map(issue => issue.code), ['type','type']);
+   assert.equal('warnings' in report, false);
+ }
+ await assert.rejects(loadBundle(compatFile, {strict:true, compatFrictionless:true}), /Conflicting/);
+ await assert.rejects(loadBundle(compatFile, {exporting:true, compatFrictionless:true}), /validation only/);
+ await assert.rejects(loadBundle(compatFile, {analyze:true, compatFrictionless:true}), /validation only/);
+ assert.equal(generic('export', compatFile, blocked).status, 1);
+ const policyFlags = ['--strict', '--compat-frictionless'];
+ for (const flag of policyFlags) {
+   for (const [command, ...args] of [['inspect'], ['inspect-package'], ['export', blocked],
+       ['export-package', blocked], ['plan', '--analyze']]) {
+     assert.equal(generic(command, compatFile, ...args, flag).status, 2);
+   }
+   for (const command of ['validate', 'validate-external']) {
+     for (const second of policyFlags) assert.equal(generic(command, compatFile, flag, second).status, 2);
+   }
+ }
+ await assert.rejects(readFile(path.join(blocked, 'datapackage.json')), {code:'ENOENT'});
+
+ // An enum in a referenced schema can require compatibility even with no data.
+ const localFile = path.join(general, 'local.json');
+ const stamp = '2014-01-01T06:00:00';
+ const clock = {name:'t',type:'datetime'};
+ const events = {name:'events',path:'events.csv',schema:'clock.json'};
+ const profileSchemas = path.join(general, 'profiles.json');
+ await writeFile(profileSchemas, JSON.stringify({inventory:{type:'object',required:['title']}}));
+ await writeFile(localFile, JSON.stringify({profile:'inventory', title:'Events', resources:[events]}));
+ await writeFile(path.join(general,events.schema), JSON.stringify({fields:[{...clock,constraints:{enum:[stamp]}}]}));
+ await writeFile(path.join(general,events.path), 't\n');
+ const empty = await loadBundle(localFile, {profileSchemas});
+ assert.equal(empty.report.ok, true);
+ assert.equal(empty.validationOnly, true);
+ await assert.rejects(exportBundle(empty, blocked), /validation-only/);
+ assert.equal((await loadBundle(localFile, {strict:true, profileSchemas})).report.ok, false);
+ await writeFile(localFile, JSON.stringify({profile:'inventory', resources:[events]}));
+ assert.equal((await loadBundle(localFile, {profileSchemas})).report.errors[0].field, 'profile');
+
+ // Locations must name the granted file, including both sides of a duplicate.
+ const granted = '.incoming/events.csv';
+ await mkdir(path.join(general,'.incoming'));
+ await writeFile(path.join(general,granted), 't\n' + stamp + '\n' + stamp + '\n');
+ await writeFile(localFile, JSON.stringify({resources:[{
+   name:'events', path:granted, schema:{fields:[clock],primaryKey:'t'},
+ }]}));
+ const hidden = generic('validate', localFile, '--bind-hidden', granted);
+ assert.equal(hidden.status, 1, hidden.stderr);
+ const hiddenReport = JSON.parse(hidden.stdout);
+ const source = line => ({path:granted,startLine:line,endLine:line});
+ assert.deepEqual(hiddenReport.warnings.map(issue => issue.source), [source(2),source(3)]);
+ assert.deepEqual(hiddenReport.errors[0].source, source(3));
+ assert.deepEqual(hiddenReport.errors[0].firstOccurrence, source(2));
+
+ // The warning cap is independent of the error cap. Logical rows span parts,
+ // while the physical lines start again at the header of the second file.
+ await writeFile(localFile, JSON.stringify({resources:[{
+   name:'events', path:['first.csv','second.csv'], schema:{fields:[clock]},
+ }]}));
+ await writeFile(path.join(general,'first.csv'), 't\n' + stamp + 'Z\n' + stamp + '+01:00\n');
+ await writeFile(path.join(general,'second.csv'), 't\n' + (stamp + '\n').repeat(101) + 'bad\n');
+ for (const command of ['validate', 'validate-external']) {
+   const disk = command === 'validate-external';
+   const result = generic(command, localFile, ...(disk ? ['--max-errors','0'] : []));
+   assert.equal(result.status, 1, result.stderr);
+   const report = JSON.parse(result.stdout);
+   assert.equal(report.warning_count, 101);
+   assert.equal(report.warnings.length, 100);
+   assert.equal(report.errors.length, disk ? 0 : 1);
+   if (disk) assert.equal(report.error_count, 1);
+   for (const [index, issue] of report.warnings.entries()) {
+     assert.equal(issue.code, 'datetime-no-zone');
+     assert.equal(issue.row, index + 3);
+     assert.deepEqual(issue.source, {path:'second.csv',startLine:index + 2,endLine:index + 2});
+   }
+ }
  await writeFile(generalManifest, JSON.stringify(generalDescriptor));
  const exported = generic('export-package', generalManifest, generalDestination);
  assert.equal(exported.status, 0, exported.stderr);

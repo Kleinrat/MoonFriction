@@ -376,29 +376,45 @@ fn topology_line(
 ///|
 fn topology_geometry(
   value : Json,
-  arcs : Array[TopologyArc],
+  arcs : Array[TopologyArc]?,
   check_position : (Json) -> Bool,
   depth : Int32,
 ) -> Bool {
-  if depth <= 0 || !(value is Object(_)) {
+  guard depth > 0 && value is Object(fields) else { return false }
+  if fields.get("properties") is Some(v) && !(v is (Object(_) | Null)) {
     return false
   }
-  if value is Object(fields) &&
-    fields.get("properties") is Some(v) &&
-    !(v is (Object(_) | Null)) {
-    return false
+  let kind = prop(value, "type")
+  if arcs is None {
+    // A fragment must identify one geometry unambiguously. Never discard
+    // a topology's objects or transform to accept it as a geometry.
+    let point = kind is String("Point" | "MultiPoint")
+    let collection = kind is String("GeometryCollection")
+    if fields.contains("objects") ||
+      fields.contains("transform") ||
+      fields.contains("coordinates") != point ||
+      fields.contains("geometries") != collection ||
+      fields.contains("arcs") != (!point && !collection) {
+      return false
+    }
+  }
+  fn check_line(sequence : Json, closed : Bool) -> Bool {
+    match arcs {
+      Some(table) => topology_line(sequence, table, closed)
+      None => json_items(sequence, 1, topology_integer)
+    }
   }
   fn polygon(value : Json) -> Bool {
-    json_items(value, 1, ring => topology_line(ring, arcs, true))
+    json_items(value, 1, ring => check_line(ring, true))
   }
   let references = prop(value, "arcs")
   let coords = prop(value, "coordinates")
-  match prop(value, "type") {
+  match kind {
     String("Point") => check_position(coords)
     String("MultiPoint") => json_items(coords, 0, check_position)
-    String("LineString") => topology_line(references, arcs, false)
+    String("LineString") => check_line(references, false)
     String("MultiLineString") =>
-      json_items(references, 1, line => topology_line(line, arcs, false))
+      json_items(references, 1, line => check_line(line, false))
     String("Polygon") => polygon(references)
     String("MultiPolygon") => json_items(references, 1, polygon)
     String("GeometryCollection") =>
@@ -407,6 +423,23 @@ fn topology_geometry(
       })
     _ => false
   }
+}
+
+///|
+// Table Schema v1 permits a TopoJSON object, including a geometry (§2).
+// Without its containing topology, arc existence, joins and ring closure
+// cannot be verified. Preserve the references without resolving them.
+fn topojson_compatible_cell(value : Json) -> Result[Cell, String] {
+  if prop(value, "type") is String("Topology") {
+    return topojson_cell(value)
+  }
+  if !topology_geometry(value, None, position, 64) {
+    return Err("Expected a TopoJSON topology or geometry with valid structure")
+  }
+  if !valid_topology_bboxes(value, None, None) {
+    return Err("Invalid TopoJSON geometry bounding box")
+  }
+  Ok(StructuredValue(canonical_json(value).stringify()))
 }
 
 ///|
@@ -452,11 +485,11 @@ fn topojson_cell(value : Json) -> Result[Cell, String] {
   }
   let summaries = arcs.map(arc => topology_arc(arc, quantized))
   for _, geometry in objects {
-    if !topology_geometry(geometry, summaries, check_position, 64) {
+    if !topology_geometry(geometry, Some(summaries), check_position, 64) {
       return Err("Invalid TopoJSON geometry, arc index or arc connectivity")
     }
   }
-  if !valid_topology_bboxes(value, arcs, transform) {
+  if !valid_topology_bboxes(value, Some(arcs), transform) {
     return Err("Invalid TopoJSON bounding box")
   }
   Ok(StructuredValue(canonical_json(value).stringify()))
@@ -465,7 +498,7 @@ fn topojson_cell(value : Json) -> Result[Cell, String] {
 ///|
 fn valid_topology_bboxes(
   value : Json,
-  arcs : Array[Json],
+  arcs : Array[Json]?,
   transform : (Array[Double], Array[Double])?,
 ) -> Bool {
   fn inside(point : Array[Double], box : BoundingBox) -> Bool {
@@ -476,7 +509,9 @@ fn valid_topology_bboxes(
     box.contains(point)
   }
   fn arc_inside(index : Int32, box : BoundingBox) -> Bool {
-    guard arcs[index] is Array(points) else { return false }
+    guard arcs is Some(table) && table.get(index) is Some(Array(points)) else {
+      return false
+    }
     let mut x = 0L
     let mut y = 0L
     for item in points {
@@ -527,7 +562,8 @@ fn valid_topology_bboxes(
         json_items(prop(geometry, "geometries"), 0, g => {
           geometry_inside(g, box, checked)
         })
-      _ => references_inside(prop(geometry, "arcs"))
+      // A fragment's arc indexes have already been checked structurally.
+      _ => arcs is None || references_inside(prop(geometry, "arcs"))
     }
   }
   fn check_geometry(geometry : Json) -> Bool {
@@ -544,13 +580,14 @@ fn valid_topology_bboxes(
       true
     }
   }
+  guard arcs is Some(table) else { return check_geometry(value) }
   guard value is Object(fields) && prop(value, "objects") is Object(objects) else {
     return false
   }
   if fields.get("bbox") is Some(raw) {
     guard read_bbox(raw, false) is Some(box) else { return false }
     let checked = Map([])
-    for index in 0..<arcs.length() {
+    for index in 0..<table.length() {
       if !arc_inside(index, box) {
         return false
       }

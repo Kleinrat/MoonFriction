@@ -2,7 +2,7 @@
 test "structured and temporal constraints agree on CSV JSON and streaming rows" {
   let schema = parse_table_schema(
     (
-      #|{"fields":[{"name":"code","constraints":{"pattern":"^[A-Z]{2}[0-9]+$"}},{"name":"tags","type":"array","constraints":{"minLength":1}},{"name":"details","type":"object","constraints":{"unique":true,"enum":[{"x":1,"y":[2]}]}},{"name":"delivered","type":"date","constraints":{"minimum":"2024-02-29","maximum":"2024-04-01"}}]}
+      #|{"fields":[{"name":"code","constraints":{"pattern":"[A-Z]{2}[0-9]+"}},{"name":"tags","type":"array","constraints":{"minLength":1}},{"name":"details","type":"object","constraints":{"unique":true,"enum":[{"x":1,"y":[2]}]}},{"name":"delivered","type":"date","constraints":{"minimum":"2024-02-29","maximum":"2024-04-01"}}]}
     ),
   ).unwrap()
   let header = ["code", "tags", "details", "delivered"]
@@ -149,8 +149,8 @@ test "XML Schema patterns support Unicode categories blocks and subtraction" {
   assert_true(accepts("\\P{IsBasicLatin}", "🙂"))
   assert_false(accepts(".", "\r"))
   assert_true(accepts(".", "🙂"))
-  assert_true(accepts("^P[0-9]+$", "P10"))
-  assert_true(accepts("\\^P\\$", "^P$"))
+  assert_true(accepts("P[0-9]+", "P10"))
+  assert_true(accepts("\\^P$", "^P$"))
   assert_false(accepts("[A-Z]+", "aBC"))
   assert_true(compile_field_pattern("[a-z-[a]b]") is Err(_))
   assert_true(compile_field_pattern("\\p{Unknown}") is Err(_))

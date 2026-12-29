@@ -2,7 +2,8 @@
 /// StrictV1 keeps the original validation contract. Frictionless5 accepts
 /// unpadded dates, month-first ties for date/any, unzoned ISO datetimes and
 /// standalone TopoJSON geometries. Reference5 additionally uses four-digit
-/// years (0000..9999) instead of the expanded Table Schema year domain.
+/// years (0000..9999) instead of the expanded Table Schema year domain,
+/// and preserves the pre-0.45.6 outer-anchor convention for patterns.
 /// Local times never imply UTC. A fragment has no arc table to resolve against.
 /// The caller chooses this policy, never the untrusted document.
 pub(all) enum FieldPolicy {
@@ -452,7 +453,7 @@ fn parse_schema_value(
     let pattern = match prop(constraints, "pattern") {
       Null => None
       String(raw) if kind == Text =>
-        match compile_field_pattern(raw) {
+        match compile_pattern(raw, policy) {
           Ok(value) => Some(value)
           Err(message) => {
             errors.push(issue("descriptor", resource, 0, fname, message))

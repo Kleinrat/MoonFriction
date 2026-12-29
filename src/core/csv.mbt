@@ -29,6 +29,7 @@ fn csv_input(
   escape~ : Char? = None,
   double_quote~ : Bool = true,
   on_span? : (Int32, Int32) -> Unit,
+  layout? : LookupLayout,
 ) -> Result[InputTable, String] {
   if !dialect.supported() {
     return Err("Unsupported CSV delimiter or quote character")
@@ -40,6 +41,13 @@ fn csv_input(
   }
   let quote = dialect.quote_char.to_int()
   let separator = dialect.delimiter.to_int()
+  let lookup = layout is Some(_) &&
+    dialect.quote_char == '"' &&
+    dialect.delimiter == ',' &&
+    comment is None &&
+    escape is None &&
+    !skip_space &&
+    double_quote
   let comment = comment.map(c => c.to_int())
   let escape = escape.map(c => c.to_int())
   let mut state = Start
@@ -54,10 +62,23 @@ fn csv_input(
   let mut split_crlf_at = -1
   let mut line = 1
   let mut first_line = 1
+  let mut width = 1
   let mut kept_from = 0
   let kept = StringBuilder()
   while i < text.length() {
     let c = text.code_unit_at(i).to_int()
+    // Once inside an ordinary lookup field, only these four ASCII units
+    // can change the framing or line count. Still inspect every delimiter,
+    // quote and physical newline, including those inside quoted fields.
+    if lookup &&
+      (state == Quoted || state == Unquoted) &&
+      c != 34 &&
+      c != 44 &&
+      c != 10 &&
+      c != 13 {
+      i += 1
+      continue
+    }
     if record_start && comment == Some(c) {
       kept.write_view(text[kept_from:i])
       // A retained lone CR already terminates a record. Complete its CRLF in
@@ -148,6 +169,10 @@ fn csv_input(
       )
     if newline {
       if state != Quoted {
+        if layout is Some(index) {
+          index.record(width, first_line, i)
+          width = 1
+        }
         if on_span is Some(emit) {
           emit(first_line, line)
         }
@@ -178,6 +203,9 @@ fn csv_input(
         }
       }
     } else if c == separator {
+      if lookup {
+        width += 1
+      }
       state = Start
       after_delimiter = true
       field_start = i + 1
@@ -221,6 +249,17 @@ fn csv_input(
       kept.write_char(dialect.quote_char)
     }
     kept.to_string()
+  }
+  // Keep validation ahead of cell allocation. Even a late framing error
+  // must reject a lookup before retaining a partial table.
+  if layout is Some(index) && lookup {
+    if !record_start {
+      index.record(width, first_line, text.length())
+    }
+    // Lookup keeps the validated source for sequential access. Decode only
+    // the header now, so name errors still precede any record-width error.
+    let header = index.header(text)
+    return Ok({ name, header, rows: [], })
   }
   let parsed = @csv.CSV::parse_string(text, options={
     delimiter: dialect.delimiter,

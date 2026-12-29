@@ -11,7 +11,7 @@ test "projection preserves input spans and owns retained cells" {
   let t = builder.finish().unwrap()
   assert_false(builder.push(row, 7, 7))
   assert_eq(t.table.header, ["id", "price"])
-  assert_eq(t.table.rows, [["004", "3"], ["004", "7"]])
+  assert_eq(t.table.rows.materialize(), [["004", "3"], ["004", "7"]])
   assert_eq(t.spans, [(1, 2), (3, 5), (6, 6)])
 }
 

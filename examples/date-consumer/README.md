@@ -12,7 +12,7 @@ moon run . --target js
 
 也可以在 MoonFriction 仓库根目录使用 Python 3.12 脚本。第一条命令把本地核心库和
 消费者复制到临时工作区。第二条只复制消费者，要求依赖来自 Mooncakes 且版本为
-0.45.5。两种模式都核对依赖图和实际安装的模块清单，再以 `--frozen` 执行。
+0.45.6。两种模式都核对依赖图和实际安装的模块清单，再以 `--frozen` 执行。
 
 ```sh
 python scripts/test_date_consumer.py

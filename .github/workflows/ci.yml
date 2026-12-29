@@ -90,6 +90,12 @@ jobs:
           python scripts/test_native_journal.py --binary $bin > work/native-release/journal.json
           python scripts/test_producer.py --binary $bin > work/native-release/producer.txt
           "MF_BIN=$bin" >> $env:GITHUB_ENV
+      - name: Verify native diff batches, pattern modes and 26 changes across three full snapshots
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python scripts/test_release_diff.py --binary "$env:MF_BIN" --cache work/airport-snapshots --download > work/native-release/release-diff.json
+          Get-Content work/native-release/release-diff.json
       - name: Validate and reimport date packages with Frictionless
         shell: pwsh
         run: |
@@ -384,6 +390,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.45.2
           python scripts/test_embedding.py --upgrade-from 0.45.3
           python scripts/test_embedding.py --upgrade-from 0.45.4
+          python scripts/test_embedding.py --upgrade-from 0.45.5
           python scripts/test_embedded_audit.py --local .
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl

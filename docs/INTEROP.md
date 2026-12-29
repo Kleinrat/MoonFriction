@@ -50,7 +50,7 @@ work/interop-env/bin/python scripts/test_calendar_combinations.py --binary "$BIN
 
 `format: "any"` 的 `time` 允许 1 至 12 点加 `am` 或 `pm`，忽略标记的大小写。可指定分钟、秒和 1 至 6 位小数秒。例子包括 `3:00 am`、`3PM` 和 `12:01:02.5 pm`。这些时间没有时区，`3:00 am` 匹配 `03:00:00`，不会匹配 `03:00:00Z`。带偏移的 ISO 时钟仍用原有规则比较。
 
-这两项只扩展各自的 `any` 入口。Frictionless 5.21.0 也会读取 `11st May 2024` 和 `0 am`，这里保留后缀与小时的检查。0.45.2 的 `datetime any` 同样会将 `10th Jan 1969 9 am` 读成无时区的日期时间。0.45.5 的校验命令在默认 `datetime` 格式下也可保留无时区的 ISO 值，并附上告警。用 `--strict` 可恢复原来的时区要求。参见[字段读值对照](UPSTREAM-V1.md)。
+这两项只扩展各自的 `any` 入口。Frictionless 5.21.0 也会读取 `11st May 2024` 和 `0 am`，这里保留后缀与小时的检查。0.45.2 的 `datetime any` 同样会将 `10th Jan 1969 9 am` 读成无时区的日期时间。0.45.6 的校验命令在默认 `datetime` 格式下也可保留无时区的 ISO 值，并附上告警。用 `--strict` 可恢复原来的时区要求。参见[字段读值对照](UPSTREAM-V1.md)。
 
 ## 按条款查证据
 
@@ -66,7 +66,7 @@ work/interop-env/bin/python scripts/test_calendar_combinations.py --binary "$BIN
 
 ## 七个历史反例
 
-0.45.5 的原生与 Node 校验命令提供三种读法。默认读法也可写成 `--compat-frictionless`。`--strict` 收紧日期和几何检查。`--reference-frictionless` 用于与 Frictionless 5.21.0 交换数据时复核，改变年份和损坏引号的读法。三个选项互斥。
+0.45.6 的原生与 Node 校验命令提供三种读法。默认读法也可写成 `--compat-frictionless`。`--strict` 收紧日期和几何检查。`--reference-frictionless` 用于与 Frictionless 5.21.0 交换数据时复核，改变年份和损坏引号的读法，并保留[旧正则首尾锚点](STABLE-API.md#0456-升级提示)。三个选项互斥。
 
 | 输入 | 严格 | 默认 | 参考模式 | Frictionless 5.21.0 |
 | --- | --- | --- | --- | --- |
@@ -91,7 +91,7 @@ work/interop-env/bin/python scripts/test_calendar_combinations.py --binary "$BIN
 
 ## 复跑独立工具和旧版
 
-在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.5/.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，执行前两行后运行 `work/interop-env/bin/python scripts/interop_matrix.py --reference`。
+在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.6/.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，执行前两行后运行 `work/interop-env/bin/python scripts/interop_matrix.py --reference`。
 
 ```sh
 python3.12 -m venv work/interop-env
@@ -136,7 +136,7 @@ python3 scripts/test_frictionless_reexport.py --binary "$BIN" --reference-python
 
 [Table Schema v1](https://specs.frictionlessdata.io/table-schema/#date-time-datetime) 允许显式日期模式。这里用 [Python 3.12 的 strptime](https://docs.python.org/3.12/library/datetime.html#strftime-and-strptime-format-codes) 和 Frictionless 5.21.0 作为具体接收端。表内日期是这组输入的读值，两个缺省到 1900 年的结果尤其需要人工确认。
 
-| 显式格式 | 输入 | 0.45.5 导入及读回 |
+| 显式格式 | 输入 | 0.45.6 导入及读回 |
 | --- | --- | --- |
 | `%Y-Été-%m-%d` | `2024-été-02-29` | 2024-02-29 |
 | `%Y ГОД %m %d` | `2024 год 02 29` | 2024-02-29 |

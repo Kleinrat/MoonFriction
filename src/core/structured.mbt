@@ -6,8 +6,20 @@ pub struct FieldPattern {
 }
 
 ///|
+/// Compile a whole-value XML Schema pattern. Outside a class, ^ and $ are literal.
 pub fn compile_field_pattern(source : String) -> Result[FieldPattern, String] {
-  compile_xml_schema_regex(source).map(matcher => { source, matcher, })
+  compile_pattern(source, StrictV1)
+}
+
+///|
+fn compile_pattern(
+  source : String,
+  policy : FieldPolicy,
+) -> Result[FieldPattern, String] {
+  compile_xml_schema_regex(source, legacy_anchors=policy is Reference5).map(matcher => {
+    source,
+    matcher,
+  })
 }
 
 ///|

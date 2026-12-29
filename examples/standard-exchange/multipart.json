@@ -5,7 +5,7 @@
       "name": "products",
       "path": ["products.csv", "products-annex.csv"],
       "schema": {
-        "fields": [{"name":"sku","constraints":{"pattern":"^P[0-9]+$"}},{"name":"name"}],
+        "fields": [{"name":"sku","constraints":{"pattern":"P[0-9]+"}},{"name":"name"}],
         "primaryKey": "sku"
       }
     },

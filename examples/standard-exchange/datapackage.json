@@ -10,7 +10,7 @@
       "profile": "tabular-data-resource",
       "schema": {
         "fields": [
-          {"name": "sku", "type": "string", "constraints": {"pattern": "^P[0-9]+$"}},
+          {"name": "sku", "type": "string", "constraints": {"pattern": "P[0-9]+"}},
           {"name": "name", "type": "string", "constraints": {"required": true}}
         ],
         "primaryKey": "sku"

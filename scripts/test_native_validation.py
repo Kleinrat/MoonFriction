@@ -140,7 +140,7 @@ def constraints(host):
         field("day", "date", format="%Y年%m月%d日", constraints=dict(minimum="2024-02-29")),
         field("启用", "boolean", trueValues=["是"], falseValues=["否"]),
         field("price", "number", constraints=dict(minimum=0.01)),
-        field("code", constraints=dict(maxLength=2, pattern="^甲.*$")),
+        field("code", constraints=dict(maxLength=2, pattern="甲.*")),
         field("alias", constraints=dict(required=True, unique=True)),
         field("limit", "integer", constraints=dict(maximum=10)),
         field("state", constraints=dict(enum=["ok", "pending"])),

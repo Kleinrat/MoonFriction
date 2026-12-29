@@ -175,14 +175,14 @@ fn reference_impact_indexed(
     Ok(cols) => cols
     Err(e) => return Err(e)
   }
+  let left = LookupCursor::new(old_child.table.rows)
+  let right = LookupCursor::new(new_child.table.rows)
+  let last_old = last_position(before_fk)
+  let last_new = last_position(after_fk)
   let findings = []
   let child_conflicts = visit_csv_keys(before_child, after_child, (key, i, j) => {
-    let old_reference = i.map(row => {
-      before_fk.map(col => old_child.table.rows[row][col])
-    })
-    let new_reference = j.map(row => {
-      after_fk.map(col => new_child.table.rows[row][col])
-    })
+    let old_reference = i.map(row => left.project(row, before_fk, last_old))
+    let new_reference = j.map(row => right.project(row, after_fk, last_new))
     let before = before_parent.resolve_reference(old_reference)
     let after = after_parent.resolve_reference(new_reference)
     if reference_change_reason(

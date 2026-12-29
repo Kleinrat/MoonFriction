@@ -31,13 +31,20 @@ source_dir = Path(sys.argv[1])
 categories = defaultdict(list)
 for interval, category in records(source_dir / "DerivedGeneralCategory.txt"):
     categories[category].append(interval.replace("..", "-"))
-blocks = {name_key(name): interval.replace("..", "-") for interval, name in records(source_dir / "Blocks.txt")}
+canonical = {name.replace(" ", ""): interval.replace("..", "-")
+             for interval, name in records(source_dir / "Blocks.txt")}
+blocks = {name_key(name): interval for name, interval in canonical.items()}
+# XSD 1.0 Appendix F also names three blocks renamed by Unicode since then.
+xml_names = {name for name in canonical if not name.endswith("Surrogates")}
+xml_names.update(("Greek", "CombiningMarksforSymbols", "PrivateUse"))
 for kind, *aliases in records(source_dir / "PropertyValueAliases.txt"):
     if kind != "blk":
         continue
     known = next((blocks[name_key(alias)] for alias in aliases if name_key(alias) in blocks), None)
     if known is not None:
         blocks.update({name_key(alias): known for alias in aliases})
+
+assert all(name_key(name) in blocks for name in xml_names)
 
 root = Path(__file__).resolve().parents[1]
 with (root / "src/core/unicode_properties.mbt").open("w", encoding="utf-8") as output:
@@ -50,3 +57,8 @@ with (root / "src/core/unicode_properties.mbt").open("w", encoding="utf-8") as o
         for name, value in sorted(values.items()):
             print(f"  ({json.dumps(name)}, {json.dumps(value)}),", file=output)
         print("])\n", file=output)
+    print("///|", file=output)
+    print("let xml_unicode_blocks : Array[String] = [", file=output)
+    for name in sorted(xml_names):
+        print(f"  {json.dumps(name)},", file=output)
+    print("]", file=output)

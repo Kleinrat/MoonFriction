@@ -1,6 +1,6 @@
 # 用 Frictionless 上游字段样本复验 Table Schema v1
 
-[复验脚本](../scripts/test_upstream_v1.py)逐个对照 15 种字段的 214 条文本输入。MoonFriction 0.45.4 的命令行默认读法与 Frictionless 5.21.0 **214 条一致**，包括 103 个非空值、27 个缺失值和 84 个类型错误。加 `--strict` 后 **212 条一致**，另有两个输入被拒绝。这里仅统计下方列出的字段样本。[数据包导入实验](INTEROP.md)单独统计。
+[复验脚本](../scripts/test_upstream_v1.py)逐个对照 15 种字段的 214 条文本输入。MoonFriction 0.45.6 的命令行默认读法与 Frictionless 5.21.0 **214 条一致**，包括 103 个非空值、27 个缺失值和 84 个类型错误。加 `--strict` 后 **212 条一致**，另有两个输入被拒绝。这里仅统计下方列出的字段样本。[数据包导入实验](INTEROP.md)单独统计。
 
 ## 同一数据包的两种读法
 

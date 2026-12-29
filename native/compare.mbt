@@ -80,6 +80,19 @@ fn Budget::charge(
 }
 
 ///|
+/// Charge a full CSV before parsing it, with identical limits in both paths.
+fn Budget::full_csv(
+  self : Budget,
+  data : Bytes,
+  path : String,
+  visits : Int32,
+) -> String raise HostError {
+  self.bytes -= data.length()
+  self.charge(data, 4096, visits)
+  decode(data, path, strip_bom=false)
+}
+
+///|
 async fn Budget::open(
   self : Budget,
   path : String,
@@ -88,11 +101,10 @@ async fn Budget::open(
   visits~ : Int32 = 1,
 ) -> @api.LookupCsv {
   let data = read_bytes(path, self.bytes.min(16777216))
-  self.bytes -= data.length()
   if projection.is_empty() {
-    self.charge(data, 4096, visits)
-    @api.open_lookup_csv(name, decode(data, path, strip_bom=false))
+    @api.open_lookup_csv(name, self.full_csv(data, path, visits))
   } else {
+    self.bytes -= data.length()
     self.charge(data, projection.length(), visits)
     @api.open_projected_lookup_csv(
       name,
@@ -103,13 +115,27 @@ async fn Budget::open(
 }
 
 ///|
-async fn compare_files(args : ArrayView[String], impact : Bool) -> Json {
-  let flags = if impact {
-    ["--parent-key", "--child-key", "--ref"]
-  } else {
-    ["--key"]
-  }
-  let count = if impact { 4 } else { 2 }
+/// Preserve host I/O and budget error precedence over invalid CSV syntax.
+async fn read_diff_table(
+  budget : Budget,
+  path : String,
+) -> Result[@core.LookupTable, String] {
+  ensure(!path.has_prefix("--"), command_help())
+  let data = read_bytes(path, budget.bytes.min(16777216))
+  @core.LookupTable::from_csv(
+    @path.Path(path).basename().to_owned(),
+    budget.full_csv(data, path, 1),
+  )
+}
+
+///|
+/// Validate flags before opening either input. File and budget errors on
+/// the right must still take precedence over a deferred CSV parse error.
+fn comparison_columns(
+  args : ArrayView[String],
+  count : Int32,
+  flags : Array[String],
+) -> Map[String, Array[String]] raise HostError {
   ensure(
     args.length() >= count && (args.length() - count) % 2 == 0,
     command_help(),
@@ -125,30 +151,53 @@ async fn compare_files(args : ArrayView[String], impact : Bool) -> Json {
     }
     list.push(args[i + 1])
   }
-  let keys = []
   for key in flags {
     require_names(lists[key], key)
-    keys.push(@json.to_json(lists[key]).stringify())
   }
+  lists
+}
+
+///|
+async fn compare_versions(args : ArrayView[String]) -> @core.CsvVersionDiff {
+  let keys = comparison_columns(args, 2, ["--key"])["--key"]
   let budget = Budget::new()
+  let before = read_diff_table(budget, args[0])
+  let after = read_diff_table(budget, args[1])
+  let old = match before {
+    Ok(t) => t
+    Err(e) => raise Invalid(e)
+  }
+  let current = match after {
+    Ok(t) => t
+    Err(e) => raise Invalid(e)
+  }
+  match @core.compare_csv_versions(old, current, keys) {
+    Err(message) => raise Invalid(message)
+    Ok(report) => report
+  }
+}
+
+///|
+async fn compare_impact(args : ArrayView[String]) -> Json {
+  let flags = ["--parent-key", "--child-key", "--ref"]
+  let count = 4
+  let lists = comparison_columns(args, count, flags)
+  let budget = Budget::new()
+  let keys = flags.map(key => @json.to_json(lists[key]).stringify())
   let files = []
   for path in args[:count] {
     ensure(!path.has_prefix("--"), command_help())
     files.push(budget.open(path, @path.Path(path).basename().to_owned()))
   }
-  let report = if impact {
-    @api.reference_impact_json(
-      files[0],
-      files[1],
-      files[2],
-      files[3],
-      keys[0],
-      keys[1],
-      keys[2],
-    )
-  } else {
-    @api.compare_versions_json(files[0], files[1], keys[0])
-  }
+  let report = @api.reference_impact_json(
+    files[0],
+    files[1],
+    files[2],
+    files[3],
+    keys[0],
+    keys[1],
+    keys[2],
+  )
   @json.parse(report)
 }
 

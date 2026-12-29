@@ -93,7 +93,11 @@ pub fn LookupProjection::finish(
     return Err(self.name + ": missing CSV header")
   }
   Ok({
-    table: { name: self.name, header: self.columns, rows: self.rows, },
+    table: {
+      name: self.name,
+      header: self.columns,
+      rows: { source: None, data: self.rows, },
+    },
     spans: self.spans,
   })
 }

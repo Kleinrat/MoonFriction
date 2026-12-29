@@ -35,8 +35,50 @@ SUITES = [
 ]
 
 
-def schema_probe(directory, kind, builtin, constraint, value):
-    """Run the same lexical value and inclusive facet through both implementations."""
+# pattern, input, XSD result (None means an invalid schema), legacy outer-anchor result.
+# Keep the old ^ABC$ witnesses, including the value the old default wrongly accepted.
+PATTERN_CASES = [
+    ("AB", "AB", True, True),
+    ("AB", "AB1", False, False),
+    ("^AB$", "AB", False, True),
+    ("^AB$", "^AB$", True, False),
+    ("^AB", "^AB", True, False),
+    ("AB$", "AB$", True, False),
+    ("^[0-9]{2}$", "^32$", True, False),
+    ("^[0-9]{2}$", "32", False, True),
+    ("A^B", "A^B", True, True),
+    ("A$B", "A$B", True, True),
+    ("^AB", "AB", False, True),
+    ("AB$", "AB", False, True),
+    ("^ABC$", "ABC", False, True),
+    ("^ABC$", "^ABC$", True, False),
+    ("^", "^", True, False),
+    ("$", "$", True, False),
+    (r"\^AB$", "^AB$", True, False),
+    (r"\^AB$", "^AB", False, True),
+    (r"\\$", r"\$", True, False),
+    (r"\\$", "\\", False, True),
+    ("^(AB|CD)$", "^CD$", True, False),
+    ("^(AB|CD)$", "CD", False, True),
+    (r"\(\^$\)", "(^$)", True, True),
+    (r"\(\^$\)", "()", False, False),
+    (r"[\^$]+", "^$", True, True),
+    ("[$^]+", "$^", True, True),
+    ("[$^]+", "AB", False, False),
+    ("[^$]+", "^AB", True, True),
+    ("[^$]+", "AB$", False, False),
+    (r"\$", "$", None, True),
+    (r"\^AB\$", "^AB$", None, True),
+    (r"[\$]", "$", None, True),
+    ("a+?", "a", None, None),
+    ("a{1,2}?", "a", None, None),
+    ("(ab|c){1,257}", "abc", True, True),
+    ("(ab|c){1,257}", "abcd", False, False),
+]
+
+
+def prepare_probe(directory, kind, builtin, constraint, value):
+    """Give the XML and CSV validators the same lexical value and facet."""
     field = {"name": "value", "type": kind}
     schema = ET.Element(f"{{{XSD}}}schema")
     element = ET.SubElement(schema, f"{{{XSD}}}element", name="value")
@@ -56,14 +98,67 @@ def schema_probe(directory, kind, builtin, constraint, value):
         csv.writer(handle).writerows([["value"], [value]])
     reference = subprocess.run(["xmllint", "--noout", "--schema", "value.xsd", "value.xml"],
                                cwd=directory, capture_output=True, text=True)
+    return field, reference
+
+
+def run_cli(directory, *args):
+    local = subprocess.run(["node", str(ROOT / "scripts/cli.mjs"), *args],
+                           cwd=directory, capture_output=True, text=True)
+    if local.returncode not in (0, 1):
+        raise RuntimeError(f"{args}: {local}")
+    result = json.loads(local.stdout)
+    if not isinstance(result["ok"], bool) or local.returncode != int(not result["ok"]):
+        raise RuntimeError(f"{args}: {local}")
+    return result
+
+
+def schema_probe(directory, kind, builtin, constraint, value):
+    _, reference = prepare_probe(directory, kind, builtin, constraint, value)
     if reference.returncode not in (0, 3):
         raise RuntimeError(reference.stderr)
-    local = subprocess.run(["node", str(ROOT / "scripts/cli.mjs"), "validate-stream", "schema.json", "data.csv"],
-                           cwd=directory, capture_output=True, text=True)
-    result = json.loads(local.stdout)
-    if not result.get("complete") or local.returncode != int(not result["ok"]):
+    result = run_cli(directory, "validate-stream", "schema.json", "data.csv")
+    if not result.get("complete"):
         raise RuntimeError(str(result))
     return result["ok"], reference.returncode == 0
+
+
+def pattern_probe(directory, pattern, value, expected, legacy):
+    import frictionless
+
+    field, xml = prepare_probe(directory, "string", "string", ("pattern", pattern), value)
+    witness = f"pattern={pattern!r}, value={value!r}"
+    # xmllint distinguishes a facet violation (3) from schema compilation failure (5).
+    if xml.returncode != {True: 0, False: 3, None: 5}[expected]:
+        raise RuntimeError(f"{witness}: unexpected xmllint exit {xml.returncode}: {xml.stderr}")
+    resource = {"name": "values", "path": "data.csv", "schema": {"fields": [field]}}
+    package = directory / "datapackage.json"
+    package.write_text(json.dumps({"resources": [resource]}), encoding="utf-8")
+    modes = [
+        (("validate", package.name), expected),
+        (("validate", package.name, "--strict"), expected),
+        (("validate-stream", "schema.json", "data.csv"), expected),
+        (("validate", package.name, "--reference-frictionless"), legacy),
+    ]
+    wanted = {True: [], False: [("pattern", "value", 1)], None: [("descriptor", "value", 0)]}
+    for args, outcome in modes:
+        result = run_cli(directory, *args)
+        errors = [(e["code"], e["field"], e["row"]) for e in result["errors"]]
+        if result["ok"] != (outcome is True) or errors != wanted[outcome]:
+            raise RuntimeError(f"{witness}: {args} expected {outcome}, got {result}")
+        if args[0] == "validate-stream":
+            status = (False, 0) if outcome is None else (True, 1)
+            if (result["complete"], result["rows"]) != status:
+                raise RuntimeError(f"{witness}: unexpected stream status {result}")
+        elif outcome and result["resources"] != [{"name": "values", "rows": 1}]:
+            raise RuntimeError(f"{witness}: {args} did not validate the row: {result}")
+
+    # This is a separate observation. Python's regular expressions do not define XSD.
+    report = frictionless.validate(str(package))
+    task, = report.tasks
+    errors = [(e.type, e.field_name, e.row_number) for e in task.errors]
+    if task.stats["rows"] != 1 or errors != ([] if report.valid else [("constraint-error", "value", 2)]):
+        raise RuntimeError(f"{witness}: unexpected Frictionless report {report.to_descriptor()}")
+    return report.valid
 
 
 def period_start(kind, raw):
@@ -136,8 +231,6 @@ def generate():
                 # libxml2 2.9 compares these reduced-precision offset facets differently.
                 reference = True if value in (period + "+02:00", period + "-02:00") else valid
                 cases.append((kind, builtin, (rule, bound), value, valid, reference))
-        cases.extend([("string", "string", ("pattern", "^ABC$"), "ABC", True, False),
-                      ("string", "string", ("pattern", "^ABC$"), "^ABC$", False, True)])
         for kind, builtin, rule, value, local, reference in cases:
             actual = schema_probe(Path(tmp), kind, builtin, rule, value)
             if actual != (local, reference):
@@ -145,8 +238,27 @@ def generate():
             label = " ".join(rule) if rule else "类型"
             verdict = ["接受" if ok else "拒绝" for ok in actual]
             lines.append(f"| {kind} | \x60{value}\x60 | \x60{label}\x60 | {verdict[0]} | {verdict[1]} |")
-    lines.extend(["", "带时区年月按周期起点比较。对同一周期的 +02:00 下限及 -02:00 上限，MoonFriction 与 Python UTC 起点计算一致，xmllint 的原生年月 facet 返回不同结果。最后两行显示外层正则锚点的差异。任一用例结果发生变化都需要复核。",
-                  "", "Frictionless 5.21.0 在自定义日期格式配 ISO 约束值时抛 `TypeError`（`datetime.date` 与 `None` 比较），因此该组合以 Python `datetime.date` 和 MoonFriction 自身的上/下界断言为独立判据，不把 Frictionless 当作该组合的 oracle；[v1 路径](https://specs.frictionlessdata.io/data-resource/#url-or-path)允许包内普通隐藏目录。实测 .hidden/data.csv 与 Frictionless 5.21.0 一致。保留敏感路径及包外链接保护。",
+        lines.extend(["", "带时区年月按周期起点比较。对同一周期的 +02:00 下限及 -02:00 上限，MoonFriction 与 Python UTC 起点计算一致，xmllint 的原生年月 facet 在 `year` 和 `yearmonth` 上共返回四个不同结果。", "",
+                      "## 字符串 pattern 的整值匹配", "",
+                      "[Table Schema v1](https://specs.frictionlessdata.io/table-schema/#constraints) 要求 `pattern` 遵循 "
+                      "[XML Schema 1.0 附录 F](https://www.w3.org/TR/xmlschema-2/#regexs)。"
+                      "整值匹配隐含首尾边界。字符类外的 `^` 和 `$` 表示字符本身。`[^$]` 排除美元符。"
+                      r"规则 [24] 允许 `\^`，不允许 `\$`。", "",
+                      f"以下 {len(PATTERN_CASES)} 例分别执行 xmllint、Node `validate` 默认和 `--strict`、`validate-stream`。"
+                      "四者逐项一致才合并展示。模式无效时 xmllint 退出 5，CLI 报 `descriptor`（`row=0`）。"
+                      "值不匹配时 xmllint 退出 3，CLI 报 `pattern`（数据行 `row=1`）。", "",
+                      r"`--reference-frictionless` 保留旧版外层锚点及 `\$` 扩展。"
+                      f"Python Frictionless {upstream['frictionless']} 单独读取同一份数据包。"
+                      "比较这两列可见 `A^B`、`A$B` 等内部符号的差异。", "",
+                      "| pattern | 输入 | XSD / 默认 / strict / 流式 | --reference-frictionless | Python |",
+                      "|---|---|---|---|---|"])
+        labels = {True: "接受", False: "不匹配", None: "模式无效"}
+        for pattern, value, expected, legacy in PATTERN_CASES:
+            python_valid = pattern_probe(Path(tmp), pattern, value, expected, legacy)
+            display = pattern.replace("|", r"\|")
+            lines.append(f"| `{display}` | `{value}` | {labels[expected]} | {labels[legacy]} | {labels[python_valid]} |")
+    lines.extend(["", "## 复验说明",
+                  "", "Frictionless 5.21.0 在自定义日期格式配 ISO 约束值时抛 `TypeError`（`datetime.date` 与 `None` 比较）。该组合以 Python `datetime.date` 和 MoonFriction 自身的上/下界断言为独立判据。[v1 路径](https://specs.frictionlessdata.io/data-resource/#url-or-path)允许包内普通隐藏目录。实测 .hidden/data.csv 与 Frictionless 5.21.0 一致。保留敏感路径及包外链接保护。",
                   "", "从仓库根目录构建后运行 \x60python scripts/conformance.py\x60 可重新生成；"
                   "\x60--check\x60 校验仓库中的报告。运行需要 xmllint 和参考测试的 Python 依赖。"
                   " [用例生成器](../scripts/conformance.py) · [交换测试](../scripts/test_reference.py)",

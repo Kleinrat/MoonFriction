@@ -182,3 +182,111 @@ test "composite foreign keys are textual and any blank component carries no refe
   ).unwrap()
   assert_true(clean.is_clean())
 }
+
+///|
+test "late duplicates on either side preserve every span and empty-key priority" {
+  let a = LookupTable::from_csv(
+    "old", "id,v\nz,ok\n,a\nA,\"a\nb\"\n,b\nA,y\nB,b\nA,z",
+  ).unwrap()
+  let b = LookupTable::from_csv(
+    "new", "v,id\na,A\nok,z\nb,B\nq,A\nc,\nd,B\n\"e\nf\",A",
+  ).unwrap()
+  let diff = compare_csv_versions(a, b, ["id"]).unwrap()
+  assert_eq(diff.unchanged, 1)
+  assert_eq((diff.added, diff.removed, diff.changed), ([], [], []))
+  assert_eq(diff.conflicts, [
+    {
+      key: [""],
+      reason: "empty_key",
+      old_lines: [(3, 3), (6, 6)],
+      new_lines: [(6, 6)],
+    },
+    {
+      key: ["A"],
+      reason: "duplicate_key",
+      old_lines: [(4, 5), (7, 7), (9, 9)],
+      new_lines: [(2, 2), (5, 5), (8, 9)],
+    },
+    {
+      key: ["B"],
+      reason: "duplicate_key",
+      old_lines: [(8, 8)],
+      new_lines: [(4, 4), (7, 7)],
+    },
+  ])
+}
+
+///|
+test "output groups use tuple order despite interleaved rows and permuted columns" {
+  let a = LookupTable::from_csv(
+    "old", "site,id,v\n杭,9,x\n杭,10,b\n杭,2,c\n杭,02,y\nA,a,x\nA,a,x\nA,,v",
+  ).unwrap()
+  let b = LookupTable::from_csv(
+    "new", "v,id,site\nx,1,杭\ny,2,杭\nx,001,杭\nz,10,杭\nx,a,A\nx,a,A",
+  ).unwrap()
+  let diff = compare_csv_versions(a, b, ["site", "id"]).unwrap()
+  assert_eq(diff.added.map(r => r.key), [["杭", "001"], ["杭", "1"]])
+  assert_eq(diff.removed.map(r => r.key), [["杭", "02"], ["杭", "9"]])
+  assert_eq(diff.changed.map(r => r.key), [["杭", "10"], ["杭", "2"]])
+  assert_eq(diff.conflicts.map(r => r.key), [["A", ""], ["A", "a"]])
+  assert_eq(diff.conflicts[1].new_lines, [(6, 6), (7, 7)])
+}
+
+///|
+test "streamed records and owned cells agree through repeated mixed comparisons" {
+  let a = LookupTable::from_csv(
+    "a", "\uFEFFid,left,right\r1,\"甲\r\n乙\",b\r2,\"\",🚀\r",
+  ).unwrap()
+  let b = LookupTable::from_csv(
+    "b", "id,right,left\r\n1,\"甲\r\n乙\",b\r\n2,🚀,",
+  ).unwrap()
+  let diff = compare_csv_versions(a, b, ["id"]).unwrap()
+  assert_eq(diff.unchanged, 1)
+  assert_eq(diff.changed[0].old_lines, (2, 3))
+  assert_eq(diff.changed[0].fields, [
+    { field: "left", before: "甲\r\n乙", after: "b", },
+    { field: "right", before: "b", after: "甲\r\n乙", },
+  ])
+  assert_true(a.table.rows.data.is_empty() && b.table.rows.data.is_empty())
+  assert_eq(compare_csv_versions(b, b, ["id"]).unwrap().unchanged, 2)
+  ignore(a.table.rows.materialize())
+  assert_eq(compare_csv_versions(a, b, ["id"]).unwrap(), diff)
+  ignore(b.table.rows.materialize())
+  assert_eq(compare_csv_versions(a, b, ["id"]).unwrap(), diff)
+}
+
+///|
+test "a trailing duplicate overrides a change even with a quoted key across logical records" {
+  let a = LookupTable::from_csv("a", "id,v\r\n\"x\ny\",old").unwrap()
+  let b = LookupTable::from_csv(
+    "b", "id,v\n\"x\ny\",new\nother,ok\n\"x\ny\",old",
+  ).unwrap()
+  let diff = compare_csv_versions(a, b, ["id"]).unwrap()
+  assert_true(diff.changed.is_empty() && diff.removed.is_empty())
+  assert_eq(diff.added[0].key, ["other"])
+  assert_eq(diff.conflicts[0].new_lines, [(2, 3), (5, 6)])
+  assert_eq(diff.conflicts[0].old_lines, [(2, 3)])
+  assert_true(b.table.rows.data.is_empty())
+}
+
+///|
+test "short shared cells preserve outliers between samples and mixed projections" {
+  let text = StringBuilder()
+  text.write_string("id,item,note\n")
+  for i in 0..<1600 {
+    let value = if i == 17 {
+      "\"line\nwith\"\"quote\""
+    } else {
+      "shared-01234567890123456789"
+    }
+    text.write_string("\{i},shared-01234567890123456789,\{value}\n")
+  }
+  let a = LookupTable::from_csv("a", text.to_string()).unwrap()
+  assert_true(a.table.rows.source is None)
+  let b = LookupTable::from_csv("b", "id,note\n17,ok").unwrap()
+  let diff = compare_csv_versions(a, b, ["id"]).unwrap()
+  assert_eq(diff.removed.length(), 1599)
+  assert_eq(diff.changed[0].fields[0].before, "line\nwith\"quote")
+  assert_eq(diff.changed[0].old_lines, (19, 20))
+  assert_true(b.table.rows.data.is_empty())
+}

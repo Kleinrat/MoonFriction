@@ -57,8 +57,7 @@ async fn dispatch(args : ArrayView[String]) -> Json {
   match args {
     ["replay"] => replay_examples("examples")
     ["replay", root] => replay_examples(root)
-    ["csv", "diff", .. rest] => compare_files(rest, false)
-    ["csv", "impact", .. rest] => compare_files(rest, true)
+    ["csv", "impact", .. rest] => compare_impact(rest)
     ["csv", "trace", plan] => graph_report(plan, false)
     ["csv", "lineage", plan] => graph_report(plan, true)
     ["csv", "events", master, details, rule] => audit(master, details, rule)
@@ -94,7 +93,11 @@ async fn main {
     if args is ["--help"] || args is ["-h"] {
       @stdio.stdout.text.write(command_help() + "\n")
     } else if args is ["--version"] {
-      @stdio.stdout.text.write("moonfriction 0.45.5\n")
+      @stdio.stdout.text.write("moonfriction 0.45.6\n")
+    } else if args is ["csv", "diff", .. rest] {
+      let report = compare_versions(rest)
+      write_diff(report, text => @stdio.stdout.text.write(text))
+      @env.exit(if report.is_clean() { 0 } else { 1 })
     } else {
       let mut render = "json"
       let mut origin = "."

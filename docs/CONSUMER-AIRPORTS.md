@@ -4,6 +4,17 @@
 
 这是项目维护者做的接入实验。数据是公开历史记录，复核规则由本实验指定。目录变化不等于上游录错，也不能据此判断机场的现场状态。没有证据表明 OurAirports 或其他团队在生产中使用本项目。
 
+## 复核原生程序
+
+在源码根目录用 Python 3.12 和已解压的原生程序运行以下命令。第一条离线检查输出批次、跨行文本、冲突、末尾坏行和正则模式。第二条还下载三份锁定版本的公开 CSV 并核对哈希，用 SQLite 复算差异，再逐字节对照 0.45.5 的两份 JSON。已有缓存可去掉 `--download`。
+
+```sh
+python3 scripts/test_release_diff.py --binary /path/to/moonfriction --synthetic-only
+python3 scripts/test_release_diff.py --binary /path/to/moonfriction --cache work/airport-snapshots --download
+```
+
+预期两次比较分别涉及 9 和 17 个编号。各系统的内存统计口径不同，单次耗时与峰值只供本机观察。下方的 0.45.5 数据保留为历史基线。
+
 ## 先看两次交付
 
 | UTC 发布日 | 两版记录数 | 新增 | 移除 | 修改 | 未变 | 小型机场进出 |

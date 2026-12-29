@@ -269,3 +269,74 @@ test "streamed SARIF matches the in-memory log and invalid keys emit no partial 
   assert_true(failed is Err(_))
   assert_true(chunks.is_empty())
 }
+
+///|
+test "lookup decodes colliding short cells and dense quoting without aliasing rows" {
+  let many = "\"".repeat(256)
+  let rows = [
+    ["A1Z", "A2Z", "A3Z", ""],
+    ["A2Z", "A3Z", "A1Z", many],
+    ["A3Z", "A1Z", "A2Z", "𐀀,\r\n中\"🛫\""],
+    ["A1Z", "A1Z", "A1Z", "e\u0301"],
+    ["A4Z", "A1Z", "A1Z", "é"],
+    ["A5Z", "A2Z", "A3Z", ""],
+  ]
+  let body = rows.map(encode_csv_record).join("")
+  let text = "\uFEFFid,b,c,\"a\"\"d\"\r\n" + body[:body.length() - 2].to_owned()
+  let parsed = LookupTable::from_csv("serials", text).unwrap()
+  assert_eq(parsed.columns(), ["id", "b", "c", "a\"d"])
+  assert_eq(parsed.table.rows.materialize(), rows)
+  assert_eq(parsed.spans, [
+    (1, 1),
+    (2, 2),
+    (3, 3),
+    (4, 5),
+    (6, 6),
+    (7, 7),
+    (8, 8),
+  ])
+}
+
+///|
+test "lookup values agree with the general decoder across record and cache boundaries" {
+  for eol in ["\r", "\n", "\r\n"] {
+    let text = [
+      "key,v", "001,\"a\"\",b\"", "002,\"a\rb\nc\r\nd\"", "003,\"\"", "004,", "005,\"末\"",
+    ].join(eol)
+    for
+      source in [
+        text,
+        text + eol,
+        "key,v" + eol + ("A0Z,A1Z" + eol).repeat(2200) + "A2Z,A3Z",
+      ] {
+      let expected = input_from_csv("full", source).unwrap()
+      let actual = LookupTable::from_csv("lookup", source).unwrap()
+      assert_eq(actual.columns(), expected.header)
+      assert_eq(actual.table.rows.materialize(), expected.rows)
+    }
+  }
+  let one = LookupTable::from_csv("one", "id\r\n\r\n\"\"").unwrap()
+  assert_eq(one.table.rows.materialize(), [[""], [""]])
+  assert_eq(one.spans, [(1, 1), (2, 2), (3, 3)])
+}
+
+///|
+test "lookup defers width errors until quote framing succeeds" {
+  let text = "id,v\r\n1,\"two\nlines\"\r2\r\n3,"
+  assert_true(
+    LookupTable::from_csv("x", text + "\"bad")
+    is Err("x: Unterminated quoted field"),
+  )
+  assert_true(
+    LookupTable::from_csv("x", text + "b\"ad")
+    is Err("x: Quote inside an unquoted field"),
+  )
+  assert_true(
+    LookupTable::from_csv("x", text + "\"b\"ad")
+    is Err("x: Unexpected character after closing quote"),
+  )
+  assert_true(
+    LookupTable::from_csv("x", text + "good")
+    is Err("x: CSV line 4 has an unexpected number of columns"),
+  )
+}

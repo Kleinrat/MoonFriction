@@ -63,7 +63,7 @@
 
 [Table Schema v1](https://specs.frictionlessdata.io/table-schema/#constraints) 要求 `pattern` 遵循 [XML Schema 1.0 附录 F](https://www.w3.org/TR/xmlschema-2/#regexs)。整值匹配隐含首尾边界。字符类外的 `^` 和 `$` 表示字符本身。`[^$]` 排除美元符。规则 [24] 允许 `\^`，不允许 `\$`。
 
-以下 36 例分别执行 xmllint、Node `validate` 默认和 `--strict`、`validate-stream`。四者逐项一致才合并展示。模式无效时 xmllint 退出 5，CLI 报 `descriptor`（`row=0`）。值不匹配时 xmllint 退出 3，CLI 报 `pattern`（数据行 `row=1`）。
+以下 37 例分别执行 xmllint、Node `validate` 默认和 `--strict`、`validate-stream`。表内 XSD 一列按规范判定。另用正例、反例和 `\q` 探测 `\$` 扩展。libxml2 2.9.13 将含 `\$` 的四例判为模式无效，2.15.2 按字面美元符匹配这四例。其余用例要求 xmllint 与规范结果一致。模式无效时 CLI 报 `descriptor`（`row=0`）。值不匹配时 xmllint 退出 3，CLI 报 `pattern`（数据行 `row=1`）。
 
 `--reference-frictionless` 保留旧版外层锚点及 `\$` 扩展。Python Frictionless 5.21.0 单独读取同一份数据包。比较这两列可见 `A^B`、`A$B` 等内部符号的差异。
 
@@ -99,6 +99,7 @@
 | `[^$]+` | `^AB` | 接受 | 接受 | 接受 |
 | `[^$]+` | `AB$` | 不匹配 | 不匹配 | 不匹配 |
 | `\$` | `$` | 模式无效 | 接受 | 接受 |
+| `\$` | `X` | 模式无效 | 不匹配 | 不匹配 |
 | `\^AB\$` | `^AB$` | 模式无效 | 接受 | 接受 |
 | `[\$]` | `$` | 模式无效 | 接受 | 接受 |
 | `a+?` | `a` | 模式无效 | 模式无效 | 接受 |

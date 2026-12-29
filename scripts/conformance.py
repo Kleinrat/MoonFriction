@@ -68,6 +68,7 @@ PATTERN_CASES = [
     ("[^$]+", "^AB", True, True),
     ("[^$]+", "AB$", False, False),
     (r"\$", "$", None, True),
+    (r"\$", "X", None, False),
     (r"\^AB\$", "^AB$", None, True),
     (r"[\$]", "$", None, True),
     ("a+?", "a", None, None),
@@ -122,13 +123,32 @@ def schema_probe(directory, kind, builtin, constraint, value):
     return result["ok"], reference.returncode == 0
 
 
-def pattern_probe(directory, pattern, value, expected, legacy):
+# libxml2's xmlregexp.c explicitly lists \$ as a non-standard extension
+# in 2.15.2. Detect only that extension. Never use the probe to decide
+# which schemas MoonFriction should accept.
+DOLLAR_ESCAPES = {r"\$", r"\^AB\$", r"[\$]"}
+
+
+def escaped_dollar_extension(directory):
+    def probe(pattern, value):
+        _, xml = prepare_probe(directory, "string", "string", ("pattern", pattern), value)
+        return xml.returncode
+
+    profile = (probe(r"\$", "$"), probe(r"\$", "X"), probe(r"\q", "q"))
+    if profile not in ((5, 5, 5), (0, 3, 5)):
+        raise RuntimeError(f"Unexpected xmllint escape behavior: {profile}")
+    print(f"xmllint escaped-dollar probe (match, miss, invalid control): {profile}")
+    return profile == (0, 3, 5)
+
+
+def pattern_probe(directory, pattern, value, expected, legacy, dollar_extension):
     import frictionless
 
     field, xml = prepare_probe(directory, "string", "string", ("pattern", pattern), value)
     witness = f"pattern={pattern!r}, value={value!r}"
     # xmllint distinguishes a facet violation (3) from schema compilation failure (5).
-    if xml.returncode != {True: 0, False: 3, None: 5}[expected]:
+    observed_rule = legacy if dollar_extension and pattern in DOLLAR_ESCAPES else expected
+    if xml.returncode != {True: 0, False: 3, None: 5}[observed_rule]:
         raise RuntimeError(f"{witness}: unexpected xmllint exit {xml.returncode}: {xml.stderr}")
     resource = {"name": "values", "path": "data.csv", "schema": {"fields": [field]}}
     package = directory / "datapackage.json"
@@ -245,7 +265,9 @@ def generate():
                       "整值匹配隐含首尾边界。字符类外的 `^` 和 `$` 表示字符本身。`[^$]` 排除美元符。"
                       r"规则 [24] 允许 `\^`，不允许 `\$`。", "",
                       f"以下 {len(PATTERN_CASES)} 例分别执行 xmllint、Node `validate` 默认和 `--strict`、`validate-stream`。"
-                      "四者逐项一致才合并展示。模式无效时 xmllint 退出 5，CLI 报 `descriptor`（`row=0`）。"
+                      r"表内 XSD 一列按规范判定。另用正例、反例和 `\q` 探测 `\$` 扩展。"
+                      r"libxml2 2.9.13 将含 `\$` 的四例判为模式无效，2.15.2 按字面美元符匹配这四例。"
+                      "其余用例要求 xmllint 与规范结果一致。模式无效时 CLI 报 `descriptor`（`row=0`）。"
                       "值不匹配时 xmllint 退出 3，CLI 报 `pattern`（数据行 `row=1`）。", "",
                       r"`--reference-frictionless` 保留旧版外层锚点及 `\$` 扩展。"
                       f"Python Frictionless {upstream['frictionless']} 单独读取同一份数据包。"
@@ -253,8 +275,9 @@ def generate():
                       "| pattern | 输入 | XSD / 默认 / strict / 流式 | --reference-frictionless | Python |",
                       "|---|---|---|---|---|"])
         labels = {True: "接受", False: "不匹配", None: "模式无效"}
+        extension = escaped_dollar_extension(Path(tmp))
         for pattern, value, expected, legacy in PATTERN_CASES:
-            python_valid = pattern_probe(Path(tmp), pattern, value, expected, legacy)
+            python_valid = pattern_probe(Path(tmp), pattern, value, expected, legacy, extension)
             display = pattern.replace("|", r"\|")
             lines.append(f"| `{display}` | `{value}` | {labels[expected]} | {labels[legacy]} | {labels[python_valid]} |")
     lines.extend(["", "## 复验说明",

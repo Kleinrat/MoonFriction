@@ -23,6 +23,12 @@ test "XSD anchors are literal, even at branch and group boundaries" {
       ("\\p{IsLatin-1Supplement}", "ü", "u"),
       ("\\p{IsCombiningMarksforSymbols}", "\u{20dd}", "a"),
       ("\\p{IsPrivateUse}", "\u{e001}", "a"),
+      ("[-a]", "-", "0"),
+      ("[a-]", "-", "0"),
+      ("[a--[b]]", "-", "b"),
+      ("[a--[a]]", "-", "a"),
+      ("[\\--z]", "0", "|"),
+      ("[!-\\-]", "-", "x"),
       ("[^a-[b]]", "c", "b"),
       ("[a-z-[a-[a]]]", "a", "1"),
       ("AB", "AB", "AB\n"),
@@ -75,8 +81,8 @@ test "XSD rejects non-grammar escapes, operators, and unsafe repeat expansion" {
     source in [
       "\\$", "[\\$]", "\\q", "a??", "a+?", "a*?", "a{1,2}?", "a{,2}", "a{2,1}", "a{1}{2}",
       "a{99999999999999}", "(x{256}){257}", "a)", "(a", "a]", "a}", "(?:a)", "(?=a)",
-      "\\p{IsBASIC-LATIN}", "\\p{IsHighSurrogates}", "\\P{Cs}", "[a-b-c]", "\\p{IsBasic_Latin}",
-      "\\p{IsBasic Latin}",
+      "\\p{IsBASIC-LATIN}", "\\p{IsHighSurrogates}", "\\P{Cs}", "[--z]", "[!--]",
+      "[a---[b]]", "[a-b-c]", "\\p{IsBasic_Latin}", "\\p{IsBasic Latin}",
     ] {
     assert_true(compile_field_pattern(source) is Err(_))
   }

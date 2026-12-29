@@ -293,7 +293,7 @@ fn XmlPatternParser::character_class(
       character == '-' &&
       saw_atom &&
       self.peek(offset=1) != Some(']') &&
-      self.peek(offset=1) != Some('-') {
+      !(self.peek(offset=1) == Some('-') && self.peek(offset=2) == Some('[')) {
       return Err("Escape a literal hyphen inside a character class")
     }
     saw_atom = true
@@ -303,7 +303,14 @@ fn XmlPatternParser::character_class(
     }
     if self.peek() == Some('-') &&
       self.peek(offset=1) != Some(']') &&
-      self.peek(offset=1) != Some('[') {
+      self.peek(offset=1) != Some('[') &&
+      !(self.peek(offset=1) == Some('-') && self.peek(offset=2) == Some('[')) {
+      // A raw dash may finish the base set before subtraction, but it
+      // cannot be either endpoint of a range (XSD Part 2, G.4.1).
+      if !self.legacy_anchors &&
+        (character == '-' || self.peek(offset=1) == Some('-')) {
+        return Err("Escape a hyphen used as a range endpoint")
+      }
       self.index += 1
       let second = match self.class_atom() {
         Ok(value) => value

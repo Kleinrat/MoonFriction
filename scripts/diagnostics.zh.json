@@ -27,6 +27,10 @@
     "title": "告警，独立几何对象缺少拓扑上下文",
     "fix": "仅检查了几何结构。要核对弧编号、端点连接和环闭合，请提供带弧表的完整 Topology 对象。"
   },
+  "pattern-dialect": {
+    "title": "XML Schema 和 Python 对这个值的判定不同",
+    "fix": "当前结果按 XML Schema 计算。请向数据提供方确认编号或金额规则。若上游使用 Python 规则，加 --pattern-mode python 重新校验。若只允许英文字母、数字和下划线，可明确写成 [A-Za-z0-9_]+。"
+  },
   "pattern": {
     "title": "字段格式与正则约束不符",
     "fix": "检查该列的值是否满足 constraints.pattern。保持规则和数据的大小写一致。"

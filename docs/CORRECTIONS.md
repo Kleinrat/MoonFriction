@@ -1,6 +1,6 @@
 # 七组公开更正和一组合成时刻表
 
-[在浏览器中一键复验](https://kleinrat.github.io/MoonFriction/corrections/) · [固定的逐行结果](benchmarks/corrections-0.45.2.json) · [离线版 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.45.4/MoonFriction-0.45.4-corrections.html)
+[在浏览器中一键复验](https://kleinrat.github.io/MoonFriction/corrections/) · [固定的逐行结果](benchmarks/corrections-0.45.2.json) · [离线版 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.45.5/MoonFriction-0.45.5-corrections.html)
 
 苏格兰人口表行数完全相同，一个地区的人口却曾全部为零。合成时刻表少了三行，原因是班次从第四站始发。程序能定位变化，判断变更是否合理还需要业务证据。七组历史案例均在上游公布更正后选取，不能据此推断自动发现率或外部采用情况。
 
@@ -25,7 +25,7 @@
 
 ## 在自己的机器上复验
 
-解压 [0.45.4 离线工具包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.45.4/MoonFriction-0.45.4-transit-replay.zip)，准备 Node.js 24 和 Python 3.9 或更高版本。使用源码时先按 [README](../README.md) 构建。以下命令在根目录运行。
+解压 [0.45.5 离线工具包](https://github.com/Kleinrat/MoonFriction/releases/download/v0.45.5/MoonFriction-0.45.5-transit-replay.zip)，准备 Node.js 24 和 Python 3.9 或更高版本。使用源码时先按 [README](../README.md) 构建。以下命令在根目录运行。
 
 ```sh
 python3 scripts/replay_corrections.py --report corrections.json

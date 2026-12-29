@@ -53,6 +53,7 @@ node scripts/cli.mjs validate examples/frictionless-import/datapackage.json --st
 | csv-unclosed-quote | 告警，引号未闭合 | 参考模式已读到文件末尾。请核对原始行数与字段边界，防止后续记录被并入同一字段。 |
 | date-ambiguous | 告警，月日顺序有歧义 | 已按月在前、日在后读取。请核对数据提供方的约定。若日应在前，请指定 %d/%m/%Y。 |
 | date-unpadded | 告警，日期书写不规范（如月或日未补零） | 已按年月日读取。建议将月和日写为两位数字，或在字段中显式指定 %Y-%m-%d。 |
+| date-week-ambiguous | 告警，周数不足以确定日期或同时使用了两套周数 | 单独的 %U 或 %W 读为 1900-01-01。混合周制优先按日历周和星期计算，缺少日历年份时使用 1900。请确认日期，必要时改用 %Y-%m-%d 或严格校验。 |
 | datetime-no-zone | 告警，日期时间缺少时区 | 已保留原钟面时间。若要比较绝对时刻，请向数据提供方核实时区，再补上正确的偏移量或 Z。 |
 | descriptor | 数据包规则文件不合法 | 检查 datapackage.json 的属性、字段和资源声明。 |
 | enum | 取值不在允许范围内 | 对照该字段 constraints.enum 中列出的值，检查拼写、大小写和类型。 |

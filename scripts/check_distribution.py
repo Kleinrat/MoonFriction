@@ -11,6 +11,10 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {
+    "scripts/test_date_interop.py", "scripts/test_date_consumer.py", "scripts/test_portable_guards.mjs",
+    "src/core/temporal_literal_case.mbt", "src/api/portable_dates.mbt", "scripts/generate_temporal_case.py",
+    "third_party/unicode/LICENSE", "examples/date-consumer/main.mbt", "examples/date-consumer/moon.pkg",
+    "examples/date-consumer/moon.mod", "scripts/consumer_airports.py", "docs/CONSUMER-AIRPORTS.md",
     "docs/benchmarks/index-churn-0.45.1.json", "docs/benchmarks/native-mixed-0.45.1.json",
     "src/core/control_json.mbt", "src/core/index_codec.mbt", "src/core/paged_index.mbt",
     "src/core/delivery_monitor_revision.mbt", "native/index_edit.mbt", "native/spill_wbtest.mbt",

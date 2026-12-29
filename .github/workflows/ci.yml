@@ -69,6 +69,7 @@ jobs:
           $release = (Get-Content moon.mod | Select-String '^version = "([^"]+)"').Matches[0].Groups[1].Value
           if ($archive.Name -ne "MoonFriction-$release-native-${{ matrix.label }}.zip") { throw 'Wrong target' }
           python scripts/test_native.py --archive $archive.FullName --version $release --out work/native-release/verified.json
+          python scripts/test_date_consumer.py --prove-regression
       - name: Check a 100,000-entry update at and above the 32 MiB output limit
         shell: pwsh
         run: |
@@ -89,6 +90,12 @@ jobs:
           python scripts/test_native_journal.py --binary $bin > work/native-release/journal.json
           python scripts/test_producer.py --binary $bin > work/native-release/producer.txt
           "MF_BIN=$bin" >> $env:GITHUB_ENV
+      - name: Validate and reimport date packages with Frictionless
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install -r scripts/requirements-reference.txt
+          python scripts/test_date_interop.py --binary "$env:MF_BIN" --output work/native-release/date-interop.json
       - name: Time selected updates on the previous release and the unpacked executable
         if: github.repository == 'Kleinrat/MoonFriction' && github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/verify/') || github.ref == 'refs/heads/main')
         shell: pwsh
@@ -142,6 +149,8 @@ jobs:
         run: |
           unzip -q work/native-release/*.zip -d "$RUNNER_TEMP/native"
           bin="$RUNNER_TEMP/native/MoonFriction/moonfriction"
+          python -I scripts/consumer_airports.py --cli "$bin" --sample examples/public-watch --output work/consumer-airports --rounds 1
+          cp work/consumer-airports/report.json work/native-release/consumer-airports.json
           python scripts/check_event_comparison.py --native "$bin"
           python scripts/benchmark_native.py --binary "$bin" --rounds 1 > work/native-release/same-input.json
           python scripts/replay_lineage.py --native "$bin" --download > work/native-release/airport.json
@@ -287,6 +296,7 @@ jobs:
           moon test . --target wasm-gc
           test "$(moon run examples/check-csv --target js)" = "stock row 3: sku (primary-key-duplicate)"
           node scripts/test_host.mjs
+          node scripts/test_portable_guards.mjs
           node scripts/test_descriptor_members.mjs
           python scripts/test_path_policy.py
           node scripts/test_csv_framing.mjs --full
@@ -373,6 +383,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.45.1
           python scripts/test_embedding.py --upgrade-from 0.45.2
           python scripts/test_embedding.py --upgrade-from 0.45.3
+          python scripts/test_embedding.py --upgrade-from 0.45.4
           python scripts/test_embedded_audit.py --local .
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl

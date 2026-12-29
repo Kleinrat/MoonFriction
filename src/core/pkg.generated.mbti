@@ -768,6 +768,7 @@ pub(all) struct Field {
   temporal_minimum : String?
   temporal_maximum : String?
 }
+pub fn Field::uses_week_fallback(Self) -> Bool
 
 #derive(@debug.Debug)
 pub struct FieldPattern {

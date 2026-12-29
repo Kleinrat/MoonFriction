@@ -7,7 +7,7 @@ import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 const isCli = process.argv[1] && (await realpath(process.argv[1]).catch(() => null)) === fileURLToPath(import.meta.url);
 const apiUrl = new URL('../_build/js/release/build/src/api/api.js', import.meta.url);
-const {open_csv_recovery,bind_hidden_files_json,safe_resource_path:safeRelative,local_v1_resource_path:localV1,open_group_count_csv,compare_group_count_streams,compare_versions_json,reference_impact_json,diagnose_versions_json,open_lookup_csv,open_reconcile_master,open_reconcile_detail,open_reconcile_export,relationship_plan_json,schema_diff_json,is_descriptor_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,
+const {portable_date_plan_json,open_csv_recovery,bind_hidden_files_json,safe_resource_path:safeRelative,local_v1_resource_path:localV1,open_group_count_csv,compare_group_count_streams,compare_versions_json,reference_impact_json,diagnose_versions_json,open_lookup_csv,open_reconcile_master,open_reconcile_detail,open_reconcile_export,relationship_plan_json,schema_diff_json,is_descriptor_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,
   inspect_reference_package_json,validate_reference_profiles_json,validate_reference_tables_json,
   inspect_frictionless_package_json,validate_frictionless_profiles_json,validate_frictionless_tables_json,
   check_mixed_descriptor_json,validate_mixed_json,validate_profiled_tables_json,validate_json_files,open_schema_impact_csv,open_csv_stream_dialect,open_csv_normalizer,push_csv_chunk,finish_csv_stream} = await import(apiUrl).catch(error => {
@@ -269,18 +269,78 @@ async function prepareBundle(descriptorPath, {allowRemote = false, profileSchema
   return {base, descriptor, manifest, text, files, read, validate, strictCheck, relationships, tableDecoder, bindings};
 }
 
-// Import accepts Frictionless 5 field values by default. Export and relationship
-// analysis always use strict v1. The older compatFrictionless:false still opts out.
+// Date semantics and CSV conversion live in MoonBit. Only the host can
+// replace encoded bytes and update the corresponding integrity metadata.
+function portableBundle(prepared, inputs, data, report) {
+  const {text, manifest, files, descriptor} = prepared;
+  if (manifest.profiles) throw Error('Portable dates require resolved built-in profiles');
+  const plan = JSON.parse(portable_date_plan_json(text, data));
+  if (plan.error) throw Error(plan.error);
+  const seen = new Set();
+  for (const resource of manifest.resources) {
+    for (const name of resource.paths ?? []) {
+      const key = path.posix.normalize(name).normalize('NFC').toLowerCase();
+      if (seen.has(key)) throw Error('Portable dates require distinct local resource paths');
+      seen.add(key);
+    }
+  }
+  const changes = [];
+  for (const {index, fields, parts, missingValues} of plan.changes) {
+    const item = descriptor.resources[index];
+    for (const {column, format, ...bounds} of fields) {
+      const field = item.schema.fields[column];
+      changes.push({resource: item.name, field: field.name, from: field.format, to: format});
+      field.format = format;
+      if (Object.keys(bounds).length) Object.assign(field.constraints, bounds);
+    }
+    if (!parts) continue;
+    const resource = manifest.resources[index];
+    if (resource.location !== 'local' || parts.length !== resource.paths.length ||
+        (item.format ? item.format.toLowerCase() !== 'csv' :
+          item.mediatype === 'application/json' || resource.paths.every(p => p.toLowerCase().endsWith('.json')))) {
+      throw Error('Week conversion requires local CSV files');
+    }
+    const buffers = parts.map((part, i) => {
+      const bytes = Buffer.from(part, 'utf8');
+      if (bytes.length > packageFileLimit) throw Error('Converted part exceeds 16 MiB');
+      files.get(resource.paths[i]).bytes = bytes;
+      return bytes;
+    });
+    inputs[index].parts = parts;
+    item.encoding = 'utf-8';
+    item.schema.missingValues = [...new Set(missingValues)];
+    delete item.dialect; // Re-encoded with a header, comma and doubled quotes.
+    if (item.bytes !== undefined) item.bytes = buffers.reduce((sum,b) => sum + b.length, 0);
+    if (item.hash !== undefined) {
+      const prefix = item.hash.slice(0, item.hash.indexOf(':') + 1);
+      const digest = createHash(prefix.slice(0, -1) || 'md5');
+      for (const bytes of buffers) digest.update(bytes);
+      item.hash = prefix + digest.digest('hex');
+    }
+    verifyResource(item, buffers);
+  }
+  const descriptorText = JSON.stringify(descriptor);
+  const strict = JSON.parse(validate_mixed_json(descriptorText, JSON.stringify(inputs)));
+  if (!strict.ok) return {report: strict};
+  return {descriptor: JSON.parse(descriptorText), descriptorText, files: [...files.values()],
+    report: {...report, portableDates: changes}};
+}
+
+// Import accepts Frictionless 5 field values by default. Ordinary export and
+// analysis remain strict. Portable export revalidates the output strictly.
 export async function loadBundle(descriptorPath, {
-  allowRemote = false, profileSchemas, analyze = false, exporting = false, hidden,
+  allowRemote = false, profileSchemas, analyze = false, exporting = false, portableDates = false, hidden,
   strict = false, referenceFrictionless = false, compatFrictionless = !strict && !analyze && !exporting, validationOnly = false,
 } = {}) {
+  if (portableDates && (!exporting || strict || validationOnly || analyze || allowRemote || profileSchemas || hidden || referenceFrictionless)) {
+    throw Error('Use --portable-dates only for local export without custom profiles');
+  }
   if ((strict && compatFrictionless) || (referenceFrictionless && !compatFrictionless)) {
     throw Error('Conflicting field policies');
   }
   if (compatFrictionless && (analyze || exporting)) throw Error('Compatibility mode is for validation only');
   if (hidden && (analyze || exporting)) throw Error('Hidden file grants are for local validation only');
-  const prepared = await prepareBundle(descriptorPath, {allowRemote, profileSchemas, hidden, compatFrictionless, referenceFrictionless});
+  const prepared = await prepareBundle(descriptorPath, {allowRemote, profileSchemas, hidden, compatFrictionless: compatFrictionless || portableDates, referenceFrictionless});
   if (prepared.report) return prepared;
   const {manifest, text, files, read, validate, strictCheck, relationships, bindings} = prepared;
   const inputs = [];
@@ -316,6 +376,16 @@ export async function loadBundle(descriptorPath, {
     }
   }
   if (hidden || validationOnly) return {report, validationOnly: true};
+  if (portableDates) return report.ok ? portableBundle(prepared, inputs, data, report) : {report};
+  if (exporting && report.ok) {
+    for (const item of prepared.descriptor.resources) {
+      for (const field of item.schema?.fields ?? []) {
+        if (['date', 'datetime'].includes(field.type) && field.format?.split('%%').some(part => part.includes('%e'))) {
+          report.dateExportHint = 'Preserved C %e. For Python readers export with --portable-dates.';
+        }
+      }
+    }
+  }
   // A JS caller can pass the returned bundle directly to exportBundle. Check
   // the same bytes and resolved profiles before making it exportable. A schema
   // bound or enum may need compatibility even if there are no rows to warn on.
@@ -1024,7 +1094,7 @@ if (isCli) {
       process.exitCode = 2;
     }
   } else if(!['inspect','validate','export','validate-json','validate-stream'].includes(command)||!file||((command==='export'||command==='validate-json'||command==='validate-stream')&&!destination)){
-    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs csv counts OLD.csv NEW.csv --group COLUMN [--group COLUMN ...] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diagnose OLD.csv NEW.csv [OLD_CHILD.csv NEW_CHILD.csv] --key COLUMN --group COLUMN [--child-key COLUMN --ref COLUMN] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diagnose OLD.csv NEW.csv --key COLUMN --group COLUMN --external [--memory-mib N] [--cache-dir DIR] [--temp-dir DIR]\n       node scripts/cli.mjs csv events MASTER.csv DETAILS.csv RULE.json [--previous OLD_MASTER.csv OLD_DETAILS.csv [--require-coverage]]\n       node scripts/cli.mjs csv lineage PLAN.json [--external [--memory-mib N] [--temp-dir DIR] [--max-examples N] [--events NEW.jsonl] [--state-dir DIR [--changes FILE --expect-changes SHA256]]]\n       node scripts/cli.mjs csv trace PLAN.json [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv evidence PLAN.json\n       node scripts/cli.mjs csv delta create BEFORE.csv AFTER.csv OUTPUT.json\n       node scripts/cli.mjs csv monitor PLAN.json [--external [--state-dir DIR [--row-delta [--changes FILE --expect-changes SHA256]]]] [--memory-mib N] [--temp-dir DIR] [--history DIR] [--expect-history SHA256] [--fail-on-history]\n       node scripts/cli.mjs csv manifest create SOURCE.csv MANIFEST.json --batch-id ID --key COLUMN --group COLUMN [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv manifest verify MANIFEST.json RECEIVED.csv [--manifest-sha256 HASH] [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv diff OLD.csv NEW.csv --key COLUMN [--key COLUMN ...]\n       node scripts/cli.mjs csv code-drift OLD.csv NEW.csv REFERENCES.csv --code COLUMN --owner COLUMN --ref COLUMN --expected COLUMN [--max-examples N]\n       node scripts/cli.mjs csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key COLUMN --child-key COLUMN --ref COLUMN\n       node scripts/cli.mjs csv normalize INPUT.csv OUTPUT.csv [--dialect FILE | --recover-quotes]\n       node scripts/cli.mjs reconcile MASTER.csv DETAIL.csv --key MASTER_COLUMN DETAIL_COLUMN [--max-examples N] [--trim-keys] [--format json|csv|sarif]\n       node scripts/cli.mjs schema impact OLD.json NEW.json DATA.csv [--max-examples N] [--dialect FILE]\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--strict | --compat-frictionless | --reference-frictionless] [[--allow-remote] [--profile-schemas FILE] | --bind-hidden EXACT_PATH ...]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--strict | --compat-frictionless | --reference-frictionless] [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter TEXT --quote CHAR]');process.exitCode=2;
+    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs csv counts OLD.csv NEW.csv --group COLUMN [--group COLUMN ...] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diagnose OLD.csv NEW.csv [OLD_CHILD.csv NEW_CHILD.csv] --key COLUMN --group COLUMN [--child-key COLUMN --ref COLUMN] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diagnose OLD.csv NEW.csv --key COLUMN --group COLUMN --external [--memory-mib N] [--cache-dir DIR] [--temp-dir DIR]\n       node scripts/cli.mjs csv events MASTER.csv DETAILS.csv RULE.json [--previous OLD_MASTER.csv OLD_DETAILS.csv [--require-coverage]]\n       node scripts/cli.mjs csv lineage PLAN.json [--external [--memory-mib N] [--temp-dir DIR] [--max-examples N] [--events NEW.jsonl] [--state-dir DIR [--changes FILE --expect-changes SHA256]]]\n       node scripts/cli.mjs csv trace PLAN.json [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv evidence PLAN.json\n       node scripts/cli.mjs csv delta create BEFORE.csv AFTER.csv OUTPUT.json\n       node scripts/cli.mjs csv monitor PLAN.json [--external [--state-dir DIR [--row-delta [--changes FILE --expect-changes SHA256]]]] [--memory-mib N] [--temp-dir DIR] [--history DIR] [--expect-history SHA256] [--fail-on-history]\n       node scripts/cli.mjs csv manifest create SOURCE.csv MANIFEST.json --batch-id ID --key COLUMN --group COLUMN [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv manifest verify MANIFEST.json RECEIVED.csv [--manifest-sha256 HASH] [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv diff OLD.csv NEW.csv --key COLUMN [--key COLUMN ...]\n       node scripts/cli.mjs csv code-drift OLD.csv NEW.csv REFERENCES.csv --code COLUMN --owner COLUMN --ref COLUMN --expected COLUMN [--max-examples N]\n       node scripts/cli.mjs csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key COLUMN --child-key COLUMN --ref COLUMN\n       node scripts/cli.mjs csv normalize INPUT.csv OUTPUT.csv [--dialect FILE | --recover-quotes]\n       node scripts/cli.mjs reconcile MASTER.csv DETAIL.csv --key MASTER_COLUMN DETAIL_COLUMN [--max-examples N] [--trim-keys] [--format json|csv|sarif]\n       node scripts/cli.mjs schema impact OLD.json NEW.json DATA.csv [--max-examples N] [--dialect FILE]\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--strict | --compat-frictionless | --reference-frictionless] [[--allow-remote] [--profile-schemas FILE] | --bind-hidden EXACT_PATH ...]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--portable-dates | [--allow-remote] [--profile-schemas FILE]]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--strict | --compat-frictionless | --reference-frictionless] [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--max-errors N] [--dialect FILE | --delimiter TEXT --quote CHAR]');process.exitCode=2;
   }else{
     try{
       let bundle;
@@ -1034,6 +1104,8 @@ if (isCli) {
         bundle = {report: await checkJsonFiles(file, args)};
       } else {
         const options = command === 'export' ? args.slice(1) : args;
+        const portableDates = command === 'export' && options.includes('--portable-dates');
+        if (portableDates) options.splice(options.indexOf('--portable-dates'), 1);
         if ((command === 'inspect' && options.length > 0) ||
             (command === 'export' && destination.startsWith('--'))) {
           throw Error('Invalid command arguments');
@@ -1041,7 +1113,7 @@ if (isCli) {
         bundle = command === 'inspect'
           ? await loadDescriptor(file)
           : await loadBundle(file, {...packageOptions(options, false, command === 'validate'),
-              validationOnly: command === 'validate', exporting: command === 'export'});
+              portableDates, validationOnly: command === 'validate', exporting: command === 'export'});
       }
       if(command==='export'&&bundle.report.ok) await exportBundle(bundle,destination);
       console.log(JSON.stringify(bundle.report,null,2));process.exitCode=bundle.report.ok?0:1;

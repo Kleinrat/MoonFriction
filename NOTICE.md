@@ -10,7 +10,7 @@
 
 - The example CSV files in examples/iana-tzdb are derived from the public-domain zone1970.tab and iso3166.tab in IANA tzdata2025b. The zone projection preserves the records. The relationship example expands each comma-separated country list into individual links. See the [example README](examples/iana-tzdb/README.md) for upstream attribution, license, hashes and reproduction.
 
-- XML Schema regular expressions use data derived from Unicode Character Database 16.0.0. See [Unicode license](third_party/unicode/LICENSE) and [regeneration instructions](third_party/unicode/README.md).
+- XML Schema regular expressions and case-insensitive literals in temporal patterns use data derived from Unicode Character Database 16.0.0. See [Unicode license](third_party/unicode/LICENSE) and [regeneration instructions](third_party/unicode/README.md).
 
 - Data Package license identifiers are sourced from the [Open Definition license registry](https://github.com/okfn/licenses/tree/086d0bfabce15ad0d587c7e0449c695dc0f66fcf/licenses). The project retains the identifiers only.
 

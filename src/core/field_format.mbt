@@ -333,7 +333,11 @@ fn cast_field_text(
   }
   if temporal_kind(f.kind) && f.format != "default" {
     return temporal_cell_key(f.kind, raw, f.format).map(value => {
-      if f.format == LocalIso && !value.has_suffix("Z") && warn is Some(emit) {
+      if warn is Some(emit) &&
+        (
+          (f.format == LocalIso && !value.has_suffix("Z")) ||
+          f.uses_week_fallback()
+        ) {
         emit(f)
       }
       TemporalValue(value)

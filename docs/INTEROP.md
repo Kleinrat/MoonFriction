@@ -36,7 +36,7 @@ python3 scripts/interop_matrix.py
 
 显式 `%j` 优先于月日和 `%U`、`%W`。月份 13、日 32、序号 000 或 367，以及计算后超出 0001 至 9999 年的日期仍然报错。没有序号或完整周信息时，`2023-02-29` 仍是无效日期。需要检查月日与序号是否一致时，请分成两列分别解析后再比较。缺少年份时默认使用 1900。遇到无年份的 2 月 29 日时，Python 3.12 先用 1904 计算再恢复 1900，因此 `%m-%d (%j)` 的 `02-29 (060)` 无效，`02-29 (061)` 对应 1900-03-01。建议写明年份。
 
-下列限制保留。ISO 周日期要求 `%G`、`%V` 和星期齐全，不能与 `%j` 混用。单独的 `%U` 或 `%W` 缺少星期和日历分量时，两个参考工具都返回 1900-01-01。混用两套周数时，`%G-W%V-%u %W` 的 `2024-W09-4 11` 在两者中都得到 1900-03-15。为避免无意采用缺省日期或忽略 ISO 周年，本库拒绝这两类格式。
+单独的 ISO 周日期仍要求 `%G`、`%V` 和星期齐全，不能与 `%j` 混用。下表说明兼容导入对两种歧义周格式的处理。
 
 按下文准备 Python 3.12 环境并构建 Node 入口。将 `BIN` 设为原生程序路径，运行[日期组合对照](../scripts/test_calendar_combinations.py)。
 
@@ -50,7 +50,7 @@ work/interop-env/bin/python scripts/test_calendar_combinations.py --binary "$BIN
 
 `format: "any"` 的 `time` 允许 1 至 12 点加 `am` 或 `pm`，忽略标记的大小写。可指定分钟、秒和 1 至 6 位小数秒。例子包括 `3:00 am`、`3PM` 和 `12:01:02.5 pm`。这些时间没有时区，`3:00 am` 匹配 `03:00:00`，不会匹配 `03:00:00Z`。带偏移的 ISO 时钟仍用原有规则比较。
 
-这两项只扩展各自的 `any` 入口。Frictionless 5.21.0 也会读取 `11st May 2024` 和 `0 am`，这里保留后缀与小时的检查。0.45.2 的 `datetime any` 同样会将 `10th Jan 1969 9 am` 读成无时区的日期时间。0.45.4 的校验命令在默认 `datetime` 格式下也可保留无时区的 ISO 值，并附上告警。用 `--strict` 可恢复原来的时区要求。参见[字段读值对照](UPSTREAM-V1.md)。
+这两项只扩展各自的 `any` 入口。Frictionless 5.21.0 也会读取 `11st May 2024` 和 `0 am`，这里保留后缀与小时的检查。0.45.2 的 `datetime any` 同样会将 `10th Jan 1969 9 am` 读成无时区的日期时间。0.45.5 的校验命令在默认 `datetime` 格式下也可保留无时区的 ISO 值，并附上告警。用 `--strict` 可恢复原来的时区要求。参见[字段读值对照](UPSTREAM-V1.md)。
 
 ## 按条款查证据
 
@@ -66,7 +66,7 @@ work/interop-env/bin/python scripts/test_calendar_combinations.py --binary "$BIN
 
 ## 七个历史反例
 
-0.45.4 的原生与 Node 校验命令提供三种读法。默认读法也可写成 `--compat-frictionless`。`--strict` 收紧日期和几何检查。`--reference-frictionless` 用于与 Frictionless 5.21.0 交换数据时复核，改变年份和损坏引号的读法。三个选项互斥。
+0.45.5 的原生与 Node 校验命令提供三种读法。默认读法也可写成 `--compat-frictionless`。`--strict` 收紧日期和几何检查。`--reference-frictionless` 用于与 Frictionless 5.21.0 交换数据时复核，改变年份和损坏引号的读法。三个选项互斥。
 
 | 输入 | 严格 | 默认 | 参考模式 | Frictionless 5.21.0 |
 | --- | --- | --- | --- | --- |
@@ -91,7 +91,7 @@ work/interop-env/bin/python scripts/test_calendar_combinations.py --binary "$BIN
 
 ## 复跑独立工具和旧版
 
-在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.4/.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，执行前两行后运行 `work/interop-env/bin/python scripts/interop_matrix.py --reference`。
+在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.5/.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，执行前两行后运行 `work/interop-env/bin/python scripts/interop_matrix.py --reference`。
 
 ```sh
 python3.12 -m venv work/interop-env
@@ -131,3 +131,46 @@ python3 scripts/test_frictionless_reexport.py --binary "$BIN" --reference-python
 ```
 
 若要用 MoonFriction 写出数据包，请使用 [Node CLI](COMPATIBILITY.md#data-package-v1)。`export` 先逐行校验表格，再复制本地数据文件。`export-package` 按通用资源复制文件和本地引用，核对声明的字节数及摘要，不逐行校验。两者都需要新目标目录。原生程序可校验这些本地表格包，不提供数据包导出命令。`shards export-index` 仅导出分片清单。
+
+## 日期交接
+
+[Table Schema v1](https://specs.frictionlessdata.io/table-schema/#date-time-datetime) 允许显式日期模式。这里用 [Python 3.12 的 strptime](https://docs.python.org/3.12/library/datetime.html#strftime-and-strptime-format-codes) 和 Frictionless 5.21.0 作为具体接收端。表内日期是这组输入的读值，两个缺省到 1900 年的结果尤其需要人工确认。
+
+| 显式格式 | 输入 | 0.45.5 导入及读回 |
+| --- | --- | --- |
+| `%Y-Été-%m-%d` | `2024-été-02-29` | 2024-02-29 |
+| `%Y ГОД %m %d` | `2024 год 02 29` | 2024-02-29 |
+| `%Y.ß.%m.%d` | `2024.ẞ.02.29` | 2024-02-29，拒绝把 ß 展开为 SS |
+| `%d Ö %Y %m` | `29 ö 2024 02` | 2024-02-29，重音必须匹配 |
+| `%U` | `05` | 1900-01-01，周数缺少星期，使用缺省日期 |
+| `%G-W%V-%u %W` | `2024-W09-4 11` | 1900-03-15，参考端优先使用公历周数与星期，未指定公历年 |
+| `%Y-%m-%e` | `2024-02- 9` | 2024-02-09，Python 原样拒绝 `%e`，兼容导出后可读 |
+
+默认、`--compat-frictionless` 和 `--reference-frictionless` 对表中两类周数给出 `date-week-ambiguous`。可按告警定位原行。若无权选择缺省解释，请用 `--strict`，这两类描述符会返回 `unsupported`。单独的 ISO 周和有完整星期的公历周沿用各自校验规则。
+
+### 导出给 Python
+
+普通 `export` 继续严格校验并保留 C 风格 `%e`。确认周数解释后，需要与 Python 交换时可在仓库根目录执行以下命令，输出目录应当尚不存在。
+
+```sh
+sh scripts/build.sh
+node scripts/cli.mjs validate input/datapackage.json
+node scripts/cli.mjs export input/datapackage.json portable --portable-dates
+node scripts/cli.mjs validate portable/datapackage.json --strict
+```
+
+- 若只需处理 `%e`，改写描述符中的日指令为 `%d`，保留字面 `%%e` 和 CSV 字节。
+- 对上述两种歧义周日期，按兼容读值重写本地 CSV 的日期列及相关上下限和枚举。输出用 UTF-8、逗号、双引号和每个分片的表头，保留其他列的值。原有资源长度和哈希会重算。报告的 `portableDates` 列出变更，告警位置指向输入文件。
+- 该选项仅供本地内置配置使用。周数转换限 CSV 中的 `date`。远程读取、自定义 profile、路径重用、转换结果与缺失标记冲突，或输出未通过严格复验时停止。它只处理这里的日期差异，不能使任意方言或扩展都被 Python 接受。输入文件保持原样。
+
+### 独立复验
+
+使用 Node.js 24、Python 3.12 和对应平台的原生程序，令 `BIN` 指向该可执行文件。下列命令按七组有效、非法和外键错日输入核对四条 CLI 路径，检查警告和错误位置，再用 Frictionless 读回有效包。单独的 [MoonBit 消费者](../examples/date-consumer)在临时副本中破坏大小写匹配，必须能检测到首个反例，恢复后再次验证。
+
+```sh
+python3.12 -m pip install -r scripts/requirements-reference.txt
+sh scripts/build.sh
+python3.12 scripts/test_date_interop.py --binary "$BIN" --output dates.json
+node scripts/test_portable_guards.mjs
+python3.12 scripts/test_date_consumer.py --prove-regression
+```

@@ -246,10 +246,13 @@ fn set_numeric_part(
     83 => parts.second = value
     106 => parts.ordinal = value
     71 => parts.iso_year = value
-    86 | 85 | 87 => {
-      parts.week_kind = directive
-      parts.week = value
-    }
+    86 | 85 | 87 =>
+      // CPython resolves a calendar week before an ISO week, regardless of
+      // their order in the pattern. Strict fields never mix these systems.
+      if directive != 86 || parts.week_kind == 0 {
+        parts.week_kind = directive
+        parts.week = value
+      }
     117 | 119 => parts.weekday = if value == 0 { 7 } else { value }
     _ => return false
   }
@@ -265,6 +268,11 @@ fn temporal_digit_spelling(
   value : Int32,
   non_ascii : Int32,
 ) -> Bool {
+  // %V permits a single digit or 01..53. In a mixed pattern the ISO
+  // value is not used to resolve the date, but its spelling still matters.
+  if directive == 86 && width == 2 && value == 0 {
+    return false
+  }
   if non_ascii == 0 {
     return true
   }
@@ -323,6 +331,8 @@ fn pattern_starts_numeric(format : String, index : Int32) -> Bool {
 fn temporal_literal_code(code : Int32) -> Int32 {
   if code >= 65 && code <= 90 {
     code + 32
+  } else if code >= 128 {
+    temporal_unicode_literal_code(code)
   } else {
     code
   }
@@ -357,12 +367,19 @@ fn parse_with_pattern(
           format_index += 1
         }
       } else {
-        let actual = raw.code_unit_at(raw_index).to_int()
-        if temporal_literal_code(actual) != temporal_literal_code(format_code) {
+        // Match one scalar per literal, including supplementary letters.
+        // Full folding would let two input characters match one literal.
+        guard raw.get_char(raw_index) is Some(actual) &&
+          format.get_char(format_index) is Some(expected) &&
+          (
+            actual == expected ||
+            temporal_literal_code(actual.to_int()) ==
+            temporal_literal_code(expected.to_int())
+          ) else {
           return Err("Literal format text does not match input")
         }
-        raw_index += 1
-        format_index += 1
+        raw_index += if actual.to_int() > 0xFFFF { 2 } else { 1 }
+        format_index += if expected.to_int() > 0xFFFF { 2 } else { 1 }
       }
       continue
     }
@@ -702,7 +719,11 @@ fn normalize_pattern(
 }
 
 ///|
-fn supports_pattern(type_name : String, pattern : String) -> Bool {
+fn supports_pattern(
+  type_name : String,
+  pattern : String,
+  allow_week_fallback~ : Bool = false,
+) -> Bool {
   let format = expand_temporal_pattern(pattern)
   if format.length() == 0 {
     return false
@@ -757,11 +778,15 @@ fn supports_pattern(type_name : String, pattern : String) -> Bool {
   let has_date = if iso != 0 {
     // ISO week dates need %G, %V and a weekday. Calendar fields may be
     // descriptive, but %j is incompatible and mixing week systems is ambiguous.
-    iso == (2048 | 4096) && weekday && (calendar & (1024 | 8192)) == 0
+    iso == (2048 | 4096) &&
+    weekday &&
+    (calendar & 1024) == 0 &&
+    (allow_week_fallback || (calendar & 8192) == 0)
   } else {
     // %j may accompany any subset of year/month/day. With no weekday, a
     // %U/%W token is descriptive only and cannot supply a date by itself.
-    (calendar & (1 | 2 | 4 | 1024)) != 0 || ((calendar & 8192) != 0 && weekday)
+    (calendar & (1 | 2 | 4 | 1024)) != 0 ||
+    ((calendar & 8192) != 0 && (weekday || allow_week_fallback))
   }
   let clock = seen & (8 | 256 | 512)
   let valid_clock = clock == 0 || clock == 8 || clock == 256 || clock == 768
@@ -797,6 +822,14 @@ pub fn supports_temporal_format(type_name : String, format : String) -> Bool {
     (type_name == "year" && format == ReferenceYear) ||
     (type_name == "datetime" && format == LocalIso) ||
     temporal_policy_base(type_name, format) is Some(_) ||
+    (
+      format.has_prefix(ImportWeek) &&
+      supports_pattern(
+        type_name,
+        format[ImportWeek.length():].to_owned(),
+        allow_week_fallback=true,
+      )
+    ) ||
     supports_pattern(type_name, format)
   }
 }
@@ -1048,7 +1081,8 @@ fn normalize_any(type_name : String, raw : String) -> Result[String, String] {
 /// Formats use the C locale and %Z accepts UTC or GMT. Unknown directives
 /// and duplicate components are rejected. Missing calendar or clock components
 /// default to 1900-01-01 at midnight. An explicit %j resolves the date even
-/// when month/day or %U/%W disagree. ASCII literal letters ignore case.
+/// when month/day or %U/%W disagree. Literal letters ignore case one Unicode
+/// scalar at a time, following CPython 3.12 strptime.
 /// Numeric directives use their own ASCII and Unicode digit positions. `%y` uses the
 /// POSIX 69/68 pivot; `%f` accepts one to six fractional digits and trims trailing
 /// zeroes. %z accepts seconds and fractional seconds. An offset time preserves
@@ -1086,6 +1120,8 @@ pub fn normalize_temporal_format(
       normalize_any_date(raw, month_first=Some(false))
     LocalIso => normalize_iso_datetime(raw, KeepLocal)
     "x-moonfriction-assume-utc" => normalize_iso_datetime(raw, AssumeUTC)
+    _ if format.has_prefix(ImportWeek) =>
+      normalize_pattern(type_name, raw, format[ImportWeek.length():].to_owned())
     _ => normalize_pattern(type_name, raw, format)
   }
 }

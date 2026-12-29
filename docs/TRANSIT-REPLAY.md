@@ -4,7 +4,7 @@
 
 ## 一分钟跑完三期小样
 
-下载并解压 [MoonFriction-0.45.4-transit-replay.zip](https://github.com/Kleinrat/MoonFriction/releases/download/v0.45.4/MoonFriction-0.45.4-transit-replay.zip)。准备 Python 3.9+ 和 Node.js 24，进入含有 `scripts` 和 `examples` 的解压目录。包中已包含编译好的校验器和三期样例，可断网运行。Windows 可将 `python3` 换为 `py -3`。
+下载并解压 [MoonFriction-0.45.5-transit-replay.zip](https://github.com/Kleinrat/MoonFriction/releases/download/v0.45.5/MoonFriction-0.45.5-transit-replay.zip)。准备 Python 3.9+ 和 Node.js 24，进入含有 `scripts` 和 `examples` 的解压目录。包中已包含编译好的校验器和三期样例，可断网运行。Windows 可将 `python3` 换为 `py -3`。
 
 如果使用源码，请先在项目根目录执行 `moon update` 和 `sh scripts/build.sh`，再运行同一条命令。
 

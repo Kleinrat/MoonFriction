@@ -6,7 +6,7 @@
 
 [三个交付场景](SCOPE.md)覆盖修复、导出、读回与规则变更。自 0.45.2 起，整数和数值允许外侧 XML 空白。`datetime any` 可以保留无时区时间，显式格式不含时区指令时也保留无时区语义。
 
-0.45.4 的原生 `validate`、`validate-schema` 和 Node `validate`、`validate-external` 默认对无时区的 ISO 日期时间、独立 TopoJSON 几何对象、未补零日期和可推断的月日歧义给出告警并继续检查。`--strict` 收紧这些字段。另有 `--reference-frictionless` 用于四位年份和两类引号恢复。[三种读法的逐项差异](INTEROP.md#七个历史反例)。MoonBit 原有解析函数继续严格检查字段。
+0.45.5 的原生 `validate`、`validate-schema` 和 Node `validate`、`validate-external` 默认对无时区的 ISO 日期时间、独立 TopoJSON 几何对象、未补零日期和可推断的月日歧义给出告警并继续检查。`--strict` 收紧这些字段。另有 `--reference-frictionless` 用于四位年份和两类引号恢复。[三种读法的逐项差异](INTEROP.md#七个历史反例)。MoonBit 原有解析函数继续严格检查字段。
 
 ### 交换检查与适用范围
 
@@ -34,7 +34,7 @@
 
 [89 组可重放输入](../examples/exchange-regression/README.md)包含误收、误拒和诊断错误。数字要求小数点两侧合计至少有一位数字。整数 `bareNumber: false` 的字符串界限与数据使用一致的转换规则。
 
-显式日期时间模式使用已支持指令的缺省分量，允许按指令匹配 Unicode 16 十进制数字。ASCII 英文字面量忽略大小写。时区指令 `%z` 中的 UTC 标志仍须大写。无日期的时刻保留偏移产生的跨日差值，带偏移和不带偏移的时刻没有可比较顺序。默认格式与 `any` 分别按各自的语法解析。
+显式日期时间模式使用已支持指令的缺省分量，允许按指令匹配 Unicode 16 十进制数字。日期和时间格式中的文字按 Unicode 单码点忽略大小写，使用与 Python 3.12 对照的[大小写表](../third_party/unicode/README.md)。不删除重音，不将多个码点合成一个，不展开 ß 为 SS。[七组日期交接用例](INTEROP.md#日期交接)时区指令 `%z` 中的 UTC 标志仍须大写。无日期的时刻保留偏移产生的跨日差值，带偏移和不带偏移的时刻没有可比较顺序。默认格式与 `any` 分别按各自的语法解析。
 
 `geopoint` 在有原始数字文本时先用十进制判定范围。通过后仍按 Double 归一化，无法恢复调用方已经舍入的数值。GeoJSON 按 RFC 7946 校验定义成员间的冲突，保留合法的扩展属性。与 Frictionless 5.21.0 行为不同的情形在专项测试中单独列出。
 

@@ -19,6 +19,11 @@ const ImportDate = "x-moonfriction-import-date"
 const ImportAnyDate = "x-moonfriction-import-any-date"
 
 ///|
+// The NUL separator cannot occur in a legal format. Preserve the original
+// pattern for parsing, including %% escapes and the user's literal text.
+const ImportWeek = "\u0000week:"
+
+///|
 const ReferenceYear = "x-moonfriction-reference-year"
 
 ///|
@@ -39,6 +44,10 @@ fn FieldPolicy::effective_format(
     (_, Date, "default") => ImportDate
     (_, Date, "any") => ImportAnyDate
     (_, DateTime, "default") => LocalIso
+    (_, Date | DateTime, _) if (format.contains("%U") || format.contains("%W")) &&
+      !supports_pattern(kind_label(kind), format) &&
+      supports_pattern(kind_label(kind), format, allow_week_fallback=true) =>
+      ImportWeek + format
     (_, GeoJson, "topojson") => TopoObject
     _ => format
   }
@@ -337,8 +346,10 @@ fn parse_schema_value(
     }
     let declared_format = prop(entry, "format")
     let wire_format = json_text(declared_format).unwrap_or("default")
+    let effective_wire = policy.effective_format(kind, wire_format)
     if (!(declared_format is Null) && !(declared_format is String(_))) ||
-      !supported_field_format(kind, wire_format) ||
+      !supported_field_format(kind, effective_wire) ||
+      wire_format.has_prefix(ImportWeek) ||
       wire_format
       is (TopoObject | LocalIso | ImportDate | ImportAnyDate | ReferenceYear) ||
       temporal_policy_base(kind_label(kind), wire_format) is Some(_) {
@@ -349,7 +360,7 @@ fn parse_schema_value(
     let resolved = resolve_temporal_policy(
       entry, kind, wire_format, resource, fname, errors,
     )
-    let format = policy.effective_format(kind, resolved)
+    let format = if resolved == wire_format { effective_wire } else { resolved }
     let boolean_tokens = boolean_tokens(entry, kind, resource, fname, errors)
     let numeric_format = numeric_format(entry, kind, resource, fname, errors)
     let constraints = prop(entry, "constraints")

@@ -1,0 +1,357 @@
+{
+  "start_utc": "2026-12-29T01:59:21.787367+00:00",
+  "cli": "moonfriction 0.45.5",
+  "cli_sha256": "585b1b8098fe8331f49c6ee6466a30bcc2c15b9dee7719ce5043e67b011e4fc1",
+  "script_sha256": "f7481c8c98908287f5c7c4e7f5d4ce396512317a99c92567d95e66dace418b5d",
+  "system": "Darwin",
+  "machine": "arm64",
+  "kernel": "27.0.0",
+  "python": "3.12.16",
+  "sqlite": "3.55.0",
+  "scope": "full",
+  "rounds": 3,
+  "snapshots": [
+    {
+      "name": "2026-12-10.csv",
+      "commit": "c1720553ddbf2cb743b1ddc01b5092f9a0e59a79",
+      "sha256": "16fa58e84f97f57cbaf4ca3197943df41226627229c01b9c4993d00b037cfb41",
+      "full_sha256": "16fa58e84f97f57cbaf4ca3197943df41226627229c01b9c4993d00b037cfb41",
+      "regional_sha256": "11d7d43949567e577cbe5c9f72e69f46510aaea6c88e326c17c9fc14bf82781b",
+      "url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/c1720553ddbf2cb743b1ddc01b5092f9a0e59a79/airports.csv",
+      "bytes": 12778869,
+      "rows": 86505,
+      "small_airport": 42810
+    },
+    {
+      "name": "2026-12-11.csv",
+      "commit": "b025de815aa02d2f0e4de740fb469f73d130e5ce",
+      "sha256": "fc01f53f6bf92a1082836cc6d0c80d4cb35182c8003555f4e56ec60c90765921",
+      "full_sha256": "fc01f53f6bf92a1082836cc6d0c80d4cb35182c8003555f4e56ec60c90765921",
+      "regional_sha256": "11d7d43949567e577cbe5c9f72e69f46510aaea6c88e326c17c9fc14bf82781b",
+      "url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/b025de815aa02d2f0e4de740fb469f73d130e5ce/airports.csv",
+      "bytes": 12779324,
+      "rows": 86508,
+      "small_airport": 42810
+    },
+    {
+      "name": "2026-12-12.csv",
+      "commit": "921b4612fbd9266d07851c8f959ccb7da37b51b3",
+      "sha256": "2453e1ad6da3d7c9388bb43280b61b5a471768c26c79bb97f3716893a43c354a",
+      "full_sha256": "2453e1ad6da3d7c9388bb43280b61b5a471768c26c79bb97f3716893a43c354a",
+      "regional_sha256": "b026e5b633cf0e824fcc6e68b001c550567c082277effafbe94ebd19078ad76b",
+      "url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/921b4612fbd9266d07851c8f959ccb7da37b51b3/airports.csv",
+      "bytes": 12780500,
+      "rows": 86517,
+      "small_airport": 42810
+    }
+  ],
+  "pairs": [
+    {
+      "old": "2026-12-10.csv",
+      "new": "2026-12-11.csv",
+      "unchanged": 86499,
+      "changed_keys": [
+        "1290",
+        "1292",
+        "1891",
+        "28162",
+        "28327",
+        "613404",
+        "613504",
+        "613505",
+        "613506"
+      ],
+      "movements": [],
+      "keys_in_union": 86508,
+      "added": 3,
+      "removed": 0,
+      "changed": 6,
+      "runs": [
+        {
+          "file": "pair-1-1-dict.json",
+          "sha256": "5210ff466c8647d3b4bbed776f64cf991ae5d516bef1ca11125f85918f73c187",
+          "wall_ms": 373.089541,
+          "peak_rss_mib": 116.65625,
+          "tool": "dict",
+          "round": 1,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-1-1-sqlite.json",
+          "sha256": "990a0b97819e7d3d9bcafc20a4e50ba6822bb87134968adfaad9e24c9ec875d1",
+          "wall_ms": 693.302291,
+          "peak_rss_mib": 57.640625,
+          "tool": "sqlite",
+          "round": 1,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-1-1-moonfriction.json",
+          "sha256": "1e6d6ceaf377cc185146754f604e575eaa22124501b4091abe6cf39e927c3dd6",
+          "wall_ms": 435.547458,
+          "peak_rss_mib": 184.59375,
+          "tool": "moonfriction",
+          "round": 1,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-1-2-sqlite.json",
+          "sha256": "990a0b97819e7d3d9bcafc20a4e50ba6822bb87134968adfaad9e24c9ec875d1",
+          "wall_ms": 675.680708,
+          "peak_rss_mib": 57.765625,
+          "tool": "sqlite",
+          "round": 2,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-1-2-moonfriction.json",
+          "sha256": "1e6d6ceaf377cc185146754f604e575eaa22124501b4091abe6cf39e927c3dd6",
+          "wall_ms": 438.065833,
+          "peak_rss_mib": 184.578125,
+          "tool": "moonfriction",
+          "round": 2,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-1-2-dict.json",
+          "sha256": "5210ff466c8647d3b4bbed776f64cf991ae5d516bef1ca11125f85918f73c187",
+          "wall_ms": 327.196083,
+          "peak_rss_mib": 116.34375,
+          "tool": "dict",
+          "round": 2,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-1-3-moonfriction.json",
+          "sha256": "1e6d6ceaf377cc185146754f604e575eaa22124501b4091abe6cf39e927c3dd6",
+          "wall_ms": 428.362042,
+          "peak_rss_mib": 184.59375,
+          "tool": "moonfriction",
+          "round": 3,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-1-3-dict.json",
+          "sha256": "5210ff466c8647d3b4bbed776f64cf991ae5d516bef1ca11125f85918f73c187",
+          "wall_ms": 357.291542,
+          "peak_rss_mib": 116.25,
+          "tool": "dict",
+          "round": 3,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-1-3-sqlite.json",
+          "sha256": "990a0b97819e7d3d9bcafc20a4e50ba6822bb87134968adfaad9e24c9ec875d1",
+          "wall_ms": 644.157416,
+          "peak_rss_mib": 57.375,
+          "tool": "sqlite",
+          "round": 3,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        }
+      ],
+      "medians": {
+        "dict": {
+          "wall_ms": 357.292,
+          "peak_rss_mib": 116.344
+        },
+        "sqlite": {
+          "wall_ms": 675.681,
+          "peak_rss_mib": 57.641
+        },
+        "moonfriction": {
+          "wall_ms": 435.547,
+          "peak_rss_mib": 184.594
+        }
+      }
+    },
+    {
+      "old": "2026-12-11.csv",
+      "new": "2026-12-12.csv",
+      "unchanged": 86500,
+      "changed_keys": [
+        "16383",
+        "307401",
+        "320507",
+        "321322",
+        "44081",
+        "505154",
+        "517877",
+        "613508",
+        "613510",
+        "613511",
+        "613512",
+        "613514",
+        "613520",
+        "613521",
+        "613522",
+        "613523",
+        "7172"
+      ],
+      "movements": [
+        [
+          "in",
+          "613521"
+        ],
+        [
+          "out",
+          "16383"
+        ]
+      ],
+      "keys_in_union": 86517,
+      "added": 9,
+      "removed": 0,
+      "changed": 8,
+      "runs": [
+        {
+          "file": "pair-2-1-dict.json",
+          "sha256": "52dd29f0a7e6a28e39e968a28a2cecf12cfb802390edd966c378d63fdf77e099",
+          "wall_ms": 321.41775,
+          "peak_rss_mib": 117.109375,
+          "tool": "dict",
+          "round": 1,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-2-1-sqlite.json",
+          "sha256": "19a4ff802a96596ade54c2782032e6794830c38f813d6bcb4faaddc6a95c6453",
+          "wall_ms": 713.534459,
+          "peak_rss_mib": 57.671875,
+          "tool": "sqlite",
+          "round": 1,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-2-1-moonfriction.json",
+          "sha256": "f2217ed6eb76e554a64f62f05891f323c7da0e6580c40d6ae9930ea6520aadd3",
+          "wall_ms": 574.925667,
+          "peak_rss_mib": 184.59375,
+          "tool": "moonfriction",
+          "round": 1,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-2-2-sqlite.json",
+          "sha256": "19a4ff802a96596ade54c2782032e6794830c38f813d6bcb4faaddc6a95c6453",
+          "wall_ms": 959.732166,
+          "peak_rss_mib": 57.4375,
+          "tool": "sqlite",
+          "round": 2,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-2-2-moonfriction.json",
+          "sha256": "f2217ed6eb76e554a64f62f05891f323c7da0e6580c40d6ae9930ea6520aadd3",
+          "wall_ms": 440.892875,
+          "peak_rss_mib": 184.609375,
+          "tool": "moonfriction",
+          "round": 2,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-2-2-dict.json",
+          "sha256": "52dd29f0a7e6a28e39e968a28a2cecf12cfb802390edd966c378d63fdf77e099",
+          "wall_ms": 347.251041,
+          "peak_rss_mib": 117.203125,
+          "tool": "dict",
+          "round": 2,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-2-3-moonfriction.json",
+          "sha256": "f2217ed6eb76e554a64f62f05891f323c7da0e6580c40d6ae9930ea6520aadd3",
+          "wall_ms": 440.192541,
+          "peak_rss_mib": 184.59375,
+          "tool": "moonfriction",
+          "round": 3,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-2-3-dict.json",
+          "sha256": "52dd29f0a7e6a28e39e968a28a2cecf12cfb802390edd966c378d63fdf77e099",
+          "wall_ms": 353.411333,
+          "peak_rss_mib": 116.84375,
+          "tool": "dict",
+          "round": 3,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        },
+        {
+          "file": "pair-2-3-sqlite.json",
+          "sha256": "19a4ff802a96596ade54c2782032e6794830c38f813d6bcb4faaddc6a95c6453",
+          "wall_ms": 823.522833,
+          "peak_rss_mib": 57.515625,
+          "tool": "sqlite",
+          "round": 3,
+          "diff_fp": [],
+          "diff_fn": [],
+          "movement_fp": [],
+          "movement_fn": []
+        }
+      ],
+      "medians": {
+        "dict": {
+          "wall_ms": 347.251,
+          "peak_rss_mib": 117.109
+        },
+        "sqlite": {
+          "wall_ms": 823.523,
+          "peak_rss_mib": 57.516
+        },
+        "moonfriction": {
+          "wall_ms": 440.893,
+          "peak_rss_mib": 184.594
+        }
+      }
+    }
+  ]
+}

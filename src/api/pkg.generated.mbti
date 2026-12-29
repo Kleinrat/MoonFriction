@@ -145,6 +145,8 @@ pub fn open_snapshot_plan(String, String, String) -> SnapshotHandle
 
 pub fn parse_control_json(String) -> Result[@json.Json, String]
 
+pub fn portable_date_plan_json(String, String) -> String
+
 pub fn project_manifest_external_row(@core.ManifestExternalProjection, FixedArray[String], Bool, (FixedArray[String], FixedArray[String], FixedArray[String], Bool) -> Unit) -> Bool
 
 pub fn push_csv_chunk(CsvSession, String) -> Bool

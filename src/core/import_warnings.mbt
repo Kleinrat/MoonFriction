@@ -56,6 +56,14 @@ fn ImportWarnings::for_row(
             field.name,
             "Both month/day and day/month are valid. Interpreted as month/day/year. Declare a date format to specify the order.",
           )
+        _ if field.uses_week_fallback() =>
+          issue(
+            "date-week-ambiguous",
+            resource,
+            row,
+            field.name,
+            "Ambiguous week date. A bare %U/%W resolves to 1900-01-01. In mixed week systems the calendar week wins and a missing calendar year defaults to 1900. Specify an explicit calendar date or use strict validation.",
+          )
         LocalIso =>
           issue(
             "datetime-no-zone",
@@ -81,6 +89,14 @@ fn ImportWarnings::for_row(
 ///|
 fn observes_imports(fields : Array[Field]) -> Bool {
   fields.any(f => {
-    f.format is (LocalIso | TopoObject | ImportDate | ImportAnyDate)
+    f.format is (LocalIso | TopoObject | ImportDate | ImportAnyDate) ||
+    f.uses_week_fallback()
   })
+}
+
+///|
+/// Whether a parsed date or datetime uses the compatibility interpretation
+/// of an incomplete or mixed calendar week. A missing value never warns.
+pub fn Field::uses_week_fallback(self : Field) -> Bool {
+  self.kind is (Date | DateTime) && self.format.has_prefix(ImportWeek)
 }

@@ -11,3 +11,7 @@ Place the three files in one directory. From the project root, run `python3 scri
 ## Date and time literals
 
 Use CPython 3.12 (Unicode 15.0) with [CaseFolding.txt](https://www.unicode.org/Public/16.0.0/ucd/CaseFolding.txt) from Unicode 16.0.0. Run `python3.12 scripts/generate_temporal_case.py CaseFolding.txt`. The script checks the input digest and prints only the table at the start of `src/core/temporal_literal_case.mbt`. Keep the lookup function following it. The table uses simple/common mappings for assigned source characters and two explicit I variants to match the Python reader. The same [Unicode license](LICENSE) applies.
+
+## Python-compatible regex classes
+
+Run `python3.12 scripts/generate_python_pattern.py` with CPython 3.12 (Unicode 15.0.0) and the checked-in category table. The generator enumerates Unicode code points with `str.isalnum`, `str.isdecimal` and `str.isspace`. It writes compact differences and whitespace ranges to `src/core/python_pattern_unicode.mbt`. No Python runtime is needed to validate data. The same [Unicode license](LICENSE) applies.

@@ -102,6 +102,15 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           python -m pip install -r scripts/requirements-reference.txt
           python scripts/test_date_interop.py --binary "$env:MF_BIN" --output work/native-release/date-interop.json
+      - name: Compare XSD and Python pattern modes on the unpacked CLI
+        shell: pwsh
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python scripts/generate_python_pattern.py
+          git diff --exit-code -- src/core/python_pattern_unicode.mbt
+          python scripts/test_pattern_interop.py --binary "$env:MF_BIN" --output work/native-release/pattern-interop.json
       - name: Time selected updates on the previous release and the unpacked executable
         if: github.repository == 'Kleinrat/MoonFriction' && github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/verify/') || github.ref == 'refs/heads/main')
         shell: pwsh

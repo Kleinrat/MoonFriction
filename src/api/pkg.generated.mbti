@@ -55,6 +55,8 @@ pub fn inspect_frictionless_package_json(String) -> String
 
 pub fn inspect_json(String) -> String
 
+pub fn inspect_package_with_patterns_json(String, String, String) -> String
+
 pub fn inspect_reference_package_json(String) -> String
 
 pub fn is_descriptor_json(String) -> Bool
@@ -105,6 +107,8 @@ pub fn open_csv_stream(String, String, String, String, Int32) -> CsvSession
 
 pub fn open_csv_stream_dialect(String, String, String, Int32) -> CsvSession
 
+pub fn open_csv_stream_with_patterns(String, String, String, Int32, String) -> CsvSession
+
 pub fn open_csv_trace() -> CsvTraceInput
 
 pub fn open_diagnosis_projection(String, String, String, Int32, (String, Bool, String, Int32, Int32) -> Unit) -> CsvSession
@@ -112,6 +116,8 @@ pub fn open_diagnosis_projection(String, String, String, Int32, (String, Bool, S
 pub fn open_disk_csv(DiskPlan, Int32, Int32, Int32, String, Int32, (String) -> Unit, (Int32, String, Int32, Int32) -> Unit) -> CsvSession
 
 pub fn open_disk_plan(String) -> DiskPlan
+
+pub fn open_disk_plan_with_patterns(String, String, String) -> DiskPlan
 
 pub fn open_external_part(@core.ExternalPlan, Int32, Int32, Int32, String, Int32, (String) -> Unit, (Int32, @core.Diagnostic, Int32, Int32) -> Unit) -> CsvSession
 
@@ -207,11 +213,15 @@ pub fn validate_mixed_json(String, String) -> String
 
 pub fn validate_profiled_tables_json(String, String, String, String) -> String
 
+pub fn validate_profiles_with_patterns_json(String, String, String, String) -> String
+
 pub fn validate_reference_profiles_json(String, String) -> String
 
 pub fn validate_reference_tables_json(String, String, String, String) -> String
 
 pub fn validate_resolved_tables(@core.Descriptor, Array[@core.TabularResourceInput], policy? : @core.FieldPolicy, analyze? : Bool) -> String
+
+pub fn validate_tables_with_patterns_json(String, String, String, String, String, String) -> String
 
 pub fn verify_csv_manifest_json(String, String) -> String
 

@@ -176,6 +176,7 @@ fn check_logical_cell(
   number : Int32,
   duplicate : Bool,
   errors : Array[Diagnostic],
+  warn? : (Field) -> Unit,
 ) -> Unit {
   if cell == Missing {
     if f.required {
@@ -318,12 +319,18 @@ fn check_logical_cell(
         )
       }
     }
-    if cell is TextValue(text) &&
-      f.pattern is Some(pattern) &&
-      pattern.matcher.execute(text[:]) is None {
-      errors.push(
-        issue("pattern", name, number, f.name, "Value does not match pattern"),
-      )
+    if cell is TextValue(text) && f.pattern is Some(pattern) {
+      let accepted = pattern.matcher.execute(text[:]) is Some(_)
+      if warn is Some(emit) &&
+        pattern.comparison is Some(other) &&
+        (other.execute(text[:]) is Some(_)) != accepted {
+        emit(f)
+      }
+      if !accepted {
+        errors.push(
+          issue("pattern", name, number, f.name, "Value does not match pattern"),
+        )
+      }
     }
     if (f.min_length is Some(_) || f.max_length is Some(_)) &&
       cell_length(cell) is Some(length) {
@@ -406,6 +413,7 @@ pub fn validate_table(
         cell != Missing &&
         output.any(prior => prior[column] == cell),
         errors,
+        warn?,
       )
       logical.push(cell)
     }

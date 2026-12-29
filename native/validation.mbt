@@ -364,7 +364,11 @@ async fn run_validation(bundle : PackageFiles, flags : ValidationFlags) -> Json 
     inputs.push({ name: resource.name, parts, })
   }
   let output = @json.parse(
-    @api.validate_resolved_tables(bundle.tables, inputs, policy=flags.policy),
+    @api.validate_resolved_tables(
+      bundle.tables,
+      inputs,
+      policy=flags.policy.fields,
+    ),
   )
   if output is Object(fields) && fields.get("errors") is Some(Array(errors)) {
     fields["complete"] = true

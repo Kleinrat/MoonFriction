@@ -294,6 +294,15 @@ pub fn FieldPolicy::parse_descriptor(
   self : FieldPolicy,
   text : String,
 ) -> Result[Descriptor, Array[Diagnostic]] {
+  self.default_validation().parse_descriptor(text)
+}
+
+///|
+/// Read this descriptor with the caller-selected field and pattern policies.
+pub fn ValidationPolicy::parse_descriptor(
+  self : ValidationPolicy,
+  text : String,
+) -> Result[Descriptor, Array[Diagnostic]] {
   let original = parse_descriptor_document(text) catch {
     _ => return Err([issue("json", "", 0, "", "Invalid JSON descriptor")])
   }
@@ -312,6 +321,15 @@ pub fn parse_mixed_descriptor(
 /// Apply the caller's field policy during parsing, including bounds and enums.
 pub fn FieldPolicy::parse_mixed_descriptor(
   self : FieldPolicy,
+  text : String,
+) -> Result[Descriptor, Array[Diagnostic]] {
+  self.default_validation().parse_mixed_descriptor(text)
+}
+
+///|
+/// Read this descriptor with the caller-selected field and pattern policies.
+pub fn ValidationPolicy::parse_mixed_descriptor(
+  self : ValidationPolicy,
   text : String,
 ) -> Result[Descriptor, Array[Diagnostic]] {
   self.parse_profiled_mixed_descriptor(text, Map([]), Map([]))
@@ -334,6 +352,19 @@ pub fn parse_profiled_mixed_descriptor(
 /// Apply the caller's field policy during parsing, including bounds and enums.
 pub fn FieldPolicy::parse_profiled_mixed_descriptor(
   self : FieldPolicy,
+  text : String,
+  profile_schemas : Map[String, Json],
+  resolved_documents : Map[String, Json],
+) -> Result[Descriptor, Array[Diagnostic]] {
+  self
+  .default_validation()
+  .parse_profiled_mixed_descriptor(text, profile_schemas, resolved_documents)
+}
+
+///|
+/// Read this descriptor with the caller-selected field and pattern policies.
+pub fn ValidationPolicy::parse_profiled_mixed_descriptor(
+  self : ValidationPolicy,
   text : String,
   profile_schemas : Map[String, Json],
   resolved_documents : Map[String, Json],
@@ -362,7 +393,7 @@ pub fn FieldPolicy::parse_profiled_mixed_descriptor(
 ///|
 fn parse_tabular_descriptor_value(
   original : Json,
-  policy : FieldPolicy,
+  policy : ValidationPolicy,
   mixed~ : Bool,
 ) -> Result[Descriptor, Array[Diagnostic]] {
   if unsupported_package_standard(original) is Some(error) {

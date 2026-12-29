@@ -294,25 +294,64 @@ pub fn schema_diff_json(old_text : String, new_text : String) -> String {
 }
 
 ///|
+/// Host options are supplied separately from the untrusted package.
+fn host_policy(
+  fields : String,
+  patterns : String,
+) -> Result[@core.ValidationPolicy, @core.Diagnostic] {
+  let field_policy : @core.FieldPolicy = match fields {
+    "strict" => @core.StrictV1
+    "frictionless" => @core.Frictionless5
+    "reference" => @core.Reference5
+    _ => return Err(policy_error("Expected strict, frictionless or reference"))
+  }
+  match patterns {
+    "" => Ok(field_policy.default_validation())
+    "python" => Ok(field_policy.with_patterns(@core.Python))
+    "xsd" => Ok(field_policy.with_patterns(@core.Xsd))
+    _ => Err(policy_error("Expected pattern mode xsd or python"))
+  }
+}
+
+///|
+fn policy_error(message : String) -> @core.Diagnostic {
+  { code: "input", resource: "", row: 0, field: "", message, }
+}
+
+///|
+fn invalid_policy(error : @core.Diagnostic) -> String {
+  ({ "ok": false, "errors": @json.to_json([error]) } : Json).stringify()
+}
+
+///|
 #export_name("inspect_data_package_json")
 pub fn inspect_data_package_json(text : String) -> String {
-  inspect_package(text, @core.StrictV1)
+  inspect_package_with_patterns_json(text, "strict", "")
 }
 
 ///|
 #export_name("inspect_frictionless_package_json")
 pub fn inspect_frictionless_package_json(text : String) -> String {
-  inspect_package(text, @core.Frictionless5)
+  inspect_package_with_patterns_json(text, "frictionless", "")
 }
 
 ///|
 #export_name("inspect_reference_package_json")
 pub fn inspect_reference_package_json(text : String) -> String {
-  inspect_package(text, @core.Reference5)
+  inspect_package_with_patterns_json(text, "reference", "")
 }
 
 ///|
-fn inspect_package(text : String, policy : @core.FieldPolicy) -> String {
+#export_name("inspect_package_with_patterns_json")
+pub fn inspect_package_with_patterns_json(
+  text : String,
+  fields : String,
+  patterns : String,
+) -> String {
+  let policy = match host_policy(fields, patterns) {
+    Err(error) => return invalid_policy(error)
+    Ok(value) => value
+  }
   match policy.parse_data_package(text) {
     Err(errors) =>
       ({ "ok": false, "errors": @json.to_json(errors) } : Json).stringify()
@@ -364,7 +403,7 @@ pub fn validate_data_package_profiles_json(
   text : String,
   documents : String,
 ) -> String {
-  validate_profiles(text, documents, @core.StrictV1)
+  validate_profiles_with_patterns_json(text, documents, "strict", "")
 }
 
 ///|
@@ -373,7 +412,7 @@ pub fn validate_frictionless_profiles_json(
   text : String,
   documents : String,
 ) -> String {
-  validate_profiles(text, documents, @core.Frictionless5)
+  validate_profiles_with_patterns_json(text, documents, "frictionless", "")
 }
 
 ///|
@@ -382,15 +421,21 @@ pub fn validate_reference_profiles_json(
   text : String,
   documents : String,
 ) -> String {
-  validate_profiles(text, documents, @core.Reference5)
+  validate_profiles_with_patterns_json(text, documents, "reference", "")
 }
 
 ///|
-fn validate_profiles(
+#export_name("validate_profiles_with_patterns_json")
+pub fn validate_profiles_with_patterns_json(
   text : String,
   documents : String,
-  policy : @core.FieldPolicy,
+  fields : String,
+  patterns : String,
 ) -> String {
+  let policy = match host_policy(fields, patterns) {
+    Err(error) => return invalid_policy(error)
+    Ok(value) => value
+  }
   match policy.parse_data_package(text) {
     Err(errors) =>
       ({ "ok": false, "errors": @json.to_json(errors) } : Json).stringify()
@@ -507,12 +552,8 @@ pub fn validate_profiled_tables_json(
   references : String,
   inputs : String,
 ) -> String {
-  validate_with_policy(
-    descriptor,
-    documents,
-    references,
-    inputs,
-    @core.StrictV1,
+  validate_tables_with_patterns_json(
+    descriptor, documents, references, inputs, "strict", "",
   )
 }
 
@@ -524,12 +565,8 @@ pub fn validate_frictionless_tables_json(
   references : String,
   inputs : String,
 ) -> String {
-  validate_with_policy(
-    descriptor,
-    documents,
-    references,
-    inputs,
-    @core.Frictionless5,
+  validate_tables_with_patterns_json(
+    descriptor, documents, references, inputs, "frictionless", "",
   )
 }
 
@@ -541,23 +578,25 @@ pub fn validate_reference_tables_json(
   references : String,
   inputs : String,
 ) -> String {
-  validate_with_policy(
-    descriptor,
-    documents,
-    references,
-    inputs,
-    @core.Reference5,
+  validate_tables_with_patterns_json(
+    descriptor, documents, references, inputs, "reference", "",
   )
 }
 
 ///|
-fn validate_with_policy(
+#export_name("validate_tables_with_patterns_json")
+pub fn validate_tables_with_patterns_json(
   descriptor : String,
   documents : String,
   references : String,
   inputs : String,
-  policy : @core.FieldPolicy,
+  fields : String,
+  patterns : String,
 ) -> String {
+  let policy = match host_policy(fields, patterns) {
+    Err(error) => return invalid_policy(error)
+    Ok(value) => value
+  }
   let parsed = resolved_descriptor(descriptor, documents, references, policy~)
   if inputs == "" {
     match parsed {
@@ -566,7 +605,7 @@ fn validate_with_policy(
         ({ "ok": false, "errors": @json.to_json(errors) } : Json).stringify()
     }
   } else {
-    validate_mixed_result(parsed, inputs, policy~)
+    validate_mixed_result(parsed, inputs, policy=policy.fields)
   }
 }
 
@@ -575,7 +614,7 @@ fn resolved_descriptor(
   descriptor : String,
   documents : String,
   references : String,
-  policy~ : @core.FieldPolicy = @core.StrictV1,
+  policy~ : @core.ValidationPolicy = @core.FieldPolicy::StrictV1.default_validation(),
 ) -> Result[@core.Descriptor, Array[@core.Diagnostic]] {
   guard descriptor_envelope(documents) is Object(profile_schemas) &&
     descriptor_envelope(references) is Object(resolved_documents) else {

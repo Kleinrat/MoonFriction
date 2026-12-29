@@ -10,6 +10,8 @@ import sys
 import tempfile
 from xml.etree import ElementTree as ET
 
+import frictionless
+
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "docs" / "CONFORMANCE.md"
 XSD = "http://www.w3.org/2001/XMLSchema"
@@ -35,7 +37,7 @@ SUITES = [
 ]
 
 
-# pattern, input, XSD result (None means an invalid schema), legacy outer-anchor result.
+# pattern, input, XSD result (None means an invalid schema), Frictionless 5.21.0 result.
 # Keep the old ^ABC$ witnesses, including the value the old default wrongly accepted.
 PATTERN_CASES = [
     ("AB", "AB", True, True),
@@ -46,8 +48,8 @@ PATTERN_CASES = [
     ("AB$", "AB$", True, False),
     ("^[0-9]{2}$", "^32$", True, False),
     ("^[0-9]{2}$", "32", False, True),
-    ("A^B", "A^B", True, True),
-    ("A$B", "A$B", True, True),
+    ("A^B", "A^B", True, False),
+    ("A$B", "A$B", True, False),
     ("^AB", "AB", False, True),
     ("AB$", "AB", False, True),
     ("^ABC$", "ABC", False, True),
@@ -60,7 +62,7 @@ PATTERN_CASES = [
     (r"\\$", "\\", False, True),
     ("^(AB|CD)$", "^CD$", True, False),
     ("^(AB|CD)$", "CD", False, True),
-    (r"\(\^$\)", "(^$)", True, True),
+    (r"\(\^$\)", "(^$)", True, False),
     (r"\(\^$\)", "()", False, False),
     (r"[\^$]+", "^$", True, True),
     ("[$^]+", "$^", True, True),
@@ -71,10 +73,14 @@ PATTERN_CASES = [
     (r"\$", "X", None, False),
     (r"\^AB\$", "^AB$", None, True),
     (r"[\$]", "$", None, True),
-    ("a+?", "a", None, None),
-    ("a{1,2}?", "a", None, None),
+    ("a+?", "a", None, True),
+    ("a{1,2}?", "a", None, True),
     ("(ab|c){1,257}", "abc", True, True),
     ("(ab|c){1,257}", "abcd", False, False),
+    ("[-ab]+", "a-b", True, True),
+    ("[ab-]+", "-c", False, False),
+    (r"\w+", "_", False, True),
+    (r"\w+", "$", True, False),
 ]
 
 
@@ -126,7 +132,7 @@ def schema_probe(directory, kind, builtin, constraint, value):
 # libxml2's xmlregexp.c explicitly lists \$ as a non-standard extension
 # in 2.15.2. Detect only that extension. Never use the probe to decide
 # which schemas MoonFriction should accept.
-DOLLAR_ESCAPES = {r"\$", r"\^AB\$", r"[\$]"}
+DOLLAR_ESCAPES = {r"\$": "$", r"\^AB\$": "^AB$", r"[\$]": "$"}
 
 
 def escaped_dollar_extension(directory):
@@ -141,23 +147,32 @@ def escaped_dollar_extension(directory):
     return profile == (0, 3, 5)
 
 
-def pattern_probe(directory, pattern, value, expected, legacy, dollar_extension):
-    import frictionless
-
+def pattern_probe(directory, pattern, value, expected, python_expected, dollar_extension):
     field, xml = prepare_probe(directory, "string", "string", ("pattern", pattern), value)
     witness = f"pattern={pattern!r}, value={value!r}"
     # xmllint distinguishes a facet violation (3) from schema compilation failure (5).
-    observed_rule = legacy if dollar_extension and pattern in DOLLAR_ESCAPES else expected
+    observed_rule = expected
+    if dollar_extension and pattern in DOLLAR_ESCAPES:
+        observed_rule = value == DOLLAR_ESCAPES[pattern]
     if xml.returncode != {True: 0, False: 3, None: 5}[observed_rule]:
         raise RuntimeError(f"{witness}: unexpected xmllint exit {xml.returncode}: {xml.stderr}")
     resource = {"name": "values", "path": "data.csv", "schema": {"fields": [field]}}
     package = directory / "datapackage.json"
     package.write_text(json.dumps({"resources": [resource]}), encoding="utf-8")
+    # Check the independent reference and the fixed witnesses before testing the CLI.
+    report = frictionless.validate(str(package))
+    task, = report.tasks
+    failures = [(e.type, e.field_name, e.row_number) for e in task.errors]
+    expected_failures = [] if python_expected else [("constraint-error", "value", 2)]
+    if report.valid != python_expected or task.stats["rows"] != 1 or failures != expected_failures:
+        raise RuntimeError(f"{witness}: unexpected Frictionless report {report.to_descriptor()}")
     modes = [
         (("validate", package.name), expected),
         (("validate", package.name, "--strict"), expected),
         (("validate-stream", "schema.json", "data.csv"), expected),
-        (("validate", package.name, "--reference-frictionless"), legacy),
+        (("validate", package.name, "--reference-frictionless"), report.valid),
+        (("validate", package.name, "--pattern-mode", "python"), report.valid),
+        (("validate", package.name, "--reference-frictionless", "--pattern-mode", "xsd"), expected),
     ]
     wanted = {True: [], False: [("pattern", "value", 1)], None: [("descriptor", "value", 0)]}
     for args, outcome in modes:
@@ -172,12 +187,6 @@ def pattern_probe(directory, pattern, value, expected, legacy, dollar_extension)
         elif outcome and result["resources"] != [{"name": "values", "rows": 1}]:
             raise RuntimeError(f"{witness}: {args} did not validate the row: {result}")
 
-    # This is a separate observation. Python's regular expressions do not define XSD.
-    report = frictionless.validate(str(package))
-    task, = report.tasks
-    errors = [(e.type, e.field_name, e.row_number) for e in task.errors]
-    if task.stats["rows"] != 1 or errors != ([] if report.valid else [("constraint-error", "value", 2)]):
-        raise RuntimeError(f"{witness}: unexpected Frictionless report {report.to_descriptor()}")
     return report.valid
 
 
@@ -195,6 +204,8 @@ def period_start(kind, raw):
 
 def generate():
     version = re.search(r'^version = "([^"]+)"', (ROOT / "moon.mod").read_text(), re.M)[1]
+    if frictionless.__version__ != "5.21.0":
+        raise RuntimeError(f"Expected Frictionless 5.21.0, got {frictionless.__version__}")
     suite = subprocess.run([sys.executable, "scripts/test_reference.py"], cwd=ROOT, text=True,
                            stdout=subprocess.PIPE, check=True)
     paths = subprocess.run([sys.executable, "scripts/test_path_policy.py", "--reference"], cwd=ROOT, text=True,
@@ -264,25 +275,29 @@ def generate():
                       "[XML Schema 1.0 附录 F](https://www.w3.org/TR/xmlschema-2/#regexs)。"
                       "整值匹配隐含首尾边界。字符类外的 `^` 和 `$` 表示字符本身。`[^$]` 排除美元符。"
                       r"规则 [24] 允许 `\^`，不允许 `\$`。", "",
-                      f"以下 {len(PATTERN_CASES)} 例分别执行 xmllint、Node `validate` 默认和 `--strict`、`validate-stream`。"
-                      r"表内 XSD 一列按规范判定。另用正例、反例和 `\q` 探测 `\$` 扩展。"
+                      f"以下 {len(PATTERN_CASES)} 例逐项对照 xmllint、Node CLI 和 Python Frictionless {upstream['frictionless']}。"
+                      "XSD 列要求 `validate` 默认、`--strict`、`validate-stream` 以及 "
+                      "`validate --reference-frictionless --pattern-mode xsd` 均符合规范预期。"
+                      "模式无效时 CLI 报 `descriptor`（`row=0`），值不匹配时报 `pattern`（数据行 `row=1`）。", "",
+                      r"另用正例、反例和 `\q` 探测 xmllint 的 `\$` 扩展。"
                       r"libxml2 2.9.13 将含 `\$` 的四例判为模式无效，2.15.2 按字面美元符匹配这四例。"
-                      "其余用例要求 xmllint 与规范结果一致。模式无效时 CLI 报 `descriptor`（`row=0`）。"
-                      "值不匹配时 xmllint 退出 3，CLI 报 `pattern`（数据行 `row=1`）。", "",
-                      r"`--reference-frictionless` 保留旧版外层锚点及 `\$` 扩展。"
-                      f"Python Frictionless {upstream['frictionless']} 单独读取同一份数据包。"
-                      "比较这两列可见 `A^B`、`A$B` 等内部符号的差异。", "",
-                      "| pattern | 输入 | XSD / 默认 / strict / 流式 | --reference-frictionless | Python |",
+                      "脚本分别校验模式无效（退出 5）、不匹配（退出 3）和匹配（退出 0）。其余用例要求 xmllint 与 XSD 列一致。", "",
+                      "Python 列记录 Frictionless 对同一数据包的实测结果，脚本逐项核对预期值和错误行号。每例都要求 `validate --reference-frictionless` 和 "
+                      "`validate --pattern-mode python` 与这一列一致。"
+                      r"例如 `A^B` 和 `A$B` 中的锚点不能匹配内部字符，`a+?` 是合法的惰性量词，`\w` 包含下划线。"
+                      r"本表仅比较列出的通用模式。XML 字符类减法与 Unicode 区块（如 `\p{IsGreek}`）采用 XSD 语义，"
+                      "上表的五组正反例以 xmllint 作对照。", "",
+                      "| pattern | 输入 | XSD / 默认 / strict / 流式 | --reference-frictionless / python 模式 | Python Frictionless |",
                       "|---|---|---|---|---|"])
         labels = {True: "接受", False: "不匹配", None: "模式无效"}
         extension = escaped_dollar_extension(Path(tmp))
-        for pattern, value, expected, legacy in PATTERN_CASES:
-            python_valid = pattern_probe(Path(tmp), pattern, value, expected, legacy, extension)
+        for pattern, value, expected, python_expected in PATTERN_CASES:
+            python_valid = pattern_probe(Path(tmp), pattern, value, expected, python_expected, extension)
             display = pattern.replace("|", r"\|")
-            lines.append(f"| `{display}` | `{value}` | {labels[expected]} | {labels[legacy]} | {labels[python_valid]} |")
+            lines.append(f"| `{display}` | `{value}` | {labels[expected]} | {labels[python_expected]} | {labels[python_valid]} |")
     lines.extend(["", "## 复验说明",
                   "", "Frictionless 5.21.0 在自定义日期格式配 ISO 约束值时抛 `TypeError`（`datetime.date` 与 `None` 比较）。该组合以 Python `datetime.date` 和 MoonFriction 自身的上/下界断言为独立判据。[v1 路径](https://specs.frictionlessdata.io/data-resource/#url-or-path)允许包内普通隐藏目录。实测 .hidden/data.csv 与 Frictionless 5.21.0 一致。保留敏感路径及包外链接保护。",
-                  "", "从仓库根目录构建后运行 \x60python scripts/conformance.py\x60 可重新生成；"
+                  "", "在仓库根目录执行 `bash scripts/build.sh` 后运行 \x60python scripts/conformance.py\x60 可重新生成；"
                   "\x60--check\x60 校验仓库中的报告。运行需要 xmllint 和参考测试的 Python 依赖。"
                   " [用例生成器](../scripts/conformance.py) · [交换测试](../scripts/test_reference.py)",
                   "", "[Table Schema v1](https://specs.frictionlessdata.io/table-schema/) · "

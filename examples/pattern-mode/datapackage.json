@@ -1,0 +1,12 @@
+{
+  "resources": [{
+    "name": "orders",
+    "path": "codes.csv",
+    "schema": {
+      "fields": [
+        {"name": "code", "type": "string", "constraints": {"required": true, "pattern": "\\w+"}}
+      ],
+      "primaryKey": "code"
+    }
+  }]
+}

@@ -39,6 +39,7 @@ fn command_help() -> String {
     "  validation input: [--strict | --compat-frictionless | --reference-frictionless]",
     "  Default (--compat-frictionless) warns about unpadded dates, ambiguous date order, missing time zones and standalone TopoJSON geometries.",
     "  --strict enforces the original field rules. --reference-frictionless uses four-digit years and recovers two CSV quote errors with warnings.",
+    "  --pattern-mode xsd|python overrides patterns only (default xsd, python for --reference-frictionless).",
     "  external sort: [--partitions N] [--errors-jsonl FILE]", "  validation output: [--format json|text|sarif] [--max-errors N]",
     "moonfriction infer DATA.csv [--schema-only]", "moonfriction csv diff OLD NEW --key ID [--key ...]",
     "moonfriction csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key K --child-key K --ref FK",
@@ -93,7 +94,7 @@ async fn main {
     if args is ["--help"] || args is ["-h"] {
       @stdio.stdout.text.write(command_help() + "\n")
     } else if args is ["--version"] {
-      @stdio.stdout.text.write("moonfriction 0.45.6\n")
+      @stdio.stdout.text.write("moonfriction 0.45.7\n")
     } else if args is ["csv", "diff", .. rest] {
       let report = compare_versions(rest)
       write_diff(report, text => @stdio.stdout.text.write(text))

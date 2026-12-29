@@ -8,27 +8,36 @@ struct DiskPlan {
 ///|
 #export_name("open_disk_plan")
 pub fn open_disk_plan(text : String) -> DiskPlan {
-  compile_disk_plan(text, @core.StrictV1)
+  open_disk_plan_with_patterns(text, "strict", "")
 }
 
 ///|
 #export_name("open_frictionless_disk_plan")
 pub fn open_frictionless_disk_plan(text : String) -> DiskPlan {
-  compile_disk_plan(text, @core.Frictionless5)
+  open_disk_plan_with_patterns(text, "frictionless", "")
 }
 
 ///|
 #export_name("open_reference_disk_plan")
 pub fn open_reference_disk_plan(text : String) -> DiskPlan {
-  compile_disk_plan(text, @core.Reference5)
+  open_disk_plan_with_patterns(text, "reference", "")
 }
 
 ///|
-fn compile_disk_plan(text : String, policy : @core.FieldPolicy) -> DiskPlan {
+#export_name("open_disk_plan_with_patterns")
+pub fn open_disk_plan_with_patterns(
+  text : String,
+  fields : String,
+  patterns : String,
+) -> DiskPlan {
+  let policy = match host_policy(fields, patterns) {
+    Err(error) => return { plan: None, errors: [error], }
+    Ok(value) => value
+  }
   let parsed = policy.parse_mixed_descriptor(text)
   let compiled = match parsed {
     Err(errors) => Err(errors)
-    Ok(d) => @core.ExternalPlan::new(d, policy~)
+    Ok(d) => @core.ExternalPlan::new(d, policy=policy.fields)
   }
   match compiled {
     Ok(plan) => { plan: Some(plan), errors: [], }

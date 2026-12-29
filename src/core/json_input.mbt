@@ -175,6 +175,7 @@ pub fn validate_json_table(
         cell != Missing &&
         output.any(prior => prior[column] == cell),
         errors,
+        warn?,
       )
       logical.push(cell)
     }

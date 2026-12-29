@@ -1,6 +1,6 @@
 # 用单个程序检查数据包
 
-解压 [原生 ZIP](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.45.6)，进入含有 `examples` 的目录。Windows PowerShell 把 `./moonfriction` 换成 `.\moonfriction.exe`。这几条命令不需要 Node、Python 或联网。
+解压 [原生 ZIP](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.45.7)，进入含有 `examples` 的目录。Windows PowerShell 把 `./moonfriction` 换成 `.\moonfriction.exe`。这几条命令不需要 Node、Python 或联网。
 
 ```sh
 ./moonfriction replay
@@ -8,6 +8,8 @@
 ./moonfriction validate-schema examples/producer/stations.schema.json examples/producer/stations.csv
 ./moonfriction infer examples/producer/stations.csv --schema-only
 ```
+
+若业务编号在 Python 工具中通过，在这里报 `pattern`，可先查看 [正则兼容样例](PATTERNS.md)。
 
 第一条在临时目录中复验订单错引、交付回执、站点数据与一场真实比分更正，结束时应见 `"ok":true`。在商店样例中，商品和订单各有两行。回放将订单 102 的商品改为 999，定位到 `orders.csv` 第 3 行，随后模拟生产者确认该文件的字节变动。更新后的回执能通过全量核验，订单仍违反外键规则。接收方要分别检查“是否收到指定内容”和“内容能否用于业务”。
 

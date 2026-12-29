@@ -4,7 +4,7 @@ priv struct ValidationFlags {
   limit : Int32
   budget : Int32
   external : Bool
-  policy : @core.FieldPolicy
+  policy : @core.ValidationPolicy
   partitions : Int32
   jsonl : String?
   temp : String?
@@ -56,7 +56,8 @@ fn validation_options(
       "--bind-hidden" if !standalone => hidden.push(value)
       "--profile-schemas" if !standalone => options[key] = value
       "--dialect" if standalone => options[key] = value
-      "--memory-mib"
+      "--pattern-mode"
+      | "--memory-mib"
       | "--temp-dir"
       | "--partitions"
       | "--errors-jsonl"
@@ -113,15 +114,22 @@ fn validation_options(
     [1, 2, 4, 8, 16].contains(partitions) && mib >= partitions,
     "Choose --partitions 1, 2, 4, 8 or 16 with at least 1 MiB per partition",
   )
+  let fields : @core.FieldPolicy = if options.contains("--strict") {
+    @core.StrictV1
+  } else if options.contains("--reference-frictionless") {
+    @core.Reference5
+  } else {
+    @core.Frictionless5
+  }
+  let policy = match options.get("--pattern-mode") {
+    Some("xsd") => fields.with_patterns(@core.Xsd)
+    Some("python") => fields.with_patterns(@core.Python)
+    None => fields.default_validation()
+    _ => raise Invalid("Expected --pattern-mode xsd or python")
+  }
   {
     partitions,
-    policy: if options.contains("--strict") {
-      @core.StrictV1
-    } else if options.contains("--reference-frictionless") {
-      @core.Reference5
-    } else {
-      @core.Frictionless5
-    },
+    policy,
     jsonl: options.get("--errors-jsonl"),
     format,
     limit: unsigned_option(

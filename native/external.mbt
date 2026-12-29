@@ -243,7 +243,8 @@ async fn external_validation(
   bundle : PackageFiles,
   flags : ValidationFlags,
 ) -> Json {
-  let plan = match @core.ExternalPlan::new(bundle.tables, policy=flags.policy) {
+  let plan = match
+    @core.ExternalPlan::new(bundle.tables, policy=flags.policy.fields) {
     Err(errors) => return report_errors(errors, flags)
     Ok(plan) => plan
   }

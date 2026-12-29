@@ -220,7 +220,7 @@ fn cast_projection_row(
         cells.push(Missing)
       }
       Ok(cell) => {
-        check_logical_cell(r.name, f, cell, row, false, errors)
+        check_logical_cell(r.name, f, cell, row, false, errors, warn?)
         cells.push(cell)
       }
     }

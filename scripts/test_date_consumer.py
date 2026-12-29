@@ -11,7 +11,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "examples/date-consumer"
 MODULE = "Kleinrat/frictionless"
-RELEASE = "0.45.6"
+RELEASE = "0.45.7"
 TARGETS = ("js", "wasm-gc", "native")
 
 

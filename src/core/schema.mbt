@@ -3,7 +3,8 @@
 /// unpadded dates, month-first ties for date/any, unzoned ISO datetimes and
 /// standalone TopoJSON geometries. Reference5 additionally uses four-digit
 /// years (0000..9999) instead of the expanded Table Schema year domain,
-/// and preserves the pre-0.45.6 outer-anchor convention for patterns.
+/// and selects Python-style pattern matching. Use with_patterns to choose
+/// regular expressions independently from year and quote handling.
 /// Local times never imply UTC. A fragment has no arc table to resolve against.
 /// The caller chooses this policy, never the untrusted document.
 pub(all) enum FieldPolicy {
@@ -84,6 +85,15 @@ pub fn parse_table_schema(
 /// Apply the caller's field policy during parsing, including bounds and enums.
 pub fn FieldPolicy::parse_table_schema(
   self : FieldPolicy,
+  text : String,
+) -> Result[TableSchema, Array[Diagnostic]] {
+  self.default_validation().parse_table_schema(text)
+}
+
+///|
+/// Read this descriptor with the caller-selected field and pattern policies.
+pub fn ValidationPolicy::parse_table_schema(
+  self : ValidationPolicy,
   text : String,
 ) -> Result[TableSchema, Array[Diagnostic]] {
   let original = @json.parse(
@@ -257,7 +267,7 @@ fn parse_schema_value(
   resource : String,
   normalize_self : Bool,
   errors : Array[Diagnostic],
-  policy : FieldPolicy,
+  policy : ValidationPolicy,
 ) -> TableSchema {
   reject_nulls(
     schema,
@@ -347,7 +357,7 @@ fn parse_schema_value(
     }
     let declared_format = prop(entry, "format")
     let wire_format = json_text(declared_format).unwrap_or("default")
-    let effective_wire = policy.effective_format(kind, wire_format)
+    let effective_wire = policy.fields.effective_format(kind, wire_format)
     if (!(declared_format is Null) && !(declared_format is String(_))) ||
       !supported_field_format(kind, effective_wire) ||
       wire_format.has_prefix(ImportWeek) ||

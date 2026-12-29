@@ -6,7 +6,7 @@
 
 [三个交付场景](SCOPE.md)覆盖修复、导出、读回与规则变更。自 0.45.2 起，整数和数值允许外侧 XML 空白。`datetime any` 可以保留无时区时间，显式格式不含时区指令时也保留无时区语义。
 
-0.45.6 的原生 `validate`、`validate-schema` 和 Node `validate`、`validate-external` 默认对无时区的 ISO 日期时间、独立 TopoJSON 几何对象、未补零日期和可推断的月日歧义给出告警并继续检查。`--strict` 收紧这些字段。另有 `--reference-frictionless` 用于四位年份、两类引号恢复和旧正则锚点。[三种读法的逐项差异](INTEROP.md#七个历史反例)。MoonBit 原有解析函数继续严格检查字段。
+0.45.7 的原生 `validate`、`validate-schema` 和 Node `validate`、`validate-external` 默认对无时区的 ISO 日期时间、独立 TopoJSON 几何对象、未补零日期和可推断的月日歧义给出告警并继续检查。`--strict` 收紧这些字段。另有 `--reference-frictionless` 用于四位年份、两类引号恢复和 Python 风格正则。[三种读法的逐项差异](INTEROP.md#七个历史反例)。MoonBit 原有解析函数继续严格检查字段。
 
 ### 交换检查与适用范围
 
@@ -48,7 +48,7 @@
 | 集合与时长 | 支持对象、数组与 XML Schema 时长。对象键换序和等值数值字面量归一化后再比较。时长按月份和秒量归一化，例如 `P1D` 和 `PT24H` 等价。 |
 | 日期和时间 | 支持 `date`、`time`、`datetime`、`year`、`yearmonth` 的默认格式。自定义格式接受 Unicode 固定文字（如 `%Y年%m月%d日`）；日期时间支持英文月份、星期、年内日序、周日期、12 小时制与 C locale 简写。自定义格式的上下限同时接受同格式文字和规范 ISO 文字（如 `2024-01-01`）；相等边界、越界和无效日期分别按逻辑值判断。`%z` 支持秒及 1–6 位小数秒偏移，按整数微秒转换到 UTC，再用逻辑值校验范围与唯一性。默认 datetime 支持已公布的历史闰秒，`created` 使用相同的 UTC 校验。`year` 和 `yearmonth` 支持 XML Schema 1.0 负值、扩展年份及可选时区（Z 或不超过 ±14:00 的偏移）。零偏移归为 Z。同一周期仅一侧带时区时无法确定先后；上下限要求确定顺序，schema diff 对无法比较的变更提示复核。Frictionless 5.21.0 对“自定义日期格式 + ISO 约束值”会抛 `TypeError`，此组合以 Python `datetime.date` 为独立判据。 |
 | 地理数据 | 支持 `geopoint` 文本、数组和对象。GeoJSON 校验边界框维数、轴顺序、坐标包含关系及跨日期变更线的经度区间。完整的 TopoJSON 拓扑校验 arc 索引、端点衔接及多边形环闭合，并对解码后的坐标检查拓扑和几何对象各自的边界框。独立几何对象只做结构检查，弧下标仍须为精确整数，没有弧表时无法核实弧是否存在或相连。 |
-| 约束 | `required`、`unique`、`enum`、数值与日期时间上下限、集合长度，以及 XML Schema 风格的 `pattern`。覆盖全值匹配、字符类减法、XML 名称类和 Unicode 16 类别与区块。默认与严格模式的首尾 `^`、`$` 是字面字符。旧锚点读法见[迁移说明](STABLE-API.md#0456-升级提示)。更广的 XML 正则语法和 Unicode 版本兼容仍需用完整测试集核对。 |
+| 约束 | `required`、`unique`、`enum`、数值与日期时间上下限、集合长度，以及 XML Schema 风格的 `pattern`。覆盖全值匹配、字符类减法、XML 名称类和 Unicode 16 类别与区块。默认与严格模式的首尾 `^`、`$` 是字面字符。[正则选择与差异告警](PATTERNS.md)可独立于日期与 CSV 策略使用。更广的 XML 正则语法和 Unicode 版本兼容仍需用完整测试集核对。 |
 | 缺失值及键 | 在类型转换前匹配物理字符串缺失标记，默认 `[""]`。支持单字段与复合主键、自引用与包内外键。单表遇到跨表外键返回 `foreign-key-scope`。外键字段需要相同声明类型，缺失外键按当前策略跳过。 |
 | CSV 与 JSON 入口 | 批量校验共享逻辑类型与约束。JSON 表以对象行或数组行输入。逐行接口可限制诊断样本，主键和唯一索引随 distinct 值增加。跨表外键可使用批量入口，或对已验证的目标表创建 ForeignKeyIndex 供多个来源批次使用。[索引边界与复验](FOREIGN-KEY-INDEX.md) |
 

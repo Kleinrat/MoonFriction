@@ -28,7 +28,7 @@ pub fn ImportWarnings::examples(
 }
 
 ///|
-/// Invoked only after a successful conversion needing a compatibility rule.
+/// A conversion used an import rule or the two pattern modes disagree.
 /// No input text is retained or copied to the diagnostic.
 fn ImportWarnings::for_row(
   self : ImportWarnings,
@@ -40,6 +40,14 @@ fn ImportWarnings::for_row(
     self.total += 1
     if self.samples.length() < 100 {
       let diagnostic = match field.format {
+        _ if field.kind is Text =>
+          issue(
+            "pattern-dialect",
+            resource,
+            row,
+            field.name,
+            "XML Schema and Python give opposite results. XML Schema decides this check. Select --pattern-mode xsd or --pattern-mode python to declare the intended rule.",
+          )
         ImportDate =>
           issue(
             "date-unpadded",
@@ -90,7 +98,8 @@ fn ImportWarnings::for_row(
 fn observes_imports(fields : Array[Field]) -> Bool {
   fields.any(f => {
     f.format is (LocalIso | TopoObject | ImportDate | ImportAnyDate) ||
-    f.uses_week_fallback()
+    f.uses_week_fallback() ||
+    (f.pattern is Some(p) && p.comparison is Some(_))
   })
 }
 

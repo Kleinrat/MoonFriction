@@ -74,19 +74,46 @@ pub fn open_csv_stream_dialect(
 }
 
 ///|
+#export_name("open_csv_stream_with_patterns")
+pub fn open_csv_stream_with_patterns(
+  schema_text : String,
+  name : String,
+  dialect_json : String,
+  limit : Int32,
+  patterns : String,
+) -> CsvSession {
+  validation_csv_session(
+    schema_text,
+    name,
+    dialect_json,
+    limit,
+    false,
+    patterns~,
+  )
+}
+
+///|
 fn validation_csv_session(
   schema_text : String,
   name : String,
   dialect_json : String,
   limit : Int32,
   review : Bool,
+  patterns~ : String = "xsd",
 ) -> CsvSession {
   let session = new_csv_session(name, dialect_json)
   if !session.fatal.is_empty() {
     return session
   }
   let settings = session.settings
-  match @core.parse_table_schema(schema_text) {
+  let policy = match host_policy("strict", patterns) {
+    Err(error) => {
+      session.fatal = [error]
+      return session
+    }
+    Ok(value) => value
+  }
+  match policy.parse_table_schema(schema_text) {
     Err(errors) => {
       session.fatal = errors
       session

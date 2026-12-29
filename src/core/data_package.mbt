@@ -205,7 +205,7 @@ fn check_tabular_profile(
   resource : Json,
   name : String,
   package_is_tabular : Bool,
-  policy : FieldPolicy,
+  policy : ValidationPolicy,
   errors : Array[Diagnostic],
 ) -> Unit {
   if !(prop(resource, "profile") is String("tabular-data-resource")) {
@@ -261,6 +261,15 @@ pub fn parse_data_package(
 /// Apply the caller's field policy during parsing, including bounds and enums.
 pub fn FieldPolicy::parse_data_package(
   self : FieldPolicy,
+  text : String,
+) -> Result[DataPackage, Array[Diagnostic]] {
+  self.default_validation().parse_data_package(text)
+}
+
+///|
+/// Read this descriptor with the caller-selected field and pattern policies.
+pub fn ValidationPolicy::parse_data_package(
+  self : ValidationPolicy,
   text : String,
 ) -> Result[DataPackage, Array[Diagnostic]] {
   let original = parse_descriptor_document(text) catch {

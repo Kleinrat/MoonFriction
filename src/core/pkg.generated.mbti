@@ -774,6 +774,7 @@ pub fn Field::uses_week_fallback(Self) -> Bool
 pub struct FieldPattern {
   source : String
   matcher : @string.Regex
+  // private fields
 }
 
 pub(all) enum FieldPolicy {
@@ -781,11 +782,13 @@ pub(all) enum FieldPolicy {
   Frictionless5
   Reference5
 }
+pub fn FieldPolicy::default_validation(Self) -> ValidationPolicy
 pub fn FieldPolicy::parse_data_package(Self, String) -> Result[DataPackage, Array[Diagnostic]]
 pub fn FieldPolicy::parse_descriptor(Self, String) -> Result[Descriptor, Array[Diagnostic]]
 pub fn FieldPolicy::parse_mixed_descriptor(Self, String) -> Result[Descriptor, Array[Diagnostic]]
 pub fn FieldPolicy::parse_profiled_mixed_descriptor(Self, String, Map[String, @json.Json], Map[String, @json.Json]) -> Result[Descriptor, Array[Diagnostic]]
 pub fn FieldPolicy::parse_table_schema(Self, String) -> Result[TableSchema, Array[Diagnostic]]
+pub fn FieldPolicy::with_patterns(Self, PatternMode) -> ValidationPolicy
 
 #derive(Eq, @debug.Debug)
 pub(all) enum FieldType {
@@ -1225,6 +1228,13 @@ pub fn PagedIndex::materialize(Self) -> Result[ShardTree, String]
 pub fn PagedIndex::open(PageStore, String, (String) -> String) -> Result[Self, String]
 pub fn PagedIndex::receipt(Self) -> String
 
+#derive(Eq, @debug.Debug)
+pub(all) enum PatternMode {
+  Xsd
+  Python
+}
+pub fn PatternMode::compile(Self, String) -> Result[FieldPattern, String]
+
 type Projection
 
 pub(all) struct RecordFinding {
@@ -1518,6 +1528,17 @@ pub fn ValidationPlan::estimate(Self, Map[String, Int32]) -> Result[Relationship
 pub fn ValidationPlan::explain(Self) -> @json.Json
 pub fn ValidationPlan::new(Descriptor) -> Result[Self, Array[Diagnostic]]
 pub fn ValidationPlan::validate(Self, Array[Table]) -> RelationshipReport
+
+pub struct ValidationPolicy {
+  fields : FieldPolicy
+  patterns : PatternMode
+  // private fields
+}
+pub fn ValidationPolicy::parse_data_package(Self, String) -> Result[DataPackage, Array[Diagnostic]]
+pub fn ValidationPolicy::parse_descriptor(Self, String) -> Result[Descriptor, Array[Diagnostic]]
+pub fn ValidationPolicy::parse_mixed_descriptor(Self, String) -> Result[Descriptor, Array[Diagnostic]]
+pub fn ValidationPolicy::parse_profiled_mixed_descriptor(Self, String, Map[String, @json.Json], Map[String, @json.Json]) -> Result[Descriptor, Array[Diagnostic]]
+pub fn ValidationPolicy::parse_table_schema(Self, String) -> Result[TableSchema, Array[Diagnostic]]
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct VolumeFinding {

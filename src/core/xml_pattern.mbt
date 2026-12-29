@@ -110,12 +110,38 @@ fn decode_ranges(encoded : String, result : Array[(Int32, Int32)]) -> Unit {
 }
 
 ///|
+fn unicode_block_key(name : StringView) -> String {
+  if !name.iter().all(c => c.is_ascii()) {
+    return ""
+  }
+  String::from_iter(name.iter().filter(c => ![' ', '_', '-'].contains(c))).to_lower()
+}
+
+///|
+// A suggested spelling must name exactly the same UCD block. Never guess
+// the intended range of a typo, particularly inside a negative class.
+fn xml_block_error(name : String) -> String {
+  let message = "Invalid XML Schema Unicode block name: " + name
+  let key = unicode_block_key(name[2:])
+  guard unicode_blocks.get(key) is Some(encoded) else { return message }
+  let mut equivalent = ""
+  for canonical in xml_unicode_blocks {
+    let candidate = unicode_block_key(canonical[:])
+    if candidate == key {
+      return message + ". Use Is" + canonical
+    }
+    if equivalent.is_empty() && unicode_blocks.get(candidate) == Some(encoded) {
+      equivalent = ". Use Is" + canonical
+    }
+  }
+  message + equivalent
+}
+
+///|
 fn unicode_property(name : String) -> Result[Array[(Int32, Int32)], String] {
   let ranges = []
   if name.has_prefix("Is") {
-    let key = String::from_iter(
-      name[2:].iter().filter(c => ![' ', '_', '-'].contains(c)),
-    ).to_lower()
+    let key = unicode_block_key(name[2:])
     guard unicode_blocks.get(key) is Some(encoded) else {
       return Err("Unknown Unicode block: " + name)
     }
@@ -145,15 +171,21 @@ fn xml_scalar(character : Char) -> XmlCharacterSet {
 ///|
 fn XmlPatternParser::escape(
   self : XmlPatternParser,
+  in_class~ : Bool = false,
 ) -> Result[XmlCharacterSet, String] {
   guard self.peek() is Some(character) else {
     return Err("Incomplete pattern escape")
   }
   self.index += 1
+  if self.legacy_anchors {
+    match self.python_escape(character, in_class~) {
+      Some(result) => return result
+      None => ()
+    }
+  }
   if ['\\', '|', '.', '-', '^', '?', '*', '+', '{', '}', '(', ')', '[', ']'].contains(
       character,
-    ) ||
-    (self.legacy_anchors && character == '$') {
+    ) {
     return Ok(xml_scalar(character))
   }
   match character {
@@ -207,16 +239,17 @@ fn XmlPatternParser::escape(
       }
       self.index += 1
       let name = property.to_string()
-      if !self.legacy_anchors {
-        if name == "Cs" {
-          return Err("XML Schema excludes surrogate characters")
-        }
-        if name.has_prefix("Is") &&
-          !xml_unicode_blocks.contains(name[2:].to_owned()) {
-          return Err("Invalid XML Schema Unicode block name")
-        }
+      if name == "Cs" {
+        return Err("XML Schema excludes surrogate characters")
+      }
+      if !self.legacy_anchors &&
+        name.has_prefix("Is") &&
+        !xml_unicode_blocks.contains(name[2:].to_owned()) {
+        return Err(xml_block_error(name))
       }
       match unicode_property(name) {
+        Ok(ranges) if ranges.is_empty() =>
+          return Err("Non-scalar Unicode block: " + name)
         Ok(ranges) => ranges
         Err(message) => return Err(message)
       }
@@ -243,7 +276,8 @@ fn XmlPatternParser::class_atom(
   }
   self.index += 1
   match character {
-    '\\' => self.escape()
+    '\\' => self.escape(in_class=true)
+    ']' if self.legacy_anchors => Ok(xml_scalar(character))
     '[' | ']' => Err("Unescaped bracket in character class")
     _ => Ok(xml_scalar(character))
   }
@@ -263,7 +297,8 @@ fn XmlPatternParser::character_class(
   }
   let ranges = []
   let mut saw_atom = false
-  while self.peek() is Some(character) && character != ']' {
+  while self.peek() is Some(character) &&
+        (character != ']' || (!saw_atom && self.legacy_anchors)) {
     if character == '-' && self.peek(offset=1) == Some('[') {
       if !saw_atom {
         return Err("Character class subtraction needs a base set")
@@ -459,11 +494,6 @@ fn XmlPatternParser::expression(
       cost += 1
       continue
     }
-    if self.legacy_anchors &&
-      character == '$' &&
-      self.index == self.chars.length() {
-      break
-    }
     piece.reset()
     let mut units = 1
     match character {
@@ -541,8 +571,8 @@ fn compile_xml_schema_regex(
 ) -> Result[@string.Regex, String] {
   let chars = source.to_array()
   let parser : XmlPatternParser = { chars, index: 0, legacy_anchors, }
-  if legacy_anchors && parser.peek() == Some('^') {
-    parser.index += 1
+  if legacy_anchors {
+    return parser.python_pattern()
   }
   let (expression, _) = parser.expression(0) catch {
     InvalidXmlPattern(message) => return Err(message)

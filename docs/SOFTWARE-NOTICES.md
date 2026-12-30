@@ -19,11 +19,12 @@ MoonBit 库和原生程序共引用五个不同的 Mooncakes 依赖（不含 Moo
 
 ## 浏览器对照工具
 
-单文件试验台和更正复验页在页面内保留各自所需的许可。奥地利复验页在相同目录提供 `NOTICE.md` 和各许可文件。两个复验页面从 [npm 锁文件](../tests/browser/package-lock.json) 指定的分发包原样取用下列文件。
+单文件试验台和更正复验页在页面内保留各自所需的许可。奥地利复验页在相同目录提供 `NOTICE.md` 和各许可文件。网页构建时按以下来源取用组件。
 
-- [Papa Parse 5.5.3](https://registry.npmjs.org/papaparse/5.5.3) 的 `papaparse.min.js` 用于独立读取 CSV，附 Matthew Holt 的 MIT 许可。
-- [sql.js 1.13.0](https://registry.npmjs.org/sql.js/1.13.0) 的 `sql-wasm.js` 和 `sql-wasm.wasm` 用于独立执行 SQL，附上游 MIT LICENSE 与 AUTHORS，包含 Makefile 的致谢。[SQLite 3.49.1 核心](https://sqlite.org/copyright.html)由其作者置于公有领域。
-- sql.js 的[构建清单](https://github.com/sql-js/sql.js/blob/v1.13.0/Makefile)还列出 [Liam Healy 提交的扩展](https://www.sqlite.org/contrib)，文件 `extension-functions.c` 的 SHA-1 为 `c68fa706d6d9ff98608044c00212473f9c14892f`，文件头还提到 relicoder 和 Mikey C。该历史贡献没有单列许可。此处依据 sql.js 明示的整包 MIT 许可分发其成品，不单独分发扩展源码，也不将 SQLite 核心的公有领域声明外推给该扩展。
+- [Papa Parse 5.5.3](https://registry.npmjs.org/papaparse/5.5.3) 按 [npm 锁文件](../tests/browser/package-lock.json)安装，用于独立读取 CSV，附 Matthew Holt 的 MIT 许可。
+- [sql.js 1.13.0](https://github.com/sql-js/sql.js/tree/v1.13.0) 的 JS 接口按 MIT 授权，附 [LICENSE](../third_party/sql.js/LICENSE) 与 [AUTHORS](../third_party/sql.js/AUTHORS)，保留 Makefile 的致谢。[SQLite 3.49.1 核心](https://sqlite.org/copyright.html)由作者置于公有领域。
+- 旧版使用的[上游构建](https://github.com/sql-js/sql.js/blob/v1.13.0/Makefile)还链接了 [Liam Healy 提交的历史扩展](https://www.sqlite.org/contrib/)，其独立再分发许可未能确认。从 0.45.9 开始，[重建脚本](../scripts/rebuild_browser_sqlite.py)只编译 sqlite3.c，移除扩展绑定、注册和导出，未引入 extension-functions.c 或其对象。详见[构建步骤、输入与成品摘要](../third_party/sql.js/README.md)。通用 CLI 包不附浏览器引擎。
+- 另附 Emscripten 系统库的 [compiler-rt 许可和 LLVM 例外](../third_party/sql.js/compiler-rt-LICENSE)。[dlmalloc 的来源说明](https://github.com/emscripten-core/emscripten/blob/4.0.5/system/lib/dlmalloc.c#L51-L55)标明 Doug Lea 将原代码置于公有领域。
 - [sql.js 发布环境](https://github.com/sql-js/sql.js/blob/v1.13.0/.devcontainer/Dockerfile)固定 Emscripten 4.0.5。保留该版 [Emscripten 及 Node 路径代码许可](../third_party/emscripten-LICENSE)和 [musl 版权及许可](../third_party/musl-COPYRIGHT)。上游原文见 [Emscripten LICENSE](https://github.com/emscripten-core/emscripten/blob/4.0.5/LICENSE) 和 [musl COPYRIGHT](https://github.com/emscripten-core/emscripten/blob/4.0.5/system/lib/libc/musl/COPYRIGHT)。Emscripten 文本仅整理行尾空白。
 
 ## 单独安装的测试、示例和构建工具

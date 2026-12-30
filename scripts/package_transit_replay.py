@@ -56,7 +56,8 @@ def package(destination):
         files["scripts/" + name] = sources["scripts/" + name]
     for directory in ("examples/pair-audit", "examples/csv-lineage", "examples/holdout", "examples/annotated-csv", "examples/shop",
                       "examples/iris-correction", "examples/public-watch", "examples/corrections", "examples/csv-evidence", "examples/csv-monitor", "examples/public-benchmark", "examples/csv-trace", "examples/csv-manifest", "examples/transit-replay", "examples/store-counts", "third_party", "action/notices"):
-        files.update((key, path) for key, path in sources.items() if key.startswith(directory + "/"))
+        files.update((key, path) for key, path in sources.items()
+                     if key.startswith(directory + "/") and not key.startswith("third_party/sql.js/"))
     files[API] = ROOT / API
     files["third_party/moonschema-LICENSE"] = ROOT / ".mooncakes/moonbitstack/moonschema/LICENSE"
     destination.parent.mkdir(parents=True, exist_ok=True)

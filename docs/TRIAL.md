@@ -1,6 +1,6 @@
 # CSV 试用与反馈
 
-[打开试验台](https://kleinrat.github.io/MoonFriction/)。首次使用可先点「运行时区样例」，看一条规则如何影响 312 条记录。要试自己的表，选择带表头、用逗号分隔的 UTF-8 CSV（最多 1 MiB），选一个字段和一条规则，再点「比较新旧规则」。网页在当前设备上运行 MoonBit 编译出的校验器。下载 [0.45.8 离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.45.8/MoonFriction-0.45.8-trial.html)，也可以断网打开。
+[打开试验台](https://kleinrat.github.io/MoonFriction/)。首次使用可先点「运行时区样例」，看一条规则如何影响 312 条记录。要试自己的表，选择带表头、用逗号分隔的 UTF-8 CSV（最多 1 MiB），选一个字段和一条规则，再点「比较新旧规则」。网页在当前设备上运行 MoonBit 编译出的校验器。下载 [0.45.9 离线 HTML](https://github.com/Kleinrat/MoonFriction/releases/download/v0.45.9/MoonFriction-0.45.9-trial.html)，也可以断网打开。
 
 在[两期条数](https://kleinrat.github.io/MoonFriction/#counts)点「试用门店缺失与关联诊断」，查看两条缺失流水和订单 A。展开「进一步诊断」可改用自己的记录编号、分组与关联表。[如何判断缺失与移组](CSV-DIAGNOSIS.md)
 
@@ -52,7 +52,7 @@ node tests/browser/trial.mjs
 
 ## 复验浏览器上的操作
 
-在全新源码根目录准备 MoonBit、Node.js 24、npm 和 Python 3.9+。先用 npm 安装 Papa Parse 和 sql.js，奥地利赛果和历史更正两个页面在构建时会读取这些文件。首次安装浏览器需要联网。
+在全新源码根目录准备 MoonBit、Node.js 24、npm 和 Python 3.9+。先用 npm 安装 Papa Parse 和 Playwright Core。奥地利赛果和历史更正两个页面使用[随源码提供的 SQLite 构建](../third_party/sql.js/README.md)，构建网页无需安装 Emscripten。首次安装浏览器需要联网。
 
 以下命令适用于 Ubuntu，使用 WebKit 和 Firefox。macOS 可去掉 `--with-deps`。若要在 Mac 上复验 WebKit 和本机 Chrome，将安装命令末尾改为 `install webkit`，并将循环首行改为 `for engine in webkit chrome; do`。
 

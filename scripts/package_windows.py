@@ -69,7 +69,8 @@ def build(out):
     for directory in ("examples/pair-audit", "examples/csv-lineage", "examples/corrections/timetable", "examples/csv-evidence", "examples/csv-monitor", "examples/csv-trace", "examples/csv-manifest", "examples/shop", "examples/broken-foreign-key", "examples/escaped-csv", "examples/row-rules",
                       "examples/csv-versions", "examples/store-counts", "examples/transit-replay/week-1",
                       "examples/transit-replay/missing-stop", "third_party"):
-        files.update((key, path) for key, path in sources.items() if key.startswith(directory + "/"))
+        files.update((key, path) for key, path in sources.items()
+                     if key.startswith(directory + "/") and not key.startswith("third_party/sql.js/"))
     for name in ("schema.json", "single-country.schema.json", "zones.csv", "countries.csv", "memberships.csv"):
         sample = f"examples/iana-tzdb/{name}"
         files[sample] = sources[sample]

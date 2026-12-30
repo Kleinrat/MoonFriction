@@ -1,5 +1,9 @@
 # 更新记录
 
+## 0.45.9 — 2026-12-30
+
+- [更正复验页](docs/CORRECTIONS.md)和离线 HTML 改用不含旧版 `extension-functions.c` 的 SQLite 浏览器构建。仍可在浏览器中逐行比对更正结果并下载 SQLite 对照结果。
+
 ## 0.45.8 — 2026-12-30
 
 - Node 的 inspect 预检字段，普通导出保留规则并提示 Python 读回风险。新增 [MoonBit 正则转换与两种导出副本](docs/PATTERNS.md#把规则交给其他工具)，支持已知 Unicode 区块别名的显式规范化。

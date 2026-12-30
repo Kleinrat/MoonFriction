@@ -62,6 +62,7 @@ jobs:
             Get-Command cl.exe
           }
           moon version --all
+          node tests/browser/sqlite.mjs
           moon update
           moon build src/api --release --target js
           python scripts/build_native.py work/native-release
@@ -403,6 +404,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.45.5
           python scripts/test_embedding.py --upgrade-from 0.45.6
           python scripts/test_embedding.py --upgrade-from 0.45.7
+          python scripts/test_embedding.py --upgrade-from 0.45.8
           python scripts/test_embedded_audit.py --local .
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl

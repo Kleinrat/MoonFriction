@@ -11,6 +11,9 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {
+    "third_party/sql.js/sql-wasm.js", "third_party/sql.js/sql-wasm.wasm", "third_party/sql.js/LICENSE",
+    "third_party/sql.js/AUTHORS", "third_party/sql.js/compiler-rt-LICENSE", "third_party/sql.js/README.md",
+    "scripts/rebuild_browser_sqlite.py", "scripts/browser_sqlite.py", "tests/browser/sqlite.mjs",
     "scripts/test_date_interop.py", "scripts/test_date_consumer.py", "scripts/test_portable_guards.mjs",
     "src/core/temporal_literal_case.mbt", "src/api/portable_dates.mbt", "scripts/generate_temporal_case.py",
     "third_party/unicode/LICENSE", "examples/date-consumer/main.mbt", "examples/date-consumer/moon.pkg",

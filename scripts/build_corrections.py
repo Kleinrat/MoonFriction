@@ -5,6 +5,7 @@ import html
 import json
 import re
 
+from browser_sqlite import SQL, check_sqlite
 from build_trial import digest
 from replay_corrections import CASES, LOCK, ROOT, SCOPE
 
@@ -21,6 +22,7 @@ def b64(data):
 
 
 def generate():
+    check_sqlite()
     modules = ROOT / "tests/browser/node_modules"
     source = ROOT / "trial/corrections"
     target = ROOT / "work/trial/corrections"
@@ -56,11 +58,11 @@ def generate():
                  ROOT/"third_party/NyaCSV-APACHE-2.0.txt", ROOT/"third_party/emscripten-LICENSE", ROOT/"third_party/musl-COPYRIGHT",
                  ROOT/"third_party/unicode/LICENSE", ROOT/".mooncakes/moonbitstack/moonschema/LICENSE",
                  ROOT/"action/notices/moonbit-core-LICENSE", ROOT/"action/notices/moonbit-core-NOTICE",
-                 modules/"papaparse/LICENSE", modules/"sql.js/LICENSE", modules/"sql.js/AUTHORS"]:
+                 modules/"papaparse/LICENSE", SQL/"LICENSE", SQL/"AUTHORS", SQL/"compiler-rt-LICENSE"]:
         notice.append(("MoonFriction" if file.parent == ROOT else file.parent.name) + "/" + file.name + "\n" + file.read_text(encoding="utf8"))
     module = "data:text/javascript;base64,"
     app = (source/"app.mjs").read_text(encoding="utf8")
-    app = app.replace("@@VERSION@@", version).replace("@@WASM@@", b64((modules/"sql.js/dist/sql-wasm.wasm").read_bytes()))
+    app = app.replace("@@VERSION@@", version).replace("@@WASM@@", b64((SQL/"sql-wasm.wasm").read_bytes()))
     app = app.replace("@@CORE@@", module+b64((ROOT/"_build/js/release/build/src/api/api.js").read_bytes()))
     app = app.replace("@@CASES@@", json.dumps(items, ensure_ascii=False).replace("<", r"\u003c"))
     css = (source/"style.css").read_text(encoding="utf8")
@@ -69,7 +71,7 @@ def generate():
     page = (source/"index.html").read_text(encoding="utf8")
     for key, val in [("STYLE",css), ("POLICY",html.escape(policy,quote=True)), ("VERSION",version),
                      ("PAPA",module+b64((modules/"papaparse/papaparse.min.js").read_bytes())),
-                     ("SQL",module+b64((modules/"sql.js/dist/sql-wasm.js").read_bytes())),
+                     ("SQL",module+b64((SQL/"sql-wasm.js").read_bytes())),
                      ("NOTICE",html.escape("\n\n".join(notice))), ("APP",app)]:
         page = page.replace("@@"+key+"@@", val)
     (target/"index.html").write_bytes(page.encode())

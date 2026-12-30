@@ -46,3 +46,8 @@ examples/producer/*.csv text eol=lf
 examples/producer/stations.schema.json text eol=lf
 examples/shop/*.csv text eol=lf
 examples/shop/*.json text eol=lf
+# Browser SQLite checksums and upstream notices cover the exact bytes.
+third_party/sql.js/* -text linguist-vendored=true
+third_party/sql.js/sql-wasm.js binary
+third_party/sql.js/sql-wasm.wasm binary
+third_party/sql.js/compiler-rt-LICENSE whitespace=-blank-at-eol,-blank-at-eof

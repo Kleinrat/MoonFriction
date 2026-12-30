@@ -3,7 +3,10 @@ from pathlib import Path
 import re
 from shutil import copyfile
 
+from browser_sqlite import SQL, check_sqlite
 from package_docs import markdown
+
+check_sqlite()
 
 root = Path(__file__).resolve().parents[1]
 source = root / "examples/austria-correction"
@@ -26,10 +29,11 @@ for path, name in [
     (root / "_build/js/release/build/src/api/api.js", "api.js"),
     (deps / "papaparse/papaparse.min.js", "papaparse.min.js"),
     (deps / "papaparse/LICENSE", "PapaParse-LICENSE"),
-    (deps / "sql.js/dist/sql-wasm.js", "sql-wasm.js"),
-    (deps / "sql.js/dist/sql-wasm.wasm", "sql-wasm.wasm"),
-    (deps / "sql.js/LICENSE", "sql.js-LICENSE"),
-    (deps / "sql.js/AUTHORS", "sql.js-AUTHORS"),
+    (SQL / "sql-wasm.js", "sql-wasm.js"),
+    (SQL / "sql-wasm.wasm", "sql-wasm.wasm"),
+    (SQL / "LICENSE", "sql.js-LICENSE"),
+    (SQL / "AUTHORS", "sql.js-AUTHORS"),
+    (SQL / "compiler-rt-LICENSE", "compiler-rt-LICENSE"),
     (root / "third_party/emscripten-LICENSE", "emscripten-LICENSE"),
     (root / "third_party/musl-COPYRIGHT", "musl-COPYRIGHT"),
     (root / "LICENSE", "LICENSE"),

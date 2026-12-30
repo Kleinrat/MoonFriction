@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 from zipfile import ZipFile
 
+from browser_sqlite import DIGESTS, SQL, check_sqlite
 from package_notices import MANIFEST, NOTICES, PREFIX, ROOT, manifest, notices
 
 NPM = ROOT / "tests/browser/node_modules"
@@ -14,12 +15,12 @@ DOCS = ["NOTICE.md", "docs/DATA-SOURCES.md", "docs/SOFTWARE-NOTICES.md"]
 APACHE = "third_party/NyaCSV-APACHE-2.0.txt"
 UNICODE = "third_party/unicode/LICENSE"
 CORE = ["action/notices/moonbit-core-LICENSE", "action/notices/moonbit-core-NOTICE"]
-WASM = ["third_party/emscripten-LICENSE", "third_party/musl-COPYRIGHT"]
+WASM = ["third_party/sql.js/compiler-rt-LICENSE", "third_party/emscripten-LICENSE", "third_party/musl-COPYRIGHT"]
 JS = ["LICENSE", UNICODE, APACHE, *CORE]
-WEB_FILES = {"papaparse.min.js": "papaparse/papaparse.min.js", "sql-wasm.js": "sql.js/dist/sql-wasm.js",
-             "sql-wasm.wasm": "sql.js/dist/sql-wasm.wasm"}
-WEB_NOTICES = {"sql.js-AUTHORS": "sql.js/AUTHORS", "PapaParse-LICENSE": "papaparse/LICENSE",
-               "sql.js-LICENSE": "sql.js/LICENSE"}
+WEB_FILES = {"papaparse.min.js": NPM / "papaparse/papaparse.min.js", "sql-wasm.js": SQL / "sql-wasm.js",
+             "sql-wasm.wasm": SQL / "sql-wasm.wasm"}
+WEB_NOTICES = {"sql.js-AUTHORS": SQL / "AUTHORS", "PapaParse-LICENSE": NPM / "papaparse/LICENSE",
+               "sql.js-LICENSE": SQL / "LICENSE"}
 
 
 def check(ok, name):
@@ -44,10 +45,11 @@ def check_page(path, corrections):
     sources = [ROOT / f for f in [*JS, *DOCS]]
     if corrections:
         sources.extend(ROOT / f for f in WASM)
-        sources.extend(NPM / f for f in WEB_NOTICES.values())
+        check_sqlite()
+        sources.extend(WEB_NOTICES.values())
         sources.extend((ROOT / "examples/corrections").glob("*/DATA-LICENSE"))
         for name in WEB_FILES.values():
-            check(b64encode((NPM / name).read_bytes()) in body, name)
+            check(body.count(b64encode(name.read_bytes())) == 1, name)
     else:
         sources.extend(ROOT / "examples/row-rules" / f for f in ("NOTICE.md", "MoonRainflow-LICENSE.txt"))
     for source in sources:
@@ -62,7 +64,7 @@ def check_pages(folder):
     austria = folder / "austria"
     check(not list(austria.rglob("*.csv*")), "Austria raw feed must stay upstream")
     for target, name in {**WEB_FILES, **WEB_NOTICES}.items():
-        check((austria / target).read_bytes() == (NPM / name).read_bytes(), target)
+        check((austria / target).read_bytes() == name.read_bytes(), target)
     for name in ["LICENSE", *CORE, *WASM, "examples/austria-correction/DATA-LICENSE"]:
         same((austria / Path(name).name).read_bytes(), name)
     for target, name in (("Unicode-LICENSE", UNICODE), ("NyaCSV-LICENSE", APACHE), ("moonschema-LICENSE", APACHE)):
@@ -106,6 +108,12 @@ def check_bundle(archive, kind):
         for name in CORE:
             target = "third_party/" + Path(name).name if kind == "windows-x64" else name
             same(z.read(base + target), name)
+        for name in DIGESTS:
+            rel = base + "third_party/sql.js/" + name
+            if kind == "source":
+                check(z.read(rel) == (SQL / name).read_bytes(), rel)
+            else:
+                check(rel not in z.namelist(), rel)
         if kind != "source":
             same(z.read(base + "third_party/moonschema-LICENSE"), APACHE)
         else:

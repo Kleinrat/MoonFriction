@@ -21,7 +21,7 @@ node scripts/cli.mjs validate examples/pattern-mode/datapackage.json --pattern-m
 | 只切换上游的正则语义 | `--pattern-mode python` | 使用 Frictionless 5.21.0 风格匹配，保持所选年份、日期和 CSV 策略 |
 | 同时对齐年份和损坏引号恢复 | `--reference-frictionless` | 默认使用 Python 风格正则，可另加 `--pattern-mode xsd` 覆盖 |
 
-Native 的 `validate`、`validate-schema`（含 `--external`）和 Node 的 `validate`、`validate-external` 支持上述正则选项。Node 的 `validate-stream` 默认采用严格的 XML Schema 读法，也能显式选择正则。模式由调用方决定，文件不能自行切换。Python 读法只用于校验，导出前需确认规则可按标准重新读取。
+Native 的 `validate`、`validate-schema`（含 `--external`）和 Node 的 `validate`、`validate-external` 支持上述正则选项。Node 的 `validate-stream` 默认采用严格的 XML Schema 读法，也能显式选择正则。模式由调用方决定，文件不能自行切换。选择 Python 读法只影响校验。生成下游副本时，源规则始终按 XML Schema 解释。
 
 在 MoonBit 中导入 `Kleinrat/frictionless/src/core`，示例保留严格字段检查。
 
@@ -31,6 +31,31 @@ let schema = policy.parse_table_schema(schema_text)
 ```
 
 提取默认模式的告警时，使用 `@core.FieldPolicy::Frictionless5.parse_table_schema` 并向 `validate` 传入 `warnings=@core.ImportWarnings::new()` 创建的收集器。总数独立于错误上限，最多保留 100 个样例。缺失值按 `required` 处理。
+
+## 把规则交给其他工具
+
+例如用 Unicode 字母校验城市名。以下命令在仓库根目录运行，需要 Node.js 22+ 和 MoonBit。目标目录必须尚不存在。
+
+```sh
+sh scripts/build.sh
+node scripts/cli.mjs inspect examples/pattern-export/datapackage.json
+node scripts/cli.mjs export examples/pattern-export/datapackage.json work/cities-shared --portable-patterns
+node scripts/cli.mjs export examples/pattern-export/datapackage.json work/cities-python --python-patterns
+node scripts/cli.mjs validate work/cities-python/datapackage.json --pattern-mode python
+python3.12 -c 'import frictionless as f; assert f.validate("work/cities-python/datapackage.json").valid'
+```
+
+最后一条需要安装下方的 Python 参考依赖。`inspect` 只读描述符和本地引用，`patternChecks` 列出字段能否转写。导出还会校验源数据和转换副本。不合格时按资源、字段及数据行报告，目标目录不写入。
+
+| 接收工具 | Node 的 `export` 选项 | 副本的读法 |
+| --- | --- | --- |
+| 遵循 Table Schema 的工具 | 无 | 保留原规则。存在正则时提示 Python 兼容风险 |
+| 支持整值匹配、缺少属性或差集语法的工具 | `--portable-patterns` | 把字符集合写成显式区间，顶层分支加括号。按 XSD 整值匹配。Frictionless 5 仍可能放过末尾的单个 LF |
+| Python Frictionless 5.21.0 | `--python-patterns` | 在转换后的规则末尾加 `\Z`，严格到达字符串末尾。副本只能交给支持 Python 语法的工具。MoonFriction 回读加 `--pattern-mode python` |
+
+两个转换选项互斥。仅针对采用内置 profile 的本地包，可以合用 `--portable-dates`。区块名 `\p{IsBASIC-LATIN}` 默认拒绝，确认含义后可在转换时追加 `--normalize-pattern-blocks`。仅规范化区间完全相同的已知别名，记录在 `patternExport.normalizedBlocks`。未知区块、重复量词及倒置区间继续拒绝。命令不会修改源文件或覆盖目标。原生程序可校验副本，生成副本使用 Node CLI 或 MoonBit 库。
+
+对 JSON 中的 Unicode 标量文本，MoonBit 的 `@core.portable_pattern` 返回整值匹配主体，`@core.python_export_pattern` 返回 Python 专用规则，`@core.canonical_pattern` 只处理区块名。转换以库内的 Unicode 表为准。每条规则的输入、输出各限 65,536 个 UTF-16 单元，转义展开累计最多 65,536 个区间。转换后的描述符最多 16 MiB。结果可能含 JSON 转义的控制符，不可直接嵌入 XML 文本。下游 Python 引擎使用回溯，长输入遇到复杂嵌套量词时可能很慢。
 
 ## 迁移边界
 
@@ -45,7 +70,8 @@ let schema = policy.parse_table_schema(schema_text)
 
 ```sh
 python3.12 scripts/test_pattern_interop.py --binary ./moonfriction --output patterns.json
+python3.12 scripts/test_portable_patterns.py --binary ./moonfriction --output portable-patterns.json
 python3.12 scripts/conformance.py --check
 ```
 
-第一项用真实 Frictionless 读取 CSV 包，逐项比较值通过、值不匹配与描述符错误，参考端正则异常单列。第二项需要 xmllint，检查 XML 读法及引擎差异。详见[对照记录](CONFORMANCE.md)。
+第一项用真实 Frictionless 读取 CSV 包，逐项比较值通过、值不匹配与描述符错误，参考端正则异常单列。第二项逐一重放 21 个会在原始 Python 规则上报错的输入。确认区块名后，9 个有效包能导出并读回，6 个数据值不匹配，6 个描述符无效。再向已导出的七字段样例分别注入 14 个错误。Python 专用副本应拒绝全部错误，保留共享副本的两条 LF 差异作为对照。第三项需要 xmllint，检查 XML 读法及引擎差异。详见[对照记录](CONFORMANCE.md)。

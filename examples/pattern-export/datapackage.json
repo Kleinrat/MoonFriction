@@ -1,0 +1,11 @@
+{
+  "resources": [{
+    "name": "cities",
+    "path": "cities.csv",
+    "schema": {
+      "fields": [
+        {"name": "city", "type": "string", "constraints": {"required": true, "pattern": "\\p{L}+"}}
+      ]
+    }
+  }]
+}

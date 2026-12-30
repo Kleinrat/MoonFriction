@@ -15,6 +15,8 @@ pub fn audit_event_totals(LookupTable, LookupTable, EventAuditRule) -> Result[Ev
 
 pub fn bind_hidden_files(String, Array[String]) -> Result[BoundPackage, String]
 
+pub fn canonical_pattern(String) -> Result[String, String]
+
 pub fn cast_cell(String, FieldType, Array[String]) -> Result[Cell, String]
 
 pub fn cast_json_cell(@json.Json, FieldType, Array[String]) -> Result[Cell, String]
@@ -90,6 +92,10 @@ pub fn parse_profiled_mixed_descriptor(String, Map[String, @json.Json], Map[Stri
 pub fn parse_table_schema(String) -> Result[TableSchema, Array[Diagnostic]]
 
 pub fn parse_tabular_csv_settings(@json.Json) -> Result[TabularCsvSettings, String]
+
+pub fn portable_pattern(String, normalize_blocks? : Bool) -> Result[String, String]
+
+pub fn python_export_pattern(String, normalize_blocks? : Bool) -> Result[String, String]
 
 pub fn reconcile_issue_csv(LookupTable, Array[String], LookupTable, Array[String], trim_keys? : Bool) -> Result[(String, Bool), String]
 

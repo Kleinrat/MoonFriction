@@ -3,6 +3,7 @@ priv struct XmlPatternParser {
   chars : Array[Char]
   mut index : Int32
   legacy_anchors : Bool
+  rewrite : XmlPatternRewrite?
 }
 
 ///|
@@ -122,19 +123,10 @@ fn unicode_block_key(name : StringView) -> String {
 // the intended range of a typo, particularly inside a negative class.
 fn xml_block_error(name : String) -> String {
   let message = "Invalid XML Schema Unicode block name: " + name
-  let key = unicode_block_key(name[2:])
-  guard unicode_blocks.get(key) is Some(encoded) else { return message }
-  let mut equivalent = ""
-  for canonical in xml_unicode_blocks {
-    let candidate = unicode_block_key(canonical[:])
-    if candidate == key {
-      return message + ". Use Is" + canonical
-    }
-    if equivalent.is_empty() && unicode_blocks.get(candidate) == Some(encoded) {
-      equivalent = ". Use Is" + canonical
-    }
+  match canonical_xml_block(name) {
+    Some(canonical) => message + ". Use " + canonical
+    None => message
   }
-  message + equivalent
 }
 
 ///|
@@ -229,6 +221,7 @@ fn XmlPatternParser::escape(
         return Err("Unicode properties need braces")
       }
       self.index += 1
+      let start = self.index
       let property = StringBuilder()
       while self.peek() is Some(c) && c != '}' {
         property.write_char(c)
@@ -245,7 +238,14 @@ fn XmlPatternParser::escape(
       if !self.legacy_anchors &&
         name.has_prefix("Is") &&
         !xml_unicode_blocks.contains(name[2:].to_owned()) {
-        return Err(xml_block_error(name))
+        guard self.rewrite is Some(state) &&
+          state.normalize_blocks &&
+          canonical_xml_block(name) is Some(canonical) else {
+          return Err(xml_block_error(name))
+        }
+        if state.edits is Some(edits) {
+          edits.push((start, self.index - 1, canonical))
+        }
       }
       match unicode_property(name) {
         Ok(ranges) if ranges.is_empty() =>
@@ -255,6 +255,13 @@ fn XmlPatternParser::escape(
       }
     }
     _ => return Err("Unsupported XML Schema pattern escape")
+  }
+  // Bound cumulative Unicode expansion even inside a single nested class.
+  if self.rewrite is Some(state) {
+    state.remaining_ranges -= ranges.length()
+    if state.remaining_ranges < 0 {
+      return Err("Pattern character sets exceed the rewrite budget")
+    }
   }
   let negated = ['I', 'C', 'S', 'D', 'W', 'P'].contains(character)
   Ok({
@@ -436,8 +443,11 @@ fn append_xml_repeat(
   atom : String,
   lower : Int32,
   upper : Int32?,
+  split~ : Bool,
 ) -> Unit {
-  if lower <= 256 && upper.unwrap_or(0) <= 256 {
+  // Decimal output avoids Python's integer string length limit on padded
+  // counts. Only the internal regex backend needs counts split at 256.
+  if !split || (lower <= 256 && upper.unwrap_or(0) <= 256) {
     out.write_string(atom)
     match upper {
       None if lower == 0 => out.write_char('*')
@@ -483,12 +493,20 @@ fn XmlPatternParser::expression(
   }
   let out = StringBuilder()
   let piece = StringBuilder()
+  let portable = self.rewrite is Some(state) && state.edits is None
+  let mut wrap = false
+  if self.rewrite is Some(state) {
+    state.max_depth = state.max_depth.max(depth)
+  }
   let mut cost = 0
   while self.peek() is Some(character) && character != ')' {
     self.index += 1
     if character == '|' {
       if cost >= XmlMaxPieces {
         raise InvalidXmlPattern("Pattern exceeds the expansion budget")
+      }
+      if portable && depth == 0 {
+        wrap = true
       }
       out.write_char('|')
       cost += 1
@@ -499,16 +517,16 @@ fn XmlPatternParser::expression(
     match character {
       '[' =>
         match self.character_class(0) {
-          Ok(ranges) => write_regex_set(piece, ranges)
+          Ok(ranges) => self.write_set(piece, ranges)
           Err(message) => raise InvalidXmlPattern(message)
         }
       '\\' =>
         match self.escape() {
-          Ok(chars) => write_regex_set(piece, chars.ranges)
+          Ok(chars) => self.write_set(piece, chars.ranges)
           Err(message) => raise InvalidXmlPattern(message)
         }
       '.' =>
-        write_regex_set(
+        self.write_set(
           piece,
           subtract_ranges(unicode_scalar_ranges, [(10, 10), (13, 13)]),
         )
@@ -518,12 +536,17 @@ fn XmlPatternParser::expression(
           raise InvalidXmlPattern("Unclosed XML Schema group")
         }
         self.index += 1
-        piece.write_string("(?:")
+        piece.write_string(if portable { "(" } else { "(?:" })
         piece.write_string(inner)
         piece.write_char(')')
         units = count.max(1)
       }
-      '^' | '$' => write_regex_point(piece, character.to_int())
+      '^' | '$' =>
+        if portable {
+          write_portable_set(piece, xml_scalar(character).ranges)
+        } else {
+          write_regex_point(piece, character.to_int())
+        }
       '?' | '*' | '+' | '{' | '}' | ']' =>
         raise InvalidXmlPattern("Unexpected XML Schema pattern operator")
       _ => piece.write_char(character)
@@ -559,7 +582,17 @@ fn XmlPatternParser::expression(
       raise InvalidXmlPattern("Pattern exceeds the expansion budget")
     }
     cost += units * copies
-    append_xml_repeat(out, piece.to_string(), lower, upper)
+    if portable || self.rewrite is None {
+      append_xml_repeat(out, piece.to_string(), lower, upper, split=!portable)
+    }
+  }
+  if wrap && self.rewrite is Some(state) {
+    if state.max_depth >= 64 {
+      raise InvalidXmlPattern(
+        "Grouping portable alternatives exceeds 64 levels",
+      )
+    }
+    return ("(" + out.to_string() + ")", cost)
   }
   (out.to_string(), cost)
 }
@@ -570,7 +603,12 @@ fn compile_xml_schema_regex(
   legacy_anchors~ : Bool,
 ) -> Result[@string.Regex, String] {
   let chars = source.to_array()
-  let parser : XmlPatternParser = { chars, index: 0, legacy_anchors, }
+  let parser : XmlPatternParser = {
+    chars,
+    index: 0,
+    legacy_anchors,
+    rewrite: None,
+  }
   if legacy_anchors {
     return parser.python_pattern()
   }

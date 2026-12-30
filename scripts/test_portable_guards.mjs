@@ -124,7 +124,45 @@ try {
   fixture([{...source, schema: {fields: [{name: 'week', type: 'datetime', format: '%U %H:%M:%S'}]}}],
     {'events.csv': 'week\n05 09:08:07'});
   refuse(/explicit calendar date/);
-  console.log('Portable date guards passed (' + runs + ' CLI invocations)');
+  fixture([{...source, schema:'external.json'}], {
+    'external.json': JSON.stringify({fields:[{name:'x',type:'string',constraints:{pattern:'\\p{L}+'}}]}),
+  });
+  const preview = run(0, 'inspect', descriptor);
+  assert.match(preview.patternExportHint, /--python-patterns/);
+  assert.deepEqual(preview.patternChecks, [{resource:'events',field:'x',pythonExport:'convertible'}]);
+  // Canonicalize a resolved schema only in the new directory. Preserve
+  // extension number tokens even outside Number.MAX_SAFE_INTEGER.
+  const schema = JSON.stringify({fields: [week, {name: 'code', type: 'string',
+    constraints: {pattern: '\\p{IsBASIC-LATIN}+'}}]});
+  fixture([{...source, schema: 'rules.json'}], {
+    'rules.json': schema.slice(0, -1) + ',"custom":9007199254740993}',
+    'events.csv': 'week,code\n05,ABC\n',
+  });
+  const original = read('rules.json');
+  const flags = ['--python-patterns', '--normalize-pattern-blocks', '--portable-dates'];
+  for (const bad of [['--portable-patterns', '--python-patterns'], ['--normalize-pattern-blocks'],
+    ['--python-patterns', '--allow-remote'], ['--python-patterns', '--python-patterns']]) {
+    run(2, 'export', descriptor, 'invalid', ...bad);
+    assert(!existsSync(file('invalid')));
+  }
+  run(1, 'export', descriptor, 'invalid', '--python-patterns');
+  assert(!existsSync(file('invalid')));
+  const combined = run(0, 'export', descriptor, 'both', ...flags);
+  assert.deepEqual(combined.patternExport.normalizedBlocks, [{resource:'events', field:'code'}]);
+  assert.equal(combined.portableDates.length, 1);
+  assert.match(read('both/' + descriptor).toString(), /"custom":9007199254740993/);
+  assert.deepEqual(read('rules.json'), original);
+  run(0, 'validate', 'both/' + descriptor, '--pattern-mode', 'python');
+  run(1, 'validate', 'both/' + descriptor, '--strict');
+  writeFileSync(file('both/events.csv'), 'week,code\n1900-01-01,"ABC\n"\n');
+  // Basic Latin includes LF. An absolute end must still allow it when the
+  // constraint explicitly consumes it. A non-ASCII letter must fail.
+  run(0, 'validate', 'both/' + descriptor, '--pattern-mode', 'python');
+  writeFileSync(file('both/events.csv'), 'week,code\n1900-01-01,"ABC中"\n');
+  const badRow = run(1, 'validate', 'both/' + descriptor, '--pattern-mode', 'python');
+  assert.equal(badRow.errors[0].code, 'pattern');
+  assert.equal(badRow.errors[0].field, 'code');
+  console.log('Portable date and pattern guards passed (' + runs + ' CLI invocations)');
 } finally {
   rmSync(dir, {recursive: true, force: true});
 }

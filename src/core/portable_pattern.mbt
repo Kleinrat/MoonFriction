@@ -22,7 +22,6 @@ priv struct XmlPatternRewrite {
   normalize_blocks : Bool
   edits : Array[(Int32, Int32, String)]?
   mut remaining_ranges : Int32
-  mut max_depth : Int32
 }
 
 ///|
@@ -42,16 +41,16 @@ fn rewrite_xml_pattern(
       None
     },
     remaining_ranges: XmlMaxPieces,
-    max_depth: 0,
   }
   let chars = source.to_array()
   let parser : XmlPatternParser = {
     chars,
     index: 0,
     legacy_anchors: false,
+    accept_blocks: false,
     rewrite: Some(rewrite),
   }
-  let (body, _) = parser.expression(0) catch {
+  let (_, body) = parser.counted() catch {
     InvalidXmlPattern(message) => return Err(message)
   }
   if parser.peek() != None {
@@ -136,19 +135,6 @@ fn write_portable_set(
     }
   }
   out.write_char(']')
-}
-
-///|
-fn XmlPatternParser::write_set(
-  self : XmlPatternParser,
-  out : StringBuilder,
-  ranges : Array[(Int32, Int32)],
-) -> Unit {
-  match self.rewrite {
-    None => write_regex_set(out, ranges)
-    Some(state) if state.edits is None => write_portable_set(out, ranges)
-    Some(_) => ()
-  }
 }
 
 ///|

@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
+import {isDeepStrictEqual} from 'node:util';
 const isCli = process.argv[1] && (await realpath(process.argv[1]).catch(() => null)) === fileURLToPath(import.meta.url);
 const apiUrl = new URL('../_build/js/release/build/src/api/api.js', import.meta.url);
 const {portable_pattern_json,portable_date_plan_json,open_csv_recovery,bind_hidden_files_json,safe_resource_path:safeRelative,local_v1_resource_path:localV1,open_group_count_csv,compare_group_count_streams,compare_versions_json,reference_impact_json,diagnose_versions_json,open_lookup_csv,open_reconcile_master,open_reconcile_detail,open_reconcile_export,relationship_plan_json,schema_diff_json,is_descriptor_json,inspect_json,inspect_data_package_json,validate_data_package_profiles_json,
@@ -253,9 +254,10 @@ function rewritePatterns(resources, target, changes) {
   }
 }
 
-async function prepareBundle(descriptorPath, {allowRemote = false, profileSchemas, hidden, compatFrictionless = false, referenceFrictionless = false, patternMode, aliases} = {}) {
-  const policy = validationPolicy(compatFrictionless, referenceFrictionless, patternMode);
-  const {base, descriptorText, report: manifest, profileDocuments, bindings} =
+async function prepareBundle(descriptorPath, {allowRemote = false, profileSchemas, hidden, compatFrictionless = false, referenceFrictionless = false, patternMode, aliases, preservePartial} = {}) {
+  const policy = preservePartial ? {fields: 'preserve-partial', patterns: 'xsd'}
+    : validationPolicy(compatFrictionless, referenceFrictionless, patternMode);
+  const {base, descriptorText, descriptorBytes, report: manifest, profileDocuments, bindings} =
     await loadDataPackage(descriptorPath, false, {allowRemote, profileSchemas, hidden, policy, aliases});
   if (!manifest.ok) return {report: manifest};
   // Frictionless writes Python codec labels. Normalize only the read plan,
@@ -299,7 +301,10 @@ async function prepareBundle(descriptorPath, {allowRemote = false, profileSchema
         const failure = rewritePatterns([{name: item.name, schema: document}], 'canonical', aliases);
         if (failure) return failure;
       }
-      if (profileDocuments) {
+      if (profileDocuments || preservePartial) {
+        // Keep the original locators and copy the exact schema/dialect bytes.
+        // The expanded object is used only for export hints in this mode.
+        if (preservePartial) item[field] = document;
         references[ref] = document;
         if (!isRemote(ref)) {
           files.set(ref, {path: ref, bytes});
@@ -311,7 +316,7 @@ async function prepareBundle(descriptorPath, {allowRemote = false, profileSchema
     }
   }
   const text = hasReferences ? JSON.stringify(descriptor) : descriptorText;
-  const resolved = profileDocuments && JSON.stringify(references);
+  const resolved = (profileDocuments || preservePartial) && JSON.stringify(references);
   // Preflight and validation must compile the same field rules and patterns.
   const validate = inputs => validate_tables_with_patterns_json(text, profileDocuments || '{}', resolved || '{}',
     inputs, policy.fields, policy.patterns);
@@ -321,7 +326,7 @@ async function prepareBundle(descriptorPath, {allowRemote = false, profileSchema
   const preflight = JSON.parse(validate(''));
   if (!preflight.ok) return {report: preflight};
   const relationships = (inputs, counts = '') => relationship_plan_json(text, profileDocuments || '{}', resolved || '{}', inputs, counts);
-  return {base, descriptor, manifest, text, files, read, validate, strictCheck, relationships, tableDecoder, bindings};
+  return {base, descriptor, descriptorBytes, manifest, text, files, read, validate, strictCheck, relationships, tableDecoder, bindings};
 }
 
 // Date semantics and CSV conversion live in MoonBit. Only the host can
@@ -384,10 +389,14 @@ function portableBundle(prepared, inputs, data, report) {
 // analysis remain strict. Portable export revalidates the output strictly.
 export async function loadBundle(descriptorPath, {
   allowRemote = false, profileSchemas, analyze = false, exporting = false, portableDates = false, hidden,
-  portablePatterns = false, pythonPatterns = false, normalizePatternBlocks = false,
+  portablePatterns = false, pythonPatterns = false, normalizePatternBlocks = false, preservePartial = false,
   strict = false, referenceFrictionless = false, patternMode, compatFrictionless = !strict && !analyze && !exporting, validationOnly = false,
 } = {}) {
   const target = pythonPatterns ? 'python' : portablePatterns ? 'portable' : null;
+  if (preservePartial !== false && (preservePartial !== true || !exporting || target || portableDates ||
+      allowRemote || profileSchemas || analyze || validationOnly || strict || hidden || referenceFrictionless || compatFrictionless)) {
+    throw Error('Use --preserve-partial only for local export without conversions or custom profiles');
+  }
   if (normalizePatternBlocks && !target) throw Error('Choose a pattern export target before normalizing blocks');
   if (target && (!exporting || (portablePatterns && pythonPatterns) || allowRemote || profileSchemas ||
                  analyze || validationOnly || strict || hidden || referenceFrictionless)) {
@@ -403,7 +412,7 @@ export async function loadBundle(descriptorPath, {
   if (patternMode !== undefined && (analyze || exporting)) throw Error('Pattern mode is for validation only');
   if (compatFrictionless && (analyze || exporting)) throw Error('Compatibility mode is for validation only');
   if (hidden && (analyze || exporting)) throw Error('Hidden file grants are for local validation only');
-  const prepared = await prepareBundle(descriptorPath, {allowRemote, profileSchemas, hidden, compatFrictionless: compatFrictionless || portableDates, referenceFrictionless, patternMode, aliases});
+  const prepared = await prepareBundle(descriptorPath, {allowRemote, profileSchemas, hidden, compatFrictionless: compatFrictionless || portableDates, referenceFrictionless, patternMode, aliases, preservePartial});
   if (prepared.report) return prepared;
   const {manifest, text, files, read, validate, strictCheck, relationships, bindings} = prepared;
   const inputs = [];
@@ -459,6 +468,11 @@ export async function loadBundle(descriptorPath, {
       }
     }
   }
+  if (preservePartial && report.ok) {
+    report.exportPolicy = 'preserve-partial';
+    return {descriptor: JSON.parse(text), descriptorText: text, descriptorBytes: prepared.descriptorBytes,
+      files: [...files.values()], report, preservePartial: true};
+  }
   if (exporting && report.ok && (portableDates || target)) {
     if (manifest.profiles) throw Error('Converted export requires built-in profiles');
     if (target) {
@@ -503,7 +517,19 @@ export async function exportBundle(bundle,destination){
   const stage=await mkdtemp(path.join(parent,'.moonfriction-'));
   try{
     for(const f of bundle.files){const target=path.join(stage,f.path);await mkdir(path.dirname(target),{recursive:true});await writeFile(target,f.bytes);}
-    await writeFile(path.join(stage,'datapackage.json'),(bundle.descriptorText ?? JSON.stringify(bundle.descriptor,null,2))+'\n',{flag:'wx'});
+    const manifest = path.join(stage, 'datapackage.json');
+    if (bundle.preservePartial) {
+      await writeFile(manifest, bundle.descriptorBytes, {flag: 'wx'});
+      // Reopen through the same narrow policy before publishing. This catches
+      // missing references, path collisions and invalid changes by JS callers.
+      const copy = await loadBundle(manifest, {exporting: true, preservePartial: true});
+      if (!copy.report.ok || !isDeepStrictEqual(copy.report, bundle.report) ||
+          !copy.descriptorBytes.equals(bundle.descriptorBytes) || !isDeepStrictEqual(copy.files, bundle.files)) {
+        throw Error('Staged partial export did not match the validated package');
+      }
+    } else {
+      await writeFile(manifest, (bundle.descriptorText ?? JSON.stringify(bundle.descriptor,null,2))+'\n',{flag:'wx'});
+    }
     // Recheck for ordinary accidental overwrite before rename.
     try {await stat(dest);throw Error('Destination already exists');}catch(e){if(e.code!=='ENOENT')throw e;}
     await rename(stage,dest);
@@ -635,7 +661,8 @@ async function loadDataPackage(descriptorPath, readLocalFiles, {allowRemote = fa
       if (resource.location === 'local') verifyResource(resource, resource.paths.map(file => files.get(file).bytes));
     }
   }
-  return {base, descriptorText, report, profileDocuments, bindings, files: [...files.values()]};
+  return {base, descriptorText, report, profileDocuments, bindings, files: [...files.values()],
+    descriptorBytes: policy.fields === 'preserve-partial' ? descriptorBytes : undefined};
 }
 export async function checkJsonFiles(descriptorPath, mappings) {
   const {text: descriptor, report} = await loadDescriptor(descriptorPath);
@@ -1202,7 +1229,7 @@ if (isCli) {
       process.exitCode = 2;
     }
   } else if(!['inspect','validate','export','validate-json','validate-stream'].includes(command)||!file||((command==='export'||command==='validate-json'||command==='validate-stream')&&!destination)){
-    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs csv counts OLD.csv NEW.csv --group COLUMN [--group COLUMN ...] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diagnose OLD.csv NEW.csv [OLD_CHILD.csv NEW_CHILD.csv] --key COLUMN --group COLUMN [--child-key COLUMN --ref COLUMN] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diagnose OLD.csv NEW.csv --key COLUMN --group COLUMN --external [--memory-mib N] [--cache-dir DIR] [--temp-dir DIR]\n       node scripts/cli.mjs csv events MASTER.csv DETAILS.csv RULE.json [--previous OLD_MASTER.csv OLD_DETAILS.csv [--require-coverage]]\n       node scripts/cli.mjs csv lineage PLAN.json [--external [--memory-mib N] [--temp-dir DIR] [--max-examples N] [--events NEW.jsonl] [--state-dir DIR [--changes FILE --expect-changes SHA256]]]\n       node scripts/cli.mjs csv trace PLAN.json [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv evidence PLAN.json\n       node scripts/cli.mjs csv delta create BEFORE.csv AFTER.csv OUTPUT.json\n       node scripts/cli.mjs csv monitor PLAN.json [--external [--state-dir DIR [--row-delta [--changes FILE --expect-changes SHA256]]]] [--memory-mib N] [--temp-dir DIR] [--history DIR] [--expect-history SHA256] [--fail-on-history]\n       node scripts/cli.mjs csv manifest create SOURCE.csv MANIFEST.json --batch-id ID --key COLUMN --group COLUMN [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv manifest verify MANIFEST.json RECEIVED.csv [--manifest-sha256 HASH] [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv diff OLD.csv NEW.csv --key COLUMN [--key COLUMN ...]\n       node scripts/cli.mjs csv code-drift OLD.csv NEW.csv REFERENCES.csv --code COLUMN --owner COLUMN --ref COLUMN --expected COLUMN [--max-examples N]\n       node scripts/cli.mjs csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key COLUMN --child-key COLUMN --ref COLUMN\n       node scripts/cli.mjs csv normalize INPUT.csv OUTPUT.csv [--dialect FILE | --recover-quotes]\n       node scripts/cli.mjs reconcile MASTER.csv DETAIL.csv --key MASTER_COLUMN DETAIL_COLUMN [--max-examples N] [--trim-keys] [--format json|csv|sarif]\n       node scripts/cli.mjs schema impact OLD.json NEW.json DATA.csv [--max-examples N] [--dialect FILE]\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--strict | --compat-frictionless | --reference-frictionless] [--pattern-mode xsd|python] [[--allow-remote] [--profile-schemas FILE] | --bind-hidden EXACT_PATH ...]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [[--portable-dates] [--portable-patterns | --python-patterns] [--normalize-pattern-blocks] | [--allow-remote] [--profile-schemas FILE]]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--strict | --compat-frictionless | --reference-frictionless] [--pattern-mode xsd|python] [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--pattern-mode xsd|python] [--max-errors N] [--dialect FILE | --delimiter TEXT --quote CHAR]');process.exitCode=2;
+    console.error('Usage: node scripts/cli.mjs schema diff OLD.json NEW.json\n       node scripts/cli.mjs csv counts OLD.csv NEW.csv --group COLUMN [--group COLUMN ...] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diagnose OLD.csv NEW.csv [OLD_CHILD.csv NEW_CHILD.csv] --key COLUMN --group COLUMN [--child-key COLUMN --ref COLUMN] [--min-drop N] [--min-drop-percent N]\n       node scripts/cli.mjs csv diagnose OLD.csv NEW.csv --key COLUMN --group COLUMN --external [--memory-mib N] [--cache-dir DIR] [--temp-dir DIR]\n       node scripts/cli.mjs csv events MASTER.csv DETAILS.csv RULE.json [--previous OLD_MASTER.csv OLD_DETAILS.csv [--require-coverage]]\n       node scripts/cli.mjs csv lineage PLAN.json [--external [--memory-mib N] [--temp-dir DIR] [--max-examples N] [--events NEW.jsonl] [--state-dir DIR [--changes FILE --expect-changes SHA256]]]\n       node scripts/cli.mjs csv trace PLAN.json [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv evidence PLAN.json\n       node scripts/cli.mjs csv delta create BEFORE.csv AFTER.csv OUTPUT.json\n       node scripts/cli.mjs csv monitor PLAN.json [--external [--state-dir DIR [--row-delta [--changes FILE --expect-changes SHA256]]]] [--memory-mib N] [--temp-dir DIR] [--history DIR] [--expect-history SHA256] [--fail-on-history]\n       node scripts/cli.mjs csv manifest create SOURCE.csv MANIFEST.json --batch-id ID --key COLUMN --group COLUMN [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv manifest verify MANIFEST.json RECEIVED.csv [--manifest-sha256 HASH] [--external] [--memory-mib N] [--temp-dir DIR]\n       node scripts/cli.mjs csv diff OLD.csv NEW.csv --key COLUMN [--key COLUMN ...]\n       node scripts/cli.mjs csv code-drift OLD.csv NEW.csv REFERENCES.csv --code COLUMN --owner COLUMN --ref COLUMN --expected COLUMN [--max-examples N]\n       node scripts/cli.mjs csv impact OLD_PARENT NEW_PARENT OLD_CHILD NEW_CHILD --parent-key COLUMN --child-key COLUMN --ref COLUMN\n       node scripts/cli.mjs csv normalize INPUT.csv OUTPUT.csv [--dialect FILE | --recover-quotes]\n       node scripts/cli.mjs reconcile MASTER.csv DETAIL.csv --key MASTER_COLUMN DETAIL_COLUMN [--max-examples N] [--trim-keys] [--format json|csv|sarif]\n       node scripts/cli.mjs schema impact OLD.json NEW.json DATA.csv [--max-examples N] [--dialect FILE]\n       node scripts/cli.mjs plan PACKAGE [--analyze | --counts FILE] [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs index build|update|validate|verify ...\n       node scripts/cli.mjs inspect datapackage.json\n       node scripts/cli.mjs validate datapackage.json [--strict | --compat-frictionless | --reference-frictionless] [--pattern-mode xsd|python] [[--allow-remote] [--profile-schemas FILE] | --bind-hidden EXACT_PATH ...]\n       node scripts/cli.mjs inspect-package datapackage.json [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export-package datapackage.json DESTINATION [--allow-remote] [--profile-schemas FILE]\n       node scripts/cli.mjs export datapackage.json DESTINATION [--preserve-partial | [--portable-dates] [--portable-patterns | --python-patterns] [--normalize-pattern-blocks] | [--allow-remote] [--profile-schemas FILE]]\n       node scripts/cli.mjs validate-json datapackage.json RESOURCE=FILE.json ...\n       node scripts/cli.mjs validate-external PACKAGE [--strict | --compat-frictionless | --reference-frictionless] [--pattern-mode xsd|python] [--memory-mib N] [--max-errors N] [--temp-dir DIR]\n       node scripts/cli.mjs validate-stream SCHEMA.json DATA.csv [--pattern-mode xsd|python] [--max-errors N] [--dialect FILE | --delimiter TEXT --quote CHAR]');process.exitCode=2;
   }else{
     try{
       let bundle;
@@ -1219,6 +1246,7 @@ if (isCli) {
           return true;
         }
         const portableDates = exportFlag('--portable-dates');
+        const preservePartial = exportFlag('--preserve-partial');
         const portablePatterns = exportFlag('--portable-patterns');
         const pythonPatterns = exportFlag('--python-patterns');
         const normalizePatternBlocks = exportFlag('--normalize-pattern-blocks');
@@ -1229,7 +1257,7 @@ if (isCli) {
         bundle = command === 'inspect'
           ? await loadDescriptor(file, true)
           : await loadBundle(file, {...packageOptions(options, false, command === 'validate'),
-              portableDates, portablePatterns, pythonPatterns, normalizePatternBlocks, validationOnly: command === 'validate', exporting: command === 'export'});
+              portableDates, portablePatterns, pythonPatterns, normalizePatternBlocks, preservePartial, validationOnly: command === 'validate', exporting: command === 'export'});
       }
       if(command==='export'&&bundle.report.ok) await exportBundle(bundle,destination);
       console.log(JSON.stringify(bundle.report,null,2));process.exitCode=bundle.report.ok?0:1;

@@ -1,4 +1,4 @@
-# MoonFriction 0.46.0 符合性实测报告
+# MoonFriction 0.46.1 符合性实测报告
 
 [跨宿主对照与复验命令](NATIVE-VALIDATION.md#复核一致性与历史失败) · [逐项判定和缩减样例](benchmarks/native-exchange.json)。这组对照覆盖本地 UTF-8 CSV、内联 schema 与方言。外部 JSON、远程获取、自定义 profile 不在这组差分的覆盖范围内。
 

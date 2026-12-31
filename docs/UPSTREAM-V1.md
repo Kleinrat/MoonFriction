@@ -1,6 +1,6 @@
 # 用 Frictionless 上游字段样本复验 Table Schema v1
 
-[复验脚本](../scripts/test_upstream_v1.py)逐个对照 15 种字段的 214 条文本输入。MoonFriction 0.45.8 的命令行默认读法与 Frictionless 5.21.0 **214 条一致**，包括 103 个非空值、27 个缺失值和 84 个类型错误。加 `--strict` 后 **212 条一致**，另有两个输入被拒绝。这里仅统计下方列出的字段样本。[数据包导入实验](INTEROP.md)单独统计。
+[复验脚本](../scripts/test_upstream_v1.py)逐个对照 15 种字段的 214 条文本输入。MoonFriction 命令行的默认读法与 Frictionless 5.21.0 **214 条一致**，包括 103 个非空值、27 个缺失值和 84 个类型错误。加 `--strict` 后 **212 条一致**，另有两个输入被拒绝。这里仅统计下方列出的字段样本。[数据包导入实验](INTEROP.md)单独统计。
 
 ## 同一数据包的两种读法
 
@@ -26,11 +26,26 @@ node scripts/cli.mjs validate examples/frictionless-import/datapackage.json --st
 | `observed` | `datetime-no-zone` | 对默认 `datetime` 格式，保留无时区的 ISO 日期时间，不按机器时区转换，不补 `Z`。同一钟面时间与带 `Z` 的时间是不同的键。若来源明确约定 UTC，可在字段上指定 [assume-utc](TEMPORAL-POLICY.md)。无效日期仍报错。 |
 | `route` | `topojson-fragment` | [TopoJSON 第 2 节](https://github.com/topojson/topojson-specification#2-topojson-objects)把几何对象列为 TopoJSON 对象。独立几何对象会检查类型、层级、坐标和整数下标。仅有下标 42，无法核实弧是否存在、端点是否相连或环是否闭合。给出完整 `Topology` 时仍检查这些条件，失败不会退回片段处理。 |
 
-**MoonBit 调用方**可用 `@core.FieldPolicy::Frictionless5.parse_table_schema(text)` 或 `@core.FieldPolicy::Frictionless5.parse_descriptor(text)` 在解析约束前选择兼容读取。原有 `@core.parse_table_schema(text)` 和 `@core.parse_descriptor(text)` 继续严格校验。网页、Action 和导出命令沿用原有读法。若数据随后还要导出，请先按严格模式检查。
+**MoonBit 调用方**可用 `@core.FieldPolicy::Frictionless5.parse_table_schema(text)` 或 `@core.FieldPolicy::Frictionless5.parse_descriptor(text)` 在解析约束前选择兼容读取。原有 `@core.parse_table_schema(text)` 和 `@core.parse_descriptor(text)` 继续严格校验。网页、Action 和普通导出沿用原有读法。若数据随后还要导出，请先按严格模式检查。
 
 **Node 调用方**从 [scripts/cli.mjs](../scripts/cli.mjs) 导入的 `loadBundle(path)` 默认使用兼容读法。`loadBundle(path, {strict: true})` 或 `{compatFrictionless: false}` 可选严格读取。通过严格复核的普通包仍可交给 `exportBundle`，仅能兼容读取或绑定了隐藏文件的包会标为 `validationOnly`，不能导出。`export` 和 `plan` 命令保持严格。
 
 另测的历史闰秒、越界弧编号、空弧序列和损坏的完整拓扑仍有差异。214 项样本不能代表全部规范或其他实现的全部行为。
+
+## 原样交付缺少上下文的字段
+
+对只有本地时间或独立几何对象的包，可以明确选择原样交付。在源码根目录先构建 JS，然后导出到新的本地目录。
+
+```sh
+sh scripts/build.sh
+node scripts/cli.mjs export examples/frictionless-import/datapackage.json work/partial --preserve-partial
+node scripts/cli.mjs validate work/partial/datapackage.json
+node scripts/cli.mjs validate work/partial/datapackage.json --strict
+```
+
+前两条 Node 命令成功并报告第 2 行的两条告警。最后一条仍应返回 1。工具保留原始描述符、引用的表结构、方言与数据文件字节，暂存后再次读取校验。不会猜测时区或补造弧表，接收方需要自行核实缺少的上下文。
+
+仅允许本地 Node 导出。不能同时转换日期、正则或加载远端和自定义规则。普通导出、其他字段、完整拓扑和 CSV 仍严格校验。MoonBit 调用方可用 `@core.ValidationPolicy::preserve_partial().parse_mixed_descriptor(text)` 和 `@core.validate_mixed_package(descriptor, inputs, warnings~)`，以 `@core.ImportWarnings::new()` 收集告警。该 API 只处理内存中的数据。运行 `node scripts/test_preserve_partial.mjs` 可核对字节、错误和暂存保护。
 
 ## 复验
 

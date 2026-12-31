@@ -35,22 +35,32 @@ const LocalIso = "x-moonfriction-local-iso"
 const TopoObject = "x-moonfriction-topo-object"
 
 ///|
-fn FieldPolicy::effective_format(
-  self : FieldPolicy,
+/// Keep unzoned default datetimes and standalone TopoJSON geometries
+/// without guessing an offset or supplying an arc table. Other fields,
+/// pattern matching and CSV syntax keep strict validation. Pass an
+/// ImportWarnings collector to count affected cells and sample up to 100.
+pub fn ValidationPolicy::preserve_partial() -> ValidationPolicy {
+  { ..FieldPolicy::StrictV1.default_validation(), preserve_partial: true, }
+}
+
+///|
+fn ValidationPolicy::effective_format(
+  self : ValidationPolicy,
   kind : FieldType,
   format : String,
 ) -> String {
-  match (self, kind, format) {
+  match (self.fields, kind, format) {
+    (StrictV1, _, _) if !self.preserve_partial => format
+    (_, DateTime, "default") => LocalIso
+    (_, GeoJson, "topojson") => TopoObject
     (StrictV1, _, _) => format
     (Reference5, Year, "default") => ReferenceYear
     (_, Date, "default") => ImportDate
     (_, Date, "any") => ImportAnyDate
-    (_, DateTime, "default") => LocalIso
     (_, Date | DateTime, _) if (format.contains("%U") || format.contains("%W")) &&
       !supports_pattern(kind_label(kind), format) &&
       supports_pattern(kind_label(kind), format, allow_week_fallback=true) =>
       ImportWeek + format
-    (_, GeoJson, "topojson") => TopoObject
     _ => format
   }
 }
@@ -357,7 +367,7 @@ fn parse_schema_value(
     }
     let declared_format = prop(entry, "format")
     let wire_format = json_text(declared_format).unwrap_or("default")
-    let effective_wire = policy.fields.effective_format(kind, wire_format)
+    let effective_wire = policy.effective_format(kind, wire_format)
     if (!(declared_format is Null) && !(declared_format is String(_))) ||
       !supported_field_format(kind, effective_wire) ||
       wire_format.has_prefix(ImportWeek) ||

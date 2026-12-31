@@ -3,6 +3,7 @@ priv struct XmlPatternParser {
   chars : Array[Char]
   mut index : Int32
   legacy_anchors : Bool
+  accept_blocks : Bool
   rewrite : XmlPatternRewrite?
 }
 
@@ -235,7 +236,17 @@ fn XmlPatternParser::escape(
       if name == "Cs" {
         return Err("XML Schema excludes surrogate characters")
       }
-      if !self.legacy_anchors &&
+      // Some published XSD fixtures reference these blocks. The default
+      // importer can project them onto the empty set of Unicode scalars.
+      // Strict XSD still excludes all three names and the Cs category.
+      let compatible = self.accept_blocks &&
+        (
+          name == "IsHighSurrogates" ||
+          name == "IsHighPrivateUseSurrogates" ||
+          name == "IsLowSurrogates"
+        )
+      if !compatible &&
+        !self.legacy_anchors &&
         name.has_prefix("Is") &&
         !xml_unicode_blocks.contains(name[2:].to_owned()) {
         guard self.rewrite is Some(state) &&
@@ -248,7 +259,7 @@ fn XmlPatternParser::escape(
         }
       }
       match unicode_property(name) {
-        Ok(ranges) if ranges.is_empty() =>
+        Ok(ranges) if ranges.is_empty() && !compatible =>
           return Err("Non-scalar Unicode block: " + name)
         Ok(ranges) => ranges
         Err(message) => return Err(message)
@@ -293,11 +304,40 @@ fn XmlPatternParser::class_atom(
 ///|
 fn XmlPatternParser::character_class(
   self : XmlPatternParser,
-  depth : Int32,
 ) -> Result[Array[(Int32, Int32)], String] {
-  if depth == 64 {
-    return Err("Character class nesting exceeds 64")
+  let bases = []
+  let mut remaining = XmlMaxPieces
+  while true {
+    let (base, nested) = match self.class_base() {
+      Ok(value) => value
+      Err(message) => return Err(message)
+    }
+    remaining -= base.length() + 1
+    if remaining < 0 {
+      return Err("Pattern character classes exceed the range budget")
+    }
+    if nested {
+      bases.push(base)
+      continue
+    }
+    let mut result = base
+    while bases.pop() is Some(parent) {
+      if self.peek() != Some(']') {
+        return Err("Subtraction must be the last part of a character class")
+      }
+      self.index += 1
+      result = subtract_ranges(parent, result)
+    }
+    return Ok(result)
+  } nobreak {
+    Err("Unclosed character class")
   }
+}
+
+///|
+fn XmlPatternParser::class_base(
+  self : XmlPatternParser,
+) -> Result[(Array[(Int32, Int32)], Bool), String] {
   let negated = self.peek() == Some('^')
   if negated {
     self.index += 1
@@ -311,23 +351,15 @@ fn XmlPatternParser::character_class(
         return Err("Character class subtraction needs a base set")
       }
       self.index += 2
-      let excluded = match self.character_class(depth + 1) {
-        Ok(value) => value
-        Err(message) => return Err(message)
-      }
-      if self.peek() != Some(']') {
-        return Err("Subtraction must be the last part of a character class")
-      }
-      self.index += 1
       let base = normalize_ranges(ranges)
       return Ok(
-        subtract_ranges(
+        (
           if negated {
             subtract_ranges(unicode_scalar_ranges, base)
           } else {
             base
           },
-          excluded,
+          true,
         ),
       )
     }
@@ -375,7 +407,16 @@ fn XmlPatternParser::character_class(
   }
   self.index += 1
   let base = normalize_ranges(ranges)
-  Ok(if negated { subtract_ranges(unicode_scalar_ranges, base) } else { base })
+  Ok(
+    (
+      if negated {
+        subtract_ranges(unicode_scalar_ranges, base)
+      } else {
+        base
+      },
+      false,
+    ),
+  )
 }
 
 ///|
@@ -419,12 +460,17 @@ const XmlMaxPieces = 65536
 ///|
 fn XmlPatternParser::quantity(
   self : XmlPatternParser,
+  large~ : Bool = false,
 ) -> Int32 raise XmlPatternError {
   let start = self.index
   let mut result = 0
   while self.peek() is Some(c) && c >= '0' && c <= '9' {
-    result = result * 10 + (c.to_int() - '0'.to_int())
-    if result > XmlMaxPieces {
+    let digit = c.to_int() - '0'.to_int()
+    if result > (2147483647 - digit) / 10 {
+      raise InvalidXmlPattern("Pattern repetition exceeds the counter limit")
+    }
+    result = result * 10 + digit
+    if !large && result > XmlMaxPieces {
       raise InvalidXmlPattern("Pattern repetition exceeds the expansion budget")
     }
     self.index += 1
@@ -493,20 +539,12 @@ fn XmlPatternParser::expression(
   }
   let out = StringBuilder()
   let piece = StringBuilder()
-  let portable = self.rewrite is Some(state) && state.edits is None
-  let mut wrap = false
-  if self.rewrite is Some(state) {
-    state.max_depth = state.max_depth.max(depth)
-  }
   let mut cost = 0
   while self.peek() is Some(character) && character != ')' {
     self.index += 1
     if character == '|' {
       if cost >= XmlMaxPieces {
         raise InvalidXmlPattern("Pattern exceeds the expansion budget")
-      }
-      if portable && depth == 0 {
-        wrap = true
       }
       out.write_char('|')
       cost += 1
@@ -516,17 +554,17 @@ fn XmlPatternParser::expression(
     let mut units = 1
     match character {
       '[' =>
-        match self.character_class(0) {
-          Ok(ranges) => self.write_set(piece, ranges)
+        match self.character_class() {
+          Ok(ranges) => write_regex_set(piece, ranges)
           Err(message) => raise InvalidXmlPattern(message)
         }
       '\\' =>
         match self.escape() {
-          Ok(chars) => self.write_set(piece, chars.ranges)
+          Ok(chars) => write_regex_set(piece, chars.ranges)
           Err(message) => raise InvalidXmlPattern(message)
         }
       '.' =>
-        self.write_set(
+        write_regex_set(
           piece,
           subtract_ranges(unicode_scalar_ranges, [(10, 10), (13, 13)]),
         )
@@ -536,63 +574,23 @@ fn XmlPatternParser::expression(
           raise InvalidXmlPattern("Unclosed XML Schema group")
         }
         self.index += 1
-        piece.write_string(if portable { "(" } else { "(?:" })
+        piece.write_string("(?:")
         piece.write_string(inner)
         piece.write_char(')')
         units = count.max(1)
       }
-      '^' | '$' =>
-        if portable {
-          write_portable_set(piece, xml_scalar(character).ranges)
-        } else {
-          write_regex_point(piece, character.to_int())
-        }
+      '^' | '$' => write_regex_point(piece, character.to_int())
       '?' | '*' | '+' | '{' | '}' | ']' =>
         raise InvalidXmlPattern("Unexpected XML Schema pattern operator")
       _ => piece.write_char(character)
     }
-    let (lower, upper) = match self.peek() {
-      Some('{') => {
-        self.index += 1
-        let lower = self.quantity()
-        let upper = if self.peek() == Some(',') {
-          self.index += 1
-          if self.peek() == Some('}') {
-            None
-          } else {
-            Some(self.quantity())
-          }
-        } else {
-          Some(lower)
-        }
-        if self.peek() != Some('}') || upper.unwrap_or(lower) < lower {
-          raise InvalidXmlPattern("Invalid XML Schema repetition range")
-        }
-        self.index += 1
-        (lower, upper)
-      }
-      Some('?' | '*' | '+' as op) => {
-        self.index += 1
-        (if op == '+' { 1 } else { 0 }, if op == '?' { Some(1) } else { None })
-      }
-      _ => (1, Some(1))
-    }
+    let (lower, upper) = self.xml_bounds(large=false)
     let copies = upper.unwrap_or(lower + 1).max(1)
     if copies > (XmlMaxPieces - cost) / units {
       raise InvalidXmlPattern("Pattern exceeds the expansion budget")
     }
     cost += units * copies
-    if portable || self.rewrite is None {
-      append_xml_repeat(out, piece.to_string(), lower, upper, split=!portable)
-    }
-  }
-  if wrap && self.rewrite is Some(state) {
-    if state.max_depth >= 64 {
-      raise InvalidXmlPattern(
-        "Grouping portable alternatives exceeds 64 levels",
-      )
-    }
-    return ("(" + out.to_string() + ")", cost)
+    append_xml_repeat(out, piece.to_string(), lower, upper, split=true)
   }
   (out.to_string(), cost)
 }
@@ -601,12 +599,14 @@ fn XmlPatternParser::expression(
 fn compile_xml_schema_regex(
   source : String,
   legacy_anchors~ : Bool,
+  accept_blocks~ : Bool = false,
 ) -> Result[@string.Regex, String] {
   let chars = source.to_array()
   let parser : XmlPatternParser = {
     chars,
     index: 0,
     legacy_anchors,
+    accept_blocks,
     rewrite: None,
   }
   if legacy_anchors {

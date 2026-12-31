@@ -1,17 +1,17 @@
 # MoonFriction 的调用与升级
 
-## 安装正式版 0.46.0
+## 安装正式版 0.46.1
 
 在自己的 MoonBit 模块目录运行以下命令，再在调用包的 `moon.pkg` 导入 `"Kleinrat/frictionless"`。
 
 ```sh
 moon update
-moon add Kleinrat/frictionless@0.46.0
+moon add Kleinrat/frictionless@0.46.1
 ```
 
-正式安装使用 0.46.0。GitHub 曾单独发布 `v1.0.0`。0.29.0 增加两期比较和显式标准版本识别，0.30.0 增加按业务编号比较两期记录数的接口。0.30.1 优化普通 CSV 的计数耗时，0.30.2 优化带引号和跨行备注的 CSV，0.30.3 修复 Unicode 日期文字与包内点路径的导入。0.30.4 补齐隐藏文件夹、合法 POSIX 冒号路径和 ISO 日期上下限，并更新 tag CI 与独立 asset-loans 消费。0.30.5 修复紧凑日期和包内重复路径分隔符。0.30.6 显式声明 JS 接口包及其导出函数。0.30.7 将组合编号检查接入网页和离线示例。0.31.0 增加按记录编号定位缺失、移组和下游影响的 [MoonBit 诊断入口](CSV-DIAGNOSIS.md)。0.32.0 增加 [磁盘归并](CSV-EXTERNAL-DIAGNOSIS.md)、[多表追踪](CSV-TRACE.md) 与[交付核对](CSV-MANIFEST.md)。0.33.0 提供外存追踪与交付核验、[多期监控接口](CSV-MONITOR.md)和[公开基准](PUBLIC-BENCHMARK.md)。0.34.0 增加[单窗口统计接口](../examples/window-consumer/main.mbt)和[大表连续监控](MONITOR-SCALE.md)。0.35.0 提供 [inspect_csv_delivery 和 explain_monitor_causes](MONITOR-CAUSES.md) 及 [CLI 增量检查点](MONITOR-INCREMENTAL.md)。0.36.0 增加[身份与审批证据接口](CSV-EVIDENCE.md)、[行级增量监控](ROW-DELTA.md)及[十万组差分复验](DIFFERENTIAL.md)。[MoonBit 计数示例](../examples/counts-consumer/main.mbt) · [公交复验](CSV-COUNTS.md)
+正式安装使用 0.46.1。GitHub 曾单独发布 `v1.0.0`。0.29.0 增加两期比较和显式标准版本识别，0.30.0 增加按业务编号比较两期记录数的接口。0.30.1 优化普通 CSV 的计数耗时，0.30.2 优化带引号和跨行备注的 CSV，0.30.3 修复 Unicode 日期文字与包内点路径的导入。0.30.4 补齐隐藏文件夹、合法 POSIX 冒号路径和 ISO 日期上下限，并更新 tag CI 与独立 asset-loans 消费。0.30.5 修复紧凑日期和包内重复路径分隔符。0.30.6 显式声明 JS 接口包及其导出函数。0.30.7 将组合编号检查接入网页和离线示例。0.31.0 增加按记录编号定位缺失、移组和下游影响的 [MoonBit 诊断入口](CSV-DIAGNOSIS.md)。0.32.0 增加 [磁盘归并](CSV-EXTERNAL-DIAGNOSIS.md)、[多表追踪](CSV-TRACE.md) 与[交付核对](CSV-MANIFEST.md)。0.33.0 提供外存追踪与交付核验、[多期监控接口](CSV-MONITOR.md)和[公开基准](PUBLIC-BENCHMARK.md)。0.34.0 增加[单窗口统计接口](../examples/window-consumer/main.mbt)和[大表连续监控](MONITOR-SCALE.md)。0.35.0 提供 [inspect_csv_delivery 和 explain_monitor_causes](MONITOR-CAUSES.md) 及 [CLI 增量检查点](MONITOR-INCREMENTAL.md)。0.36.0 增加[身份与审批证据接口](CSV-EVIDENCE.md)、[行级增量监控](ROW-DELTA.md)及[十万组差分复验](DIFFERENTIAL.md)。[MoonBit 计数示例](../examples/counts-consumer/main.mbt) · [公交复验](CSV-COUNTS.md)
 
-从固定源代码切换时，在已有工作区中移除旧版本地库成员，避免其覆盖注册表依赖，然后运行 `moon tree` 确认实际版本。[GitHub Release](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.46.0) · [Mooncakes 包](https://mooncakes.io/docs/Kleinrat/frictionless@0.46.0) · [MoonBit 工作区](https://docs.moonbitlang.com/en/latest/toolchain/moon/workspace.html)
+从固定源代码切换时，在已有工作区中移除旧版本地库成员，避免其覆盖注册表依赖，然后运行 `moon tree` 确认实际版本。[GitHub Release](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.46.1) · [Mooncakes 包](https://mooncakes.io/docs/Kleinrat/frictionless@0.46.1) · [MoonBit 工作区](https://docs.moonbitlang.com/en/latest/toolchain/moon/workspace.html)
 
 ## 0.46.0 Python 业务规则
 
@@ -39,7 +39,7 @@ moon add Kleinrat/frictionless@0.46.0
 
 向前迁移时先用正反例检查旧规则。0.45.6 的行为如下。Native 的 `validate`、`validate-schema` 和 Node 的 `validate`、`validate-external` 可显式加 `--reference-frictionless`，MoonBit 可用 `FieldPolicy::Reference5`。该选项保留旧首尾锚点与 `\$` 的读法，也会改变[年份和 CSV 恢复行为](INTEROP.md#七个历史反例)。它不提供完整的 Python 正则引擎。旧规则里用于匹配金额符号的 `\$` 请改成 `[$]`。惰性量词、前瞻或错误的重复区间会报描述符错误。
 
-匹配引擎对分组和字符类分别限制 64 层，重复展开预算为 65,536 个单元。超限规则会在导入时拒绝。[独立验证结果](CONFORMANCE.md#字符串-pattern-的整值匹配)
+0.46.1 的常规大计数和深层规则改用[计数引擎](PATTERNS.md#大计数和深层分组)。使用 `FieldPattern::matches` 获取判定或超限错误。需要有序解释的 Python 规则保留 64 层和 65,536 展开预算。[独立验证结果](CONFORMANCE.md#字符串-pattern-的整值匹配)
 
 `csv diff` 保留输出字段、顺序和物理行号。第二表按记录处理，原始文本、首表、键和实际差异仍占用内存。[重放三天机场数据](CONSUMER-AIRPORTS.md#复核原生程序)
 
@@ -181,10 +181,10 @@ let findings = @frictionless.check_csv(schema, "sku\n001\n1\n001\n", resource="s
 
 根包采用默认逗号方言，在内存中解析一张表。需要自定义方言、流式读入或跨表外键时，请使用 [高级 MoonBit API](../src/core/pkg.generated.mbti) 或对应 [命令行入口](../README.md)。格式规范的验证范围和已知差异由 [兼容性记录](COMPATIBILITY.md) 和 [符合性实测](CONFORMANCE.md) 逐项说明。
 
-## 从 0.28.0 至 0.46.0 升级
+## 从 0.28.0 至 0.46.1 升级
 
-1. 已有注册表依赖时运行 `moon add --upgrade Kleinrat/frictionless@0.46.0`，然后运行原有构建和测试。`Kleinrat/frictionless/src/core` 继续提供原调用入口。
-2. 现有 CI 可以把 Action 的版本更新为 `Kleinrat/MoonFriction@v0.46.0`，继续传入 `csv`、`schema` 和可选的 `dialect`。希望固定精确源码时可以使用该标签对应的完整提交号。[Action 用例](ROW-RULES-CI.md)
+1. 已有注册表依赖时运行 `moon add --upgrade Kleinrat/frictionless@0.46.1`，然后运行原有构建和测试。`Kleinrat/frictionless/src/core` 继续提供原调用入口。
+2. 现有 CI 可以把 Action 的版本更新为 `Kleinrat/MoonFriction@v0.46.1`，继续传入 `csv`、`schema` 和可选的 `dialect`。希望固定精确源码时可以使用该标签对应的完整提交号。[Action 用例](ROW-RULES-CI.md)
 3. 0.28.0 创建的索引可以用 `index verify` 检查，并在相同数据契约下继续 `validate` 和 `update`。目标规则发生变化时，按索引命令给出的提示重新建立。[索引契约与更早版本的迁移](INDEX-SNAPSHOTS.md)
 
 1.0 同时修复了独立文件中的 CSV 方言引用。0.28.0 可用 `validate` 读取这类包，却可能在 `inspect` 或显式传入 JSON 数据的 `validate-json` 中误报；升级后这三个入口都能读取它。
@@ -196,5 +196,5 @@ let findings = @frictionless.check_csv(schema, "sku\n001\n1\n001\n", resource="s
 ## 如何复验
 
 - 固定编译器生成公开接口，与提交的接口清单比较。根包样例和测试分别覆盖重复主键、前导零、无效描述符和破损 CSV。
-- `python3 scripts/test_embedding.py --upgrade-from 0.30.7`（也可指定 0.28.0、0.29.0、0.30.0 或 0.30.3）将同一组历史消费者程序分别连到已发布的旧包和当前候选版，再检查实际运行结果。需要 MoonBit 工具链和 Mooncakes 网络访问。
+- `python3 scripts/test_embedding.py --upgrade-from 0.46.0`（也可指定 0.28.0、0.29.0、0.30.0、0.30.3 或 0.30.7）将同一组历史消费者程序分别连到已发布的旧包和当前候选版，再检查实际运行结果。需要 MoonBit 工具链和 Mooncakes 网络访问。
 - 用 0.28.0 的 CLI 建立一个真实索引，1.0 直接读入。新增订单后应在 CSV 第 4 行报告缺失外键；补齐商品并更新旧索引后，三条订单应与重建索引的结果一致。[复验脚本](../scripts/test_stable_snapshot.py)

@@ -26,7 +26,10 @@ fn python_case_contains(ranges : Array[(Int32, Int32)], code : Int32) -> Bool {
 ///|
 // Expand the positive set before applying class negation. Visit only the
 // pinned mappings, even for a range spanning the entire Unicode alphabet.
-fn python_case_ranges(ranges : Array[(Int32, Int32)]) -> Array[(Int32, Int32)] {
+fn python_case_ranges(
+  ranges : Array[(Int32, Int32)],
+  ascii~ : Bool = false,
+) -> Array[(Int32, Int32)] {
   let mut base = normalize_ranges(ranges.copy())
   // First include canonical forms, then all sources sharing those forms
   // (e.g. any of I, i, İ, ı implies the other three).
@@ -45,8 +48,10 @@ fn python_case_ranges(ranges : Array[(Int32, Int32)]) -> Array[(Int32, Int32)] {
       }
     }
     visit(65, 90, 1, 32)
-    for (first, last, step, delta) in temporal_literal_ranges {
-      visit(first, last, step, delta)
+    if !ascii {
+      for (first, last, step, delta) in temporal_literal_ranges {
+        visit(first, last, step, delta)
+      }
     }
     base = normalize_ranges(result)
   }

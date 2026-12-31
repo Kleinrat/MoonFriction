@@ -94,7 +94,7 @@ async fn main {
     if args is ["--help"] || args is ["-h"] {
       @stdio.stdout.text.write(command_help() + "\n")
     } else if args is ["--version"] {
-      @stdio.stdout.text.write("moonfriction 0.46.0\n")
+      @stdio.stdout.text.write("moonfriction 0.46.1\n")
     } else if args is ["csv", "diff", .. rest] {
       let report = compare_versions(rest)
       write_diff(report, text => @stdio.stdout.text.write(text))

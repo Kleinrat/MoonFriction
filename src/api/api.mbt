@@ -303,7 +303,18 @@ fn host_policy(
     "strict" => @core.StrictV1
     "frictionless" => @core.Frictionless5
     "reference" => @core.Reference5
-    _ => return Err(policy_error("Expected strict, frictionless or reference"))
+    "preserve-partial" =>
+      if patterns == "" || patterns == "xsd" {
+        return Ok(@core.ValidationPolicy::preserve_partial())
+      } else {
+        return Err(policy_error("Partial preservation requires XSD patterns"))
+      }
+    _ =>
+      return Err(
+        policy_error(
+          "Expected strict, frictionless, reference or preserve-partial",
+        ),
+      )
   }
   match patterns {
     "" => Ok(field_policy.default_validation())

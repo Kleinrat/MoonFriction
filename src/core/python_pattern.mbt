@@ -125,6 +125,7 @@ fn XmlPatternParser::python_count(self : XmlPatternParser) -> Bool {
 ///|
 fn XmlPatternParser::python_repeat(
   self : XmlPatternParser,
+  large~ : Bool = false,
 ) -> (Int32, Int32?, Char) raise XmlPatternError {
   let bounds = match self.peek() {
     Some('?' | '+' | '*' as c) => {
@@ -133,13 +134,17 @@ fn XmlPatternParser::python_repeat(
     }
     Some('{') if self.python_count() => {
       self.index += 1
-      let lower = if self.peek() == Some(',') { 0 } else { self.quantity() }
+      let lower = if self.peek() == Some(',') {
+        0
+      } else {
+        self.quantity(large~)
+      }
       let upper = if self.peek() == Some(',') {
         self.index += 1
         if self.peek() == Some('}') {
           None
         } else {
-          Some(self.quantity())
+          Some(self.quantity(large~))
         }
       } else {
         Some(lower)
@@ -178,8 +183,33 @@ fn XmlPatternParser::python_bounds(
 }
 
 ///|
+// The ASCII flag only restricts Python shorthands. It does not reject
+// a non-ASCII literal, or change an explicit range or XML property.
+fn XmlPatternParser::python_set_escape(
+  self : XmlPatternParser,
+  ascii~ : Bool,
+  in_class~ : Bool,
+) -> Result[XmlCharacterSet, String] {
+  if ascii && self.peek() is Some('w' | 'W' | 'd' | 'D' | 's' | 'S' as c) {
+    self.index += 1
+    let positive = match c {
+      'd' | 'D' => [(48, 57)]
+      'w' | 'W' => python_ascii_words
+      _ => [(9, 13), (32, 32)]
+    }
+    let ranges = match c {
+      'D' | 'W' | 'S' => subtract_ranges(unicode_scalar_ranges, positive)
+      _ => positive
+    }
+    return Ok({ ranges, scalar: None, })
+  }
+  self.escape(in_class~)
+}
+
+///|
 fn XmlPatternParser::python_class_atom(
   self : XmlPatternParser,
+  ascii : Bool,
 ) -> XmlCharacterSet raise XmlPatternError {
   guard self.peek() is Some(c) else {
     raise InvalidXmlPattern("Unclosed Python class")
@@ -188,7 +218,7 @@ fn XmlPatternParser::python_class_atom(
   if c != '\\' {
     return xml_scalar(c)
   }
-  match self.escape(in_class=true) {
+  match self.python_set_escape(ascii~, in_class=true) {
     Ok(value) => value
     Err(message) => raise InvalidXmlPattern(message)
   }
@@ -201,6 +231,7 @@ fn XmlPatternParser::python_class_atom(
 fn XmlPatternParser::python_class(
   self : XmlPatternParser,
   insensitive~ : Bool = false,
+  ascii~ : Bool = false,
 ) -> Array[(Int32, Int32)] raise XmlPatternError {
   let start = self.index
   let negated = self.peek() == Some('^')
@@ -208,18 +239,22 @@ fn XmlPatternParser::python_class(
     self.index += 1
   }
   let ranges = []
+  let categories = []
   let mut first = true
   while self.peek() is Some(c) && (c != ']' || first) {
     first = false
-    let a = self.python_class_atom()
+    let category = insensitive &&
+      c == '\\' &&
+      self.peek(offset=1) is Some('w' | 'W' | 'd' | 'D' | 's' | 'S')
+    let a = self.python_class_atom(ascii)
     if self.peek() == Some('-') && self.peek(offset=1) != Some(']') {
       self.index += 1
       let bracket = self.peek() == Some('[')
-      let b = self.python_class_atom()
+      let b = self.python_class_atom(ascii)
       guard a.scalar is Some(lo) && b.scalar is Some(hi) && lo <= hi else {
         if bracket && !insensitive {
           self.index = start
-          if self.character_class(0) is Ok(extended) {
+          if self.character_class() is Ok(extended) {
             return extended
           }
         }
@@ -227,11 +262,14 @@ fn XmlPatternParser::python_class(
       }
       ranges.push((lo, hi))
     } else {
+      // IGNORECASE expands literals and ranges, not category escapes.
+      // For instance U+0345 folds to a word letter but is not itself \w.
+      let target = if category { categories } else { ranges }
       for interval in a.ranges {
-        ranges.push(interval)
+        target.push(interval)
       }
     }
-    if ranges.length() > XmlMaxPieces {
+    if ranges.length() + categories.length() > XmlMaxPieces {
       raise InvalidXmlPattern("Pattern exceeds the expansion budget")
     }
   }
@@ -240,7 +278,12 @@ fn XmlPatternParser::python_class(
   }
   self.index += 1
   let base = if insensitive {
-    python_case_ranges(ranges)
+    let folded = python_case_ranges(ranges, ascii~)
+    if categories.is_empty() {
+      folded
+    } else {
+      normalize_ranges(folded + categories)
+    }
   } else {
     normalize_ranges(ranges)
   }
@@ -325,7 +368,8 @@ fn XmlPatternParser::python_expression(
         let octal = self.peek() is Some('0'..<='7') &&
           self.peek(offset=1) is Some('0'..<='7') &&
           self.peek(offset=2) is Some('0'..<='7')
-        if self.peek() is Some('b' | 'B') ||
+        if (depth == 0 && self.peek() == None) ||
+          self.peek() is Some('b' | 'B') ||
           (!octal && self.peek() is Some('1'..<='9')) {
           raise InvalidXmlPattern(PythonNeedsProgram)
         }

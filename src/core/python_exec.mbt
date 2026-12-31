@@ -7,11 +7,30 @@ priv enum PyNode {
   Chars(Array[(Int32, Int32)])
   Seq(Array[PyNode])
   Alt(Array[PyNode])
-  Assert(Char)
+  Assert(PyAssertion)
   Group(Int32, PyNode)
-  Ref(Int32, Bool)
-  Ahead(Bool, PyNode)
+  Ref(Int32, PyCase)
+  Look(Bool, Int32, PyNode)
+  Conditional(Int32, PyNode, PyNode)
+  Atomic(PyNode)
   Repeat(PyNode, Int32, Int32?, Char)
+}
+
+///|
+#derive(Debug)
+priv enum PyAssertion {
+  BeginAnchor(Bool)
+  End(Bool)
+  StrictEnd
+  Boundary(Bool, Bool)
+}
+
+///|
+#derive(Debug)
+priv enum PyCase {
+  Exact
+  Ascii
+  Unicode
 }
 
 ///|
@@ -24,7 +43,7 @@ priv enum PyWork {
   Sequence(Array[PyNode], Int32, PyWork)
   Alternative(Array[PyNode], Int32, PyWork)
   Capture(Int32, Int32, PyWork)
-  EndAhead(Bool, Int32, Int32, PyWork)
+  EndLook(Bool, Int32, Int32, PyWork)
   Commit(Int32, PyWork)
   Again(PyNode, Int32, Int32, PyWork)
   Shorten(Int32, PyWork)
@@ -34,21 +53,33 @@ priv enum PyWork {
 let python_boundary_words : Array[(Int32, Int32)] = python_ranges('w')
 
 ///|
-fn python_assertion(kind : Char, chars : Array[Char], pos : Int32) -> Bool {
+let python_ascii_words : Array[(Int32, Int32)] = [
+  (48, 57),
+  (65, 90),
+  (95, 95),
+  (97, 122),
+]
+
+///|
+fn PyAssertion::accept(
+  self : PyAssertion,
+  chars : Array[Char],
+  pos : Int32,
+) -> Bool {
   let n = chars.length()
-  match kind {
-    'A' | '^' => pos == 0
-    'Z' => pos == n
-    '$' => pos == n || (pos == n - 1 && chars[pos] == '\n')
-    'b' | 'B' => {
+  match self {
+    BeginAnchor(multiline) => pos == 0 || (multiline && chars[pos - 1] == '\n')
+    StrictEnd => pos == n
+    End(multiline) =>
+      pos == n || ((multiline || pos == n - 1) && chars[pos] == '\n')
+    Boundary(positive, ascii) => {
+      let words = if ascii { python_ascii_words } else { python_boundary_words }
       let before = pos > 0 &&
-        python_case_contains(python_boundary_words, chars[pos - 1].to_int())
-      let after = pos < n &&
-        python_case_contains(python_boundary_words, chars[pos].to_int())
+        python_case_contains(words, chars[pos - 1].to_int())
+      let after = pos < n && python_case_contains(words, chars[pos].to_int())
       // Unlike Python 3.14, Python 3.12 does not match \B on empty input.
-      n != 0 && (before != after) == (kind == 'b')
+      n != 0 && (before != after) == positive
     }
-    _ => false
   }
 }
 
@@ -82,15 +113,20 @@ fn python_extra_fold(c : Char) -> Bool {
 }
 
 ///|
-fn python_reference_equal(a : Char, b : Char, ignore_case : Bool) -> Bool {
-  a == b ||
-  (
-    ignore_case &&
-    python_case_equal(a, b) &&
-    !python_extra_fold(a) &&
-    !python_extra_fold(b)
-  )
+fn python_reference_equal(a : Char, b : Char, mode : PyCase) -> Bool {
+  if a == b {
+    return true
+  }
+  match mode {
+    Exact => false
+    Ascii => a.is_ascii() && b.is_ascii() && python_case_equal(a, b)
+    Unicode =>
+      python_case_equal(a, b) && !python_extra_fold(a) && !python_extra_fold(b)
+  }
 }
+
+///|
+const PythonMaxText = 1_048_576
 
 ///|
 const PythonExecLimit = "Python pattern execution budget exceeded"
@@ -105,7 +141,7 @@ fn PyNode::matches(
   text : String,
   groups : Int32,
 ) -> Result[Bool, String] {
-  if text.length() > 1_048_576 || groups < 0 || groups > 65_536 {
+  if text.length() > PythonMaxText || groups < 0 || groups > 65_536 {
     return Err(PythonExecLimit)
   }
   let chars = text.to_array()
@@ -135,7 +171,7 @@ fn PyNode::matches(
               continue
             }
           Assert(kind) =>
-            if python_assertion(kind, chars, pos) {
+            if kind.accept(chars, pos) {
               work = next
               continue
             }
@@ -154,7 +190,7 @@ fn PyNode::matches(
             work = Eval(body, Capture(id, pos, next))
             continue
           }
-          Ref(id, ignore_case) => {
+          Ref(id, mode) => {
             if id < 1 || id > groups {
               return Err("Invalid Python capture index")
             }
@@ -166,7 +202,7 @@ fn PyNode::matches(
                   return Err(PythonExecLimit)
                 }
                 budget -= 1
-                if !python_reference_equal(chars[at], chars[pos], ignore_case) {
+                if !python_reference_equal(chars[at], chars[pos], mode) {
                   break
                 }
                 at += 1
@@ -178,15 +214,34 @@ fn PyNode::matches(
               }
             }
           }
-          Ahead(positive, body) => {
-            let mark = choices.length()
-            if !positive {
-              // The fallback succeeds only if the entire body fails.
-              choices.push((pos, next, undo.length()))
+          Conditional(id, yes, no) => {
+            if id < 1 || id > groups {
+              return Err("Invalid Python capture index")
             }
-            work = Eval(body, EndAhead(positive, pos, mark, next))
+            let branch = if captures[id].0 >= 0 { yes } else { no }
+            work = Eval(branch, next)
             continue
           }
+          Atomic(body) => {
+            work = Eval(body, Commit(choices.length(), next))
+            continue
+          }
+          Look(positive, width, body) =>
+            if pos >= width {
+              let mark = choices.length()
+              if !positive {
+                // The fallback succeeds only if the entire body fails.
+                choices.push((pos, next, undo.length()))
+              }
+              // The parser proves a fixed scalar width for lookbehind.
+              // Keep the entire input visible to anchors and lookahead.
+              work = Eval(body, EndLook(positive, pos, mark, next))
+              pos -= width
+              continue
+            } else if !positive {
+              work = next
+              continue
+            }
           Repeat(Chars(ranges), lower, upper, mode) if mode != 'l' => {
             // One deferred cursor covers every shorter prefix of a long
             // scalar run, including when a following reference must retry.
@@ -242,7 +297,7 @@ fn PyNode::matches(
         work = next
         continue
       }
-      EndAhead(positive, start, mark, next) => {
+      EndLook(positive, start, mark, next) => {
         // Both kinds are atomic. Only positive success exports captures.
         choices.truncate(mark)
         if positive {

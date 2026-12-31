@@ -1546,6 +1546,7 @@ pub fn ValidationPolicy::parse_descriptor(Self, String) -> Result[Descriptor, Ar
 pub fn ValidationPolicy::parse_mixed_descriptor(Self, String) -> Result[Descriptor, Array[Diagnostic]]
 pub fn ValidationPolicy::parse_profiled_mixed_descriptor(Self, String, Map[String, @json.Json], Map[String, @json.Json]) -> Result[Descriptor, Array[Diagnostic]]
 pub fn ValidationPolicy::parse_table_schema(Self, String) -> Result[TableSchema, Array[Diagnostic]]
+pub fn ValidationPolicy::preserve_partial() -> Self
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct VolumeFinding {

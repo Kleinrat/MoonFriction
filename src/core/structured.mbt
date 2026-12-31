@@ -3,8 +3,8 @@
 pub struct FieldPattern {
   source : String
   matcher : @string.Regex
-  priv comparison : @string.Regex?
-  priv program : (PyNode, Int32)?
+  priv comparison : FieldEngine?
+  priv engine : FieldEngine
 }
 
 ///|

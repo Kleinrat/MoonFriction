@@ -115,6 +115,13 @@ jobs:
           python scripts/test_portable_patterns.py --binary "$env:MF_BIN" --output work/native-release/portable-patterns.json
           python scripts/check_python_case.py
           python scripts/test_business_patterns.py --binary "$env:MF_BIN" --output work/native-release/business-patterns.json
+          python -m pip install xmlschema==4.2.0 elementpath==5.1.4
+          python scripts/test_pattern_limits.py --binary "$env:MF_BIN" --output work/native-release/pattern-limits.json
+          python scripts/test_w3c_patterns.py --binary "$env:MF_BIN" --offline --output work/native-release/w3c-local.json
+          node scripts/test_preserve_partial.mjs
+          if ($env:RUNNER_OS -eq 'Linux') {
+            python scripts/test_w3c_patterns.py --binary "$env:MF_BIN" --archive "$env:RUNNER_TEMP/xsdtests.zip" --download --output work/native-release/w3c.json
+          }
       - name: Time selected updates on the previous release and the unpacked executable
         if: github.repository == 'Kleinrat/MoonFriction' && github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/verify/') || github.ref == 'refs/heads/main')
         shell: pwsh
@@ -315,6 +322,7 @@ jobs:
           moon test . --target wasm-gc
           test "$(moon run examples/check-csv --target js)" = "stock row 3: sku (primary-key-duplicate)"
           node scripts/test_host.mjs
+          node scripts/test_preserve_partial.mjs
           node scripts/test_portable_guards.mjs
           node scripts/test_descriptor_members.mjs
           python scripts/test_path_policy.py
@@ -408,6 +416,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.45.7
           python scripts/test_embedding.py --upgrade-from 0.45.8
           python scripts/test_embedding.py --upgrade-from 0.45.9
+          python scripts/test_embedding.py --upgrade-from 0.46.0
           python scripts/test_embedded_audit.py --local .
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl

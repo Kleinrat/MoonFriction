@@ -7,6 +7,6 @@ license = "MIT"
 preferred_target = "native"
 
 import {
-  "Kleinrat/frictionless@0.46.0",
+  "Kleinrat/frictionless@0.46.1",
   "gmlewis/sha256@0.18.3",
 }

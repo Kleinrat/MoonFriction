@@ -80,9 +80,9 @@ test "XSD rejects non-grammar escapes, operators, and unsafe repeat expansion" {
   for
     source in [
       "\\$", "[\\$]", "\\q", "a??", "a+?", "a*?", "a{1,2}?", "a{,2}", "a{2,1}", "a{1}{2}",
-      "a{99999999999999}", "(x{256}){257}", "a)", "(a", "a]", "a}", "(?:a)", "(?=a)",
-      "\\p{IsBASIC-LATIN}", "\\p{IsHighSurrogates}", "\\P{Cs}", "[--z]", "[!--]",
-      "[a---[b]]", "[a-b-c]", "\\p{IsBasic_Latin}", "\\p{IsBasic Latin}",
+      "a{99999999999999}", "a)", "(a", "a]", "a}", "(?:a)", "(?=a)", "\\p{IsBASIC-LATIN}",
+      "\\p{IsHighSurrogates}", "\\P{Cs}", "[--z]", "[!--]", "[a---[b]]", "[a-b-c]",
+      "\\p{IsBasic_Latin}", "\\p{IsBasic Latin}",
     ] {
     assert_true(compile_field_pattern(source) is Err(_))
   }

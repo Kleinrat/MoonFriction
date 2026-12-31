@@ -16,7 +16,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "examples/embedded-audit"
 MODULE = "Kleinrat/frictionless"
-RELEASE = "0.46.0"
+RELEASE = "0.46.1"
 
 
 def version(package, name):

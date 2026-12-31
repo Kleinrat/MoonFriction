@@ -326,7 +326,8 @@ fn check_logical_cell(
         Ok(accepted) => {
           if warn is Some(emit) &&
             pattern.comparison is Some(other) &&
-            (other.execute(text[:]) is Some(_)) != accepted {
+            other.matches(text) is Ok(alternate) &&
+            alternate != accepted {
             emit(f)
           }
           if !accepted {

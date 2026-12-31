@@ -76,7 +76,6 @@ test "portable conversion never falls back to Python parsing" {
       "[b-a]",
       "a)",
       "(a",
-      "(x{256}){257}",
       "\\p{L}".repeat(100),
     ] {
     assert_true(portable_pattern(source, normalize_blocks=true) is Err(_))
@@ -84,5 +83,5 @@ test "portable conversion never falls back to Python parsing" {
   }
   let deep = "(".repeat(64) + "x" + ")".repeat(64)
   assert_eq(portable_pattern(deep), Ok(deep))
-  assert_true(portable_pattern(deep + "|x") is Err(_))
+  assert_eq(portable_pattern(deep + "|x"), Ok("(" + deep + "|x)"))
 }

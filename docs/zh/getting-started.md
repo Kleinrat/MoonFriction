@@ -71,7 +71,8 @@ node scripts/cli.mjs validate examples/frictionless-import/datapackage.json --st
 | minimum | 数值低于下限 | 核对数值及定义的最小值。 |
 | minLength | 文本短于长度下限 | 补充文本或核对最小长度规则。 |
 | pattern | 字段格式与正则约束不符 | 检查该列的值是否满足 constraints.pattern。保持规则和数据的大小写一致。 |
-| pattern-dialect | XML Schema 和 Python 对这个值的判定不同 | 当前结果按 XML Schema 计算。请向数据提供方确认编号或金额规则。若上游使用 Python 规则，加 --pattern-mode python 重新校验。若只允许英文字母、数字和下划线，可明确写成 [A-Za-z0-9_]+。 |
+| pattern-dialect | XML Schema 和 Python 对这个值的判定不同 | 当前结果按 XML Schema 计算。请向数据提供方确认编号或金额规则。若上游使用 Python 规则，加 --pattern-mode python 重新校验。交给 Python 工具时可使用 export 的 --python-patterns 选项保留标准规则。若只允许英文字母、数字和下划线，可明确写成 [A-Za-z0-9_]+。 |
+| pattern-limit | 正则校验超出运行上限，未能判定这个值 | 缩短过长的输入，或简化嵌套重复和分支后重试。请保留原值，不要把超限当成格式错误。 |
 | primary-key-duplicate | 记录编号重复 | 让主键或组合主键能够唯一标识记录。 |
 | primary-key-null | 记录编号缺失 | 补齐主键的所有组成字段。 |
 | primary-key-schema | 主键规则不合法 | 使用已定义字段，检查组合键是否为空或重复。 |

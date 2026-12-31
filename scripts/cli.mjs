@@ -134,7 +134,7 @@ function parseReference(bytes, resource, field, locator) {
   return result;
 }
 
-const patternExportHint = 'XSD rules. Python readers can reject XML classes or accept a final LF. Use --python-patterns for Frictionless 5 or --portable-patterns for a shared body.';
+const patternExportHint = 'XSD rules. Python readers can silently reinterpret class subtraction, reject XML classes or accept a final LF. Use --python-patterns for Frictionless 5 or --portable-patterns for a shared body.';
 
 // Descriptor preflight does not require a CSV. Export separately checks rows.
 function inspectPatterns(descriptor, report) {
@@ -146,6 +146,7 @@ function inspectPatterns(descriptor, report) {
       const result = JSON.parse(portable_pattern_json(rule, 'python'));
       checks.push({resource: item.name, field: field.name,
         pythonExport: result.error ? 'unsupported' : 'convertible',
+        ...(rule.includes('-[') ? {review: 'Possible XSD class subtraction. Python may close the class at the first ] or reject the rule. Compare real values before sharing.'} : {}),
         ...(result.error ? {reason: result.error} : {})});
     }
   }

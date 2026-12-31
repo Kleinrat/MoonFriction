@@ -1,5 +1,11 @@
 # 更新记录
 
+## 0.46.0 — 2026-12-31
+
+- 修正 Python 模式下同一段字符类减法在两个工具中含义不同却未告警的问题。默认仍按 XML Schema 判定，`inspect` 可在交付前提示可能的差集歧义。
+- 在 MoonBit 核心实现正负前瞻、编号反向引用、局部大小写、Unicode 词边界与占有式量词。新增 `FieldPattern::matches`。执行超限单独返回 `pattern-limit`，保留数据行和字段。
+- 增加[商品编号反例及独立读回测试](docs/PATTERNS.md)。解压后的 Windows、Linux 和 macOS 命令行程序使用同一批规则与 Python Frictionless 对照。
+
 ## 0.45.9 — 2026-12-30
 
 - [更正复验页](docs/CORRECTIONS.md)和离线 HTML 改用不含旧版 `extension-functions.c` 的 SQLite 浏览器构建。仍可在浏览器中逐行比对更正结果并下载 SQLite 对照结果。

@@ -1,6 +1,6 @@
 # 离线核对两次交付
 
-[原生压缩包与 SHA256SUMS](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.45.9) · [解压后照着做](../native/README.md) · [源代码](../native/)
+[原生压缩包与 SHA256SUMS](https://github.com/Kleinrat/MoonFriction/releases/tag/v0.46.0) · [解压后照着做](../native/README.md) · [源代码](../native/)
 
 ## 选哪个入口
 
@@ -12,7 +12,7 @@
 | 反复更新十万项清单中的少数文件 | [原生局部更新与故障恢复](DISK-INDEX.md) |
 | SQLite 索引、长期监测与字段血缘大表分析 | [Node CLI](../README.md#运行) 和[大表指南](LINEAGE-STATE.md)。Windows 还可用带 Node 的 `windows-x64.zip`。|
 
-原生包由对应系统分别编译、解压并运行。测试环境见 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.9/.github/workflows/ci.yml)，覆盖 Windows Server 2025 x64、Ubuntu 24.04 x64、macOS 15 arm64。macOS 包的最低部署目标设为 15.0，CI 还会检查压缩包内程序的 Mach-O 版本信息。该设置不代表已在所有旧系统上实测。二进制依赖目标系统运行库。没有针对 musl、较旧 glibc、Intel Mac、Windows ARM 或其他系统做兼容性保证。文件未使用开发者证书签名或公证。下载后请从可信渠道核对 SHA-256。遇到系统策略阻止运行时可按组织要求从源码构建。
+原生包由对应系统分别编译、解压并运行。测试环境见 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.46.0/.github/workflows/ci.yml)，覆盖 Windows Server 2025 x64、Ubuntu 24.04 x64、macOS 15 arm64。macOS 包的最低部署目标设为 15.0，CI 还会检查压缩包内程序的 Mach-O 版本信息。该设置不代表已在所有旧系统上实测。二进制依赖目标系统运行库。没有针对 musl、较旧 glibc、Intel Mac、Windows ARM 或其他系统做兼容性保证。文件未使用开发者证书签名或公证。下载后请从可信渠道核对 SHA-256。遇到系统策略阻止运行时可按组织要求从源码构建。
 
 ## 怎样读结论
 
@@ -167,7 +167,7 @@ moon update
 moon build src/api --release --target js
 python3 scripts/build_native.py work/native
 python3 scripts/build_native.py work/installed --registry
-python3 scripts/test_native.py --version 0.45.9 --archive work/native/*.zip
+python3 scripts/test_native.py --version 0.46.0 --archive work/native/*.zip
 ```
 
 PowerShell 中将最后一个参数替换成具体压缩包路径。解压后，设置 `BIN` 指向可执行文件的绝对路径。下面的计时脚本适用于 macOS / Linux。两项真实数据复验需要联网获取固定版本，足球复验另需 DuckDB 1.3.2。

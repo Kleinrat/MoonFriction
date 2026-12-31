@@ -6,7 +6,7 @@
 
 ## 离线复验
 
-在 MoonFriction 源码根目录运行，先将 `BIN` 设为解压后的 [0.45.9 原生程序](NATIVE-CLI.md)路径。第一条检查命令只需要原生程序。第二条还需要 Python 3.9+ 标准库和 Node.js 24，直接在临时检出目录运行本地 [Action 入口](../action/index.mjs)，无需 GitHub 令牌。
+在 MoonFriction 源码根目录运行，先将 `BIN` 设为解压后的 [0.46.0 原生程序](NATIVE-CLI.md)路径。第一条检查命令只需要原生程序。第二条还需要 Python 3.9+ 标准库和 Node.js 24，直接在临时检出目录运行本地 [Action 入口](../action/index.mjs)，无需 GitHub 令牌。
 
 ```sh
 BIN=/path/to/moonfriction

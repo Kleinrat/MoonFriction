@@ -66,7 +66,7 @@ work/interop-env/bin/python scripts/test_calendar_combinations.py --binary "$BIN
 
 ## 七个历史反例
 
-0.45.9 的原生与 Node 校验命令提供三种读法。默认读法也可写成 `--compat-frictionless`。`--strict` 收紧日期和几何检查。`--reference-frictionless` 用于与 Frictionless 5.21.0 交换数据时复核，改变年份和损坏引号的读法，并选用 Python 风格正则。三个选项互斥。另可用 [`--pattern-mode xsd|python`](PATTERNS.md) 单独覆盖正则读法。
+0.46.0 的原生与 Node 校验命令提供三种读法。默认读法也可写成 `--compat-frictionless`。`--strict` 收紧日期和几何检查。`--reference-frictionless` 用于与 Frictionless 5.21.0 交换数据时复核，改变年份和损坏引号的读法，并选用 Python 风格正则。三个选项互斥。另可用 [`--pattern-mode xsd|python`](PATTERNS.md) 单独覆盖正则读法。
 
 | 输入 | 严格 | 默认 | 参考模式 | Frictionless 5.21.0 |
 | --- | --- | --- | --- | --- |
@@ -91,7 +91,7 @@ work/interop-env/bin/python scripts/test_calendar_combinations.py --binary "$BIN
 
 ## 复跑独立工具和旧版
 
-在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.45.9/.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，执行前两行后运行 `work/interop-env/bin/python scripts/interop_matrix.py --reference`。
+在已构建的源码根目录执行。完整模式使用 Python 3.12、xmllint、Node.js 24、MoonBit、Git 和网络。可在 [CI](https://github.com/Kleinrat/MoonFriction/blob/v0.46.0/.github/workflows/ci.yml) 的 `import-replay` 任务中下载结果。若只需当前读写对照，执行前两行后运行 `work/interop-env/bin/python scripts/interop_matrix.py --reference`。
 
 ```sh
 python3.12 -m venv work/interop-env

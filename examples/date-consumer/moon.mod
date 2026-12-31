@@ -7,5 +7,5 @@ license = "MIT"
 preferred_target = "js"
 
 import {
-  "Kleinrat/frictionless@0.45.9",
+  "Kleinrat/frictionless@0.46.0",
 }

@@ -6,7 +6,7 @@
 
 [三个交付场景](SCOPE.md)覆盖修复、导出、读回与规则变更。自 0.45.2 起，整数和数值允许外侧 XML 空白。`datetime any` 可以保留无时区时间，显式格式不含时区指令时也保留无时区语义。
 
-0.45.9 的原生 `validate`、`validate-schema` 和 Node `validate`、`validate-external` 默认对无时区的 ISO 日期时间、独立 TopoJSON 几何对象、未补零日期和可推断的月日歧义给出告警并继续检查。`--strict` 收紧这些字段。另有 `--reference-frictionless` 用于四位年份、两类引号恢复和 Python 风格正则。[三种读法的逐项差异](INTEROP.md#七个历史反例)。MoonBit 原有解析函数继续严格检查字段。
+0.46.0 的原生 `validate`、`validate-schema` 和 Node `validate`、`validate-external` 默认对无时区的 ISO 日期时间、独立 TopoJSON 几何对象、未补零日期和可推断的月日歧义给出告警并继续检查。`--strict` 收紧这些字段。另有 `--reference-frictionless` 用于四位年份、两类引号恢复和 Python 风格正则。[三种读法的逐项差异](INTEROP.md#七个历史反例)。MoonBit 原有解析函数继续严格检查字段。
 
 ### 交换检查与适用范围
 

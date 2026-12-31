@@ -782,6 +782,7 @@ pub struct FieldPattern {
   matcher : @string.Regex
   // private fields
 }
+pub fn FieldPattern::matches(Self, String) -> Result[Bool, String]
 
 pub(all) enum FieldPolicy {
   StrictV1

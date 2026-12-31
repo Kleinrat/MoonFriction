@@ -61,8 +61,36 @@ python3.12 -c 'import frictionless as f; assert f.validate("work/cities-python/d
 
 - XML Schema 全值匹配，普通位置的 `^` 和 `$` 是字面字符。Python 模式对应 Frictionless 5.21.0 的 `re.compile("^" + pattern + "$").match(value)`，末尾单个换行、顶层分支都会影响结果。写 `(AB|CD)` 可避免 `AB|CD` 意外匹配 `AB1`。
 - XML Schema 的 `\s` 只包含空格、制表符、回车和换行。Python 模式的 `\w`、`\d`、`\s` 及其反集使用 CPython 3.12 的 Unicode 15.0 语义。金额前缀可写 `[$]`。显式 Python 模式还支持 `\$`、常用转义、非捕获组和惰性量词。
-- 仍接受 XML 字符类减法与 Unicode 属性等原有扩展。Python 模式的已知区块名允许大小写与常见分隔符变化。未知区块拒绝。XML Schema 读法对可辨认的非标准拼写给出规范名建议。这些扩展不能当成 Python 工具的支持证据。
-- 未支持的前后瞻、反向引用、词边界、内联标志、占有式量词等会在解析规则时报告错误。分组与字符类各限 64 层，展开预算 65,536 单元。语法错误、越界和不匹配不会触发自动放宽。两种模式都不承诺完整模拟其他引擎的所有版本。
+- Python 模式优先使用 Python 的字符类边界。对 Python 无法编译的部分 XML 差集和 Unicode 属性，仍保留旧版扩展。已知区块名允许大小写与常见分隔符变化。未知区块拒绝。标准模式对可辨认的非标准拼写给出规范名建议。参考端抛出异常时没有可比较的通过或拒绝结论。
+
+## 商品编号为什么在下游变了
+
+编号规则是 `[A-Z-[IO]]{2}\d{2}`。XML Schema 从 A 到 Z 中排除 I 和 O，取两个字母和两位数字。Python 3.12 在第一个 `]` 结束字符类，把第二个 `]` 当成要重复两次的字符。两边都能编译原文。
+
+| 编号 | 默认及 XSD | Python 读原文 | Python 读转换副本 |
+| --- | --- | --- | --- |
+| `AB05` | 通过 | 拒绝 | 通过 |
+| `IO05` | 拒绝 | 拒绝 | 拒绝 |
+| `A]]05` | 拒绝 | 通过 | 拒绝 |
+
+默认导入只在实际值结论相反时报告 `pattern-dialect`，附资源名、字段、数据行与可用的 CSV 物理行。只看描述符时，`inspect` 对含 `-[` 的规则提示人工复核。这个字符序列也可能是字面文本。要传递原合同请用 `--python-patterns` 导出新副本。若合同原本就按 Python 写，校验时选 `--pattern-mode python`。两种操作的目的不同。
+
+## Python 模式的执行边界
+
+| 应用 | 规则 | 通过 | 拒绝 |
+| --- | --- | --- | --- |
+| 限定三位 | `(?=.{3}$)[A-Z0-9]+` | `A12` | `A123` |
+| 排除占位符 | `(?!000)[0-9]{3}` | `012` | `000` |
+| 重复部门代码 | `([A-Z]{2})-\1` | `AB-AB` | `AB-AC` |
+| 只忽略前缀大小写 | `(?i:ab)-X` | `aB-X` | `AB-x` |
+| Unicode 词边界 | `ABC\b.` | `ABC!` | `ABC中` |
+| 占有式量词 | `a++b` | `aab` | `aa` |
+
+常规规则沿用 MoonBit 正则。需要捕获或匹配顺序时，MoonBit 解释器用显式栈记录备选位置、捕获撤销点和前瞻边界。`a+a` 在 `aaa` 上能回退一个字符，`a++a` 会直接失败。编号反向引用为 1 到 99，三位八进制转义优先。支持局部 `(?i:...)` 和 `(?-i:...)`、`\b` 和 `\B`。按 CPython 3.12 的语义，`\B` 不匹配空串。后顾、命名组、条件组和其他内联标志仍不支持。
+
+- 导入阶段的语法错误、未支持语法、展开超限均为 `descriptor`，第 0 行，消息说明原因。嵌套上限 64，展开预算 65,536。解释器规则另限 65,536 个 UTF-16 单元和累计 65,536 个字符区间。
+- 每次解释执行限 1,048,576 个 UTF-16 单元、200 万步、65,536 个备选位置和 65,536 条捕获撤销记录。超限返回 `pattern-limit`，包含字段和行号。该行没有匹配结论，校验失败。正常不匹配返回 `pattern`。不会因出错而换用另一种模式重试。
+- 对直接编译的规则，使用 `compiled.matches(value)` 获取 `Result[Bool, String]`。旧版 `.matcher` 只能表达常规规则，对需要解释器的新规则一律不匹配。表和数据包入口自动使用完整的判定方法。
 
 ## 独立验证
 
@@ -72,6 +100,10 @@ python3.12 -c 'import frictionless as f; assert f.validate("work/cities-python/d
 python3.12 scripts/test_pattern_interop.py --binary ./moonfriction --output patterns.json
 python3.12 scripts/test_portable_patterns.py --binary ./moonfriction --output portable-patterns.json
 python3.12 scripts/conformance.py --check
+python3.12 scripts/check_python_case.py
+python3.12 scripts/test_business_patterns.py --binary ./moonfriction --output business-patterns.json
 ```
 
 第一项用真实 Frictionless 读取 CSV 包，逐项比较值通过、值不匹配与描述符错误，参考端正则异常单列。第二项逐一重放 21 个会在原始 Python 规则上报错的输入。确认区块名后，9 个有效包能导出并读回，6 个数据值不匹配，6 个描述符无效。再向已导出的七字段样例分别注入 14 个错误。Python 专用副本应拒绝全部错误，保留共享副本的两条 LF 差异作为对照。第三项需要 xmllint，检查 XML 读法及引擎差异。详见[对照记录](CONFORMANCE.md)。
+
+第四项验证 Unicode 大小写等价类。第五项逐行比对 14 个包的 55 个值、告警与退出码，再独立检查 8 个导出值。使用真实 Frictionless 5.21.0、解压后的原生程序和 Node CLI。上述测试只代表这些输入及固定参考版本。

@@ -44,36 +44,68 @@ pub fn PatternMode::compile(
 }
 
 ///|
-/// Compile once per schema. A second expression is diagnostic only. Never
-/// retry a failing value under a more permissive interpretation.
+/// Match a complete field, including interpreter-only rules. The legacy
+/// matcher field is a regular-expression projection: it fails closed for
+/// programs that cannot be represented by a regular expression.
+pub fn FieldPattern::matches(
+  self : FieldPattern,
+  value : String,
+) -> Result[Bool, String] {
+  match self.program {
+    Some((program, groups)) => program.matches(value, groups)
+    None => Ok(self.matcher.execute(value[:]) is Some(_))
+  }
+}
+
+///|
+fn compile_python_field(source : String) -> Result[FieldPattern, String] {
+  match compile_xml_schema_regex(source, legacy_anchors=true) {
+    Ok(matcher) => Ok({ source, matcher, comparison: None, program: None, })
+    Err(message) => {
+      // Never use the interpreter to retry a syntax error or budget failure.
+      if message != PythonNeedsProgram {
+        return Err(message)
+      }
+      python_program(source).map(program => {
+        source,
+        matcher: re"a^",
+        comparison: None,
+        program: Some(program),
+      })
+    }
+  }
+}
+
+///|
+// A second expression is diagnostic only. Never retry a failing value under
+// a more permissive interpretation. Python-only constructs cannot be XSD.
 fn compile_pattern(
   source : String,
   policy : ValidationPolicy,
 ) -> Result[FieldPattern, String] {
-  let main = compile_xml_schema_regex(
-    source,
-    legacy_anchors=policy.patterns is Python,
-  )
-  if !policy.compare_patterns {
-    return main.map(matcher => { source, matcher, comparison: None, })
+  if policy.patterns is Python {
+    return compile_python_field(source)
   }
-  match main {
-    Err(message) =>
-      match compile_xml_schema_regex(source, legacy_anchors=true) {
-        Ok(_) =>
-          Err(
-            message +
-            ". This rule compiles in Python mode. Check its meaning before using --pattern-mode python.",
-          )
-        Err(_) => Err(message)
+  match compile_xml_schema_regex(source, legacy_anchors=false) {
+    Err(message) => {
+      if policy.compare_patterns && compile_python_field(source) is Ok(_) {
+        return Err(
+          message +
+          ". This rule compiles in Python mode. Check its meaning before using --pattern-mode python.",
+        )
       }
+      Err(message)
+    }
     Ok(matcher) => {
-      let comparison = match
-        compile_xml_schema_regex(source, legacy_anchors=true) {
-        Ok(other) => Some(other)
-        Err(_) => None
+      let comparison = if policy.compare_patterns {
+        match compile_xml_schema_regex(source, legacy_anchors=true) {
+          Ok(other) => Some(other)
+          Err(_) => None
+        }
+      } else {
+        None
       }
-      Ok({ source, matcher, comparison, })
+      Ok({ source, matcher, comparison, program: None, })
     }
   }
 }

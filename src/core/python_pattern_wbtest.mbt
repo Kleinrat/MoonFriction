@@ -104,7 +104,7 @@ test "Python character classes, literal punctuation, groups and quantifiers" {
       ("\\0\\044[\\11]", "\u{0}$\t", "0$\t"),
       ("\\a[\\b]\\f\\v", "\u{7}\u{8}\u{C}\u{B}", "abfv"),
       ("\\(a\\)\\:\\ \\!", "(a): !", "(a):!"),
-      ("[a-z-[aeiou]]+", "bc", "ab"),
+      ("[a-z-[aeiou]]+", "b]]", "bc"),
       ("[^a-[b]]", "c", "b"),
       ("[a-z-[a-[a]]]", "a", "1"),
       ("\\p{IsBASIC-LATIN}", "a", "Ω"),
@@ -122,7 +122,7 @@ test "Python character classes, literal punctuation, groups and quantifiers" {
 }
 
 ///|
-test "Python descriptors reject malformed and unsupported syntax before matching" {
+test "Python regular fast path rejects malformed rules and delegates advanced syntax" {
   for
     source in [
       "[",

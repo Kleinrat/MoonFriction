@@ -46,7 +46,7 @@ fn ImportWarnings::for_row(
             resource,
             row,
             field.name,
-            "XML Schema and Python give opposite results. XML Schema decides this check. Select --pattern-mode xsd or --pattern-mode python to declare the intended rule.",
+            "XML Schema and Python give opposite results. XML Schema decides this check. Select --pattern-mode xsd or --pattern-mode python to declare the intended rule. To preserve the XML rule for Frictionless, export a copy with --python-patterns.",
           )
         ImportDate =>
           issue(

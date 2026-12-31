@@ -113,6 +113,8 @@ jobs:
           git diff --exit-code -- src/core/python_pattern_unicode.mbt
           python scripts/test_pattern_interop.py --binary "$env:MF_BIN" --output work/native-release/pattern-interop.json
           python scripts/test_portable_patterns.py --binary "$env:MF_BIN" --output work/native-release/portable-patterns.json
+          python scripts/check_python_case.py
+          python scripts/test_business_patterns.py --binary "$env:MF_BIN" --output work/native-release/business-patterns.json
       - name: Time selected updates on the previous release and the unpacked executable
         if: github.repository == 'Kleinrat/MoonFriction' && github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/verify/') || github.ref == 'refs/heads/main')
         shell: pwsh
@@ -405,6 +407,7 @@ jobs:
           python scripts/test_embedding.py --upgrade-from 0.45.6
           python scripts/test_embedding.py --upgrade-from 0.45.7
           python scripts/test_embedding.py --upgrade-from 0.45.8
+          python scripts/test_embedding.py --upgrade-from 0.45.9
           python scripts/test_embedded_audit.py --local .
           python scripts/test_monitor_peers.py
           python scripts/benchmark_monitor_incremental.py > incremental-smoke.jsonl

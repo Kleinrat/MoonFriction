@@ -130,6 +130,12 @@ try {
   const preview = run(0, 'inspect', descriptor);
   assert.match(preview.patternExportHint, /--python-patterns/);
   assert.deepEqual(preview.patternChecks, [{resource:'events',field:'x',pythonExport:'convertible'}]);
+  fixture([{...source,schema: {fields: [
+    {name: 'sku', type: 'string', constraints: {pattern: '[A-Z-[IO]]{2}\\d{2}'}}]}}], {});
+  const [sku] = run(0, 'inspect', descriptor).patternChecks;
+  assert.equal(sku.field, 'sku');
+  assert.equal(sku.pythonExport, 'convertible');
+  assert.match(sku.review, /subtraction/);
   // Canonicalize a resolved schema only in the new directory. Preserve
   // extension number tokens even outside Number.MAX_SAFE_INTEGER.
   const schema = JSON.stringify({fields: [week, {name: 'code', type: 'string',

@@ -320,16 +320,27 @@ fn check_logical_cell(
       }
     }
     if cell is TextValue(text) && f.pattern is Some(pattern) {
-      let accepted = pattern.matcher.execute(text[:]) is Some(_)
-      if warn is Some(emit) &&
-        pattern.comparison is Some(other) &&
-        (other.execute(text[:]) is Some(_)) != accepted {
-        emit(f)
-      }
-      if !accepted {
-        errors.push(
-          issue("pattern", name, number, f.name, "Value does not match pattern"),
-        )
+      match pattern.matches(text) {
+        Err(message) =>
+          errors.push(issue("pattern-limit", name, number, f.name, message))
+        Ok(accepted) => {
+          if warn is Some(emit) &&
+            pattern.comparison is Some(other) &&
+            (other.execute(text[:]) is Some(_)) != accepted {
+            emit(f)
+          }
+          if !accepted {
+            errors.push(
+              issue(
+                "pattern",
+                name,
+                number,
+                f.name,
+                "Value does not match pattern",
+              ),
+            )
+          }
+        }
       }
     }
     if (f.min_length is Some(_) || f.max_length is Some(_)) &&

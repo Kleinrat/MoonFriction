@@ -20,7 +20,7 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           path: .moonfriction-base
           persist-credentials: false
-      - uses: Kleinrat/MoonFriction@v0.45.9
+      - uses: Kleinrat/MoonFriction@v0.46.0
         id: check
         with:
           baseline: .moonfriction-base/examples/producer/stations.csv

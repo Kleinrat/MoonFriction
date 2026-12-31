@@ -29,7 +29,11 @@
   },
   "pattern-dialect": {
     "title": "XML Schema 和 Python 对这个值的判定不同",
-    "fix": "当前结果按 XML Schema 计算。请向数据提供方确认编号或金额规则。若上游使用 Python 规则，加 --pattern-mode python 重新校验。若只允许英文字母、数字和下划线，可明确写成 [A-Za-z0-9_]+。"
+    "fix": "当前结果按 XML Schema 计算。请向数据提供方确认编号或金额规则。若上游使用 Python 规则，加 --pattern-mode python 重新校验。交给 Python 工具时可使用 export 的 --python-patterns 选项保留标准规则。若只允许英文字母、数字和下划线，可明确写成 [A-Za-z0-9_]+。"
+  },
+  "pattern-limit": {
+    "title": "正则校验超出运行上限，未能判定这个值",
+    "fix": "缩短过长的输入，或简化嵌套重复和分支后重试。请保留原值，不要把超限当成格式错误。"
   },
   "pattern": {
     "title": "字段格式与正则约束不符",

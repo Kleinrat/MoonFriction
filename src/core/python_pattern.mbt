@@ -1,4 +1,9 @@
 ///|
+// Only this signal selects the ordered interpreter. Ordinary syntax and
+// limit errors from the regular fast path are returned to the caller.
+const PythonNeedsProgram = "Python pattern requires ordered evaluation"
+
+///|
 // Python 3.12 str classes. Keep XML property escapes on their pinned UCD;
 // only the six Python shorthands use the compatibility delta.
 fn python_ranges(kind : Char) -> Array[(Int32, Int32)] {
@@ -118,9 +123,9 @@ fn XmlPatternParser::python_count(self : XmlPatternParser) -> Bool {
 }
 
 ///|
-fn XmlPatternParser::python_bounds(
+fn XmlPatternParser::python_repeat(
   self : XmlPatternParser,
-) -> (Int32, Int32?) raise XmlPatternError {
+) -> (Int32, Int32?, Char) raise XmlPatternError {
   let bounds = match self.peek() {
     Some('?' | '+' | '*' as c) => {
       self.index += 1
@@ -145,18 +150,105 @@ fn XmlPatternParser::python_bounds(
       self.index += 1
       (lower, upper)
     }
-    _ => return (1, Some(1))
+    _ => return (1, Some(1), 'g')
   }
-  // No capture or match text is exposed by the field validator. Lazy and
-  // greedy repetition accept the same language, possessive repetition does not.
-  if self.peek() == Some('?') {
+  let preference = match self.peek() {
+    Some('?' | '+' as modif) => {
+      self.index += 1
+      if modif == '?' {
+        'l'
+      } else {
+        'p'
+      }
+    }
+    _ => 'g'
+  }
+  (bounds.0, bounds.1, preference)
+}
+
+///|
+fn XmlPatternParser::python_bounds(
+  self : XmlPatternParser,
+) -> (Int32, Int32?) raise XmlPatternError {
+  let (lower, upper, preference) = self.python_repeat()
+  if preference == 'p' {
+    raise InvalidXmlPattern(PythonNeedsProgram)
+  }
+  (lower, upper)
+}
+
+///|
+fn XmlPatternParser::python_class_atom(
+  self : XmlPatternParser,
+) -> XmlCharacterSet raise XmlPatternError {
+  guard self.peek() is Some(c) else {
+    raise InvalidXmlPattern("Unclosed Python class")
+  }
+  self.index += 1
+  if c != '\\' {
+    return xml_scalar(c)
+  }
+  match self.escape(in_class=true) {
+    Ok(value) => value
+    Err(message) => raise InvalidXmlPattern(message)
+  }
+}
+
+///|
+// CPython closes at the first non-initial ]. Even a valid XSD subtraction
+// can compile there with a very different meaning. Only retain the legacy
+// XML-only extension on a range error at -[ (no Python verdict).
+fn XmlPatternParser::python_class(
+  self : XmlPatternParser,
+  insensitive~ : Bool = false,
+) -> Array[(Int32, Int32)] raise XmlPatternError {
+  let start = self.index
+  let negated = self.peek() == Some('^')
+  if negated {
     self.index += 1
-  } else if self.peek() == Some('+') {
-    raise InvalidXmlPattern(
-      "Possessive repetition is unsupported in Python patterns",
-    )
   }
-  bounds
+  let ranges = []
+  let mut first = true
+  while self.peek() is Some(c) && (c != ']' || first) {
+    first = false
+    let a = self.python_class_atom()
+    if self.peek() == Some('-') && self.peek(offset=1) != Some(']') {
+      self.index += 1
+      let bracket = self.peek() == Some('[')
+      let b = self.python_class_atom()
+      guard a.scalar is Some(lo) && b.scalar is Some(hi) && lo <= hi else {
+        if bracket && !insensitive {
+          self.index = start
+          if self.character_class(0) is Ok(extended) {
+            return extended
+          }
+        }
+        raise InvalidXmlPattern("Invalid Python character range")
+      }
+      ranges.push((lo, hi))
+    } else {
+      for interval in a.ranges {
+        ranges.push(interval)
+      }
+    }
+    if ranges.length() > XmlMaxPieces {
+      raise InvalidXmlPattern("Pattern exceeds the expansion budget")
+    }
+  }
+  if self.peek() != Some(']') || first {
+    raise InvalidXmlPattern("Empty or unclosed Python character class")
+  }
+  self.index += 1
+  let base = if insensitive {
+    python_case_ranges(ranges)
+  } else {
+    normalize_ranges(ranges)
+  }
+  if negated {
+    subtract_ranges(unicode_scalar_ranges, base)
+  } else {
+    base
+  }
 }
 
 ///|
@@ -228,15 +320,22 @@ fn XmlPatternParser::python_expression(
       continue
     }
     let atom = match c {
-      '[' => python_set(self.character_class(0))
-      '\\' => python_set(self.escape().map(set => set.ranges))
+      '[' => python_set(Ok(self.python_class()))
+      '\\' => {
+        let octal = self.peek() is Some('0'..<='7') &&
+          self.peek(offset=1) is Some('0'..<='7') &&
+          self.peek(offset=2) is Some('0'..<='7')
+        if self.peek() is Some('b' | 'B') ||
+          (!octal && self.peek() is Some('1'..<='9')) {
+          raise InvalidXmlPattern(PythonNeedsProgram)
+        }
+        python_set(self.escape().map(set => set.ranges))
+      }
       '.' => PythonPattern::character(re"[^\n]", false)
       '(' => {
         if self.peek() == Some('?') {
           if self.peek(offset=1) != Some(':') {
-            raise InvalidXmlPattern(
-              "Unsupported Python group: only (...) and (?:...) are supported",
-            )
+            raise InvalidXmlPattern(PythonNeedsProgram)
           }
           self.index += 2
         }
